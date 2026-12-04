@@ -1,0 +1,13 @@
+{
+  "id": "map-test-range",
+  "name": "Test Range",
+  "period": "WWII",
+  "size": { "width": 3000, "depth": 3000 },
+  "capturePoints": [
+    { "id": "capture-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 25 }
+  ],
+  "spawnPoints": [
+    { "id": "spawn-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-beta", "position": { "x": 100, "y": 0, "z": 0 }, "team": "axis" }
+  ]
+}

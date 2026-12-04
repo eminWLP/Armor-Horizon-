@@ -1,0 +1,9 @@
+{
+  "id": "ammo-he-75",
+  "name": "75 mm HE",
+  "caliber": 75,
+  "muzzleVelocity": 463,
+  "diameter": 75,
+  "normalizedPenetration": 18,
+  "dragCoefficient": 0.00022
+}

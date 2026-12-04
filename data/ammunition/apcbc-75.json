@@ -1,0 +1,9 @@
+{
+  "id": "ammo-apcbc-75",
+  "name": "75 mm APCBC",
+  "caliber": 75,
+  "muzzleVelocity": 618,
+  "diameter": 75,
+  "normalizedPenetration": 92,
+  "dragCoefficient": 0.00016
+}

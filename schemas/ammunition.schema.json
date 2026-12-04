@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-iron-horizon.local/schemas/ammunition.schema.json",
+  "title": "Ammunition",
+  "type": "object",
+  "required": ["id", "name", "caliber", "muzzleVelocity", "diameter", "normalizedPenetration", "dragCoefficient"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^ammo-[a-z0-9-]+$" },
+    "name": { "type": "string" },
+    "caliber": { "type": "number", "minimum": 1 },
+    "muzzleVelocity": { "type": "number", "minimum": 1 },
+    "diameter": { "type": "number", "minimum": 1 },
+    "normalizedPenetration": { "type": "number", "minimum": 0 },
+    "dragCoefficient": { "type": "number", "minimum": 0 }
+  }
+}

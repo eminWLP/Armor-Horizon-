@@ -1,0 +1,7 @@
+{
+  "id": "community-example-vehicle-pack",
+  "apiVersion": "1.0",
+  "contentSchemaVersion": "1.0",
+  "entrypoints": ["vehicles", "ammunition", "maps"],
+  "license": "MIT"
+}
