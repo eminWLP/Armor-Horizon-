@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Armor Horizon - MVP Server</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #10131a; color: #e8edf4; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .panel { border: 1px solid #303847; border-radius: 10px; background: #171c25; padding: 16px; }
+    code { color: #86d3ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Armor Horizon MVP</h1>
+    <p>Server-authoritative headless match status.</p>
+    <div class="grid">
+      <section class="panel"><h2>Health</h2><pre id="health">Loading...</pre></section>
+      <section class="panel"><h2>Snapshot</h2><pre id="snapshot">Loading...</pre></section>
+    </div>
+  </main>
+  <script>
+    async function refresh() {
+      const [healthResponse, snapshotResponse] = await Promise.all([
+        fetch("/health"),
+        fetch("/snapshot")
+      ]);
+      document.querySelector("#health").textContent = JSON.stringify(await healthResponse.json(), null, 2);
+      document.querySelector("#snapshot").textContent = JSON.stringify(await snapshotResponse.json(), null, 2);
+    }
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>

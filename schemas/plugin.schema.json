@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-iron-horizon.local/schemas/plugin.schema.json",
+  "title": "Plugin Manifest",
+  "type": "object",
+  "required": ["id", "apiVersion", "contentSchemaVersion", "entrypoints"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]+$" },
+    "apiVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "contentSchemaVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "entrypoints": {
+      "type": "array",
+      "items": { "enum": ["vehicles", "ammunition", "maps", "ui"] },
+      "minItems": 1
+    },
+    "license": { "type": "string" }
+  }
+}
