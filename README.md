@@ -39,6 +39,19 @@ Run the 3D client by opening `project.godot` in Godot 4.7. Run the dedicated ser
 Godot_v4.7.2-stable_win64_console.exe --headless --path . --scene res://server.tscn
 ```
 
+Movement requests contain only an input sequence, movement direction, and turn intent. The server rejects stale, skipped, malformed, non-finite, or over-rate inputs; it computes position and heading itself, clamps speed and world bounds, and stops movement when inputs time out. Client-provided positions are not accepted.
+
+Fire requests contain only an input sequence, a server-known ammunition ID, and aim intent. The server applies cooldown, request-rate, sequence, and aim-rate limits; it selects the closest vehicle intersected by its own ray calculation, reads armor and module state from trusted server data, and computes penetration and damage. Client-supplied target IDs, hit results, penetration, and damage are ignored.
+
+These are early authoritative simulation rules, not a finished anti-cheat. The prototype still needs world collision/terrain occlusion, vehicle-specific physics, network replication with per-player visibility filtering, and independent security testing.
+
+Run the authority unit tests with:
+
+```powershell
+Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/server_authority_test.gd
+Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/combat_authority_test.gd
+```
+
 ## MVP scope
 
 - Data-driven vehicles and ammunition
