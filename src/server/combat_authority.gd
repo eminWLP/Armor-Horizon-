@@ -14,9 +14,11 @@ const GRAVITY := 9.80665
 var player_authority: PlayerAuthority
 var ammunition: Dictionary
 var fire_state: Dictionary = {}
+var world_authority
 
-func _init(authority: PlayerAuthority, ammunition_data: Array) -> void:
+func _init(authority, ammunition_data: Array, world = null) -> void:
 	player_authority = authority
+	world_authority = world
 	for ammo in ammunition_data:
 		if ammo is Dictionary and ammo.has("id"):
 			ammunition[ammo.id] = ammo.duplicate(true)
@@ -100,6 +102,10 @@ func _resolve_shot(shooter_id: int, aim: Vector2, ammo: Dictionary) -> Dictionar
 
 	if nearest_target < 0:
 		return {"accepted": true, "type": "miss"}
+	if world_authority != null:
+		var blocker_distance: float = world_authority.raycast_occluders(origin, direction, nearest_distance)
+		if blocker_distance >= 0.0 and blocker_distance < nearest_distance:
+			return {"accepted": true, "type": "blocked"}
 
 	var target: Dictionary = player_authority.players[nearest_target]
 	var local_normal := nearest_normal.rotated(Vector3.UP, -target.yaw)

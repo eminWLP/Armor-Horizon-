@@ -6,6 +6,9 @@
   "capturePoints": [
     { "id": "capture-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 25 }
   ],
+  "occluders": [
+    { "id": "bunker-alpha", "position": { "x": 0, "y": 2, "z": -50 }, "size": { "x": 20, "y": 4, "z": 6 } }
+  ],
   "spawnPoints": [
     { "id": "spawn-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "team": "allies" },
     { "id": "spawn-beta", "position": { "x": 100, "y": 0, "z": 0 }, "team": "axis" }

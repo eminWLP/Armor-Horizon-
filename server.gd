@@ -2,15 +2,18 @@ extends Node
 
 const PlayerAuthorityScript = preload("res://src/server/player_authority.gd")
 const CombatAuthorityScript = preload("res://src/server/combat_authority.gd")
+const WorldAuthorityScript = preload("res://src/server/world_authority.gd")
 const SERVER_PORT := 27015
 const MAX_PLAYERS := 32
 var peer: ENetMultiplayerPeer
 var loaded_assets := 0
-var player_authority = PlayerAuthorityScript.new()
+var world_authority
+var player_authority
 var combat_authority
 var assets_by_id: Dictionary = {}
 var default_vehicle: Dictionary = {}
 var ammunition_data: Array = []
+var snapshot_elapsed := 0.0
 
 func _ready() -> void:
 	var asset_paths := [
@@ -38,7 +41,10 @@ func _ready() -> void:
 		push_error("Required vehicle or ammunition data is missing")
 		get_tree().quit(1)
 		return
-	combat_authority = CombatAuthorityScript.new(player_authority, ammunition_data)
+	var map_data: Dictionary = assets_by_id.get("map-test-range", {})
+	world_authority = WorldAuthorityScript.new(map_data.get("occluders", []))
+	player_authority = PlayerAuthorityScript.new(world_authority)
+	combat_authority = CombatAuthorityScript.new(player_authority, ammunition_data, world_authority)
 
 	peer = ENetMultiplayerPeer.new()
 	var error := peer.create_server(SERVER_PORT, MAX_PLAYERS)
@@ -88,6 +94,21 @@ func _load_asset(asset_path: String) -> Dictionary:
 				return {}
 			if not module.has("state") or module.state not in ["ok", "damaged", "destroyed"]:
 				return {}
+	elif parsed.has("occluders"):
+		if typeof(parsed.occluders) != TYPE_ARRAY:
+			return {}
+		for occluder in parsed.occluders:
+			if typeof(occluder) != TYPE_DICTIONARY or not occluder.has("position") or not occluder.has("size"):
+				return {}
+			if typeof(occluder.position) != TYPE_DICTIONARY or typeof(occluder.size) != TYPE_DICTIONARY:
+				return {}
+			for axis in ["x", "y", "z"]:
+				if not occluder.position.has(axis) or not occluder.size.has(axis):
+					return {}
+				if not _is_finite_number(occluder.position[axis]) or not _is_finite_number(occluder.size[axis]):
+					return {}
+				if float(occluder.size[axis]) <= 0.0:
+					return {}
 	return parsed
 
 func _is_finite_number(value: Variant) -> bool:
@@ -96,7 +117,8 @@ func _is_finite_number(value: Variant) -> bool:
 	return is_finite(float(value))
 
 func _connected(peer_id: int) -> void:
-	var spawn_position := Vector3(float(peer_id % 4) * 4.0, 0.0, 0.0)
+	var spawn_index: int = player_authority.players.size()
+	var spawn_position := Vector3(0.0, 0.0, -float(spawn_index) * 20.0)
 	player_authority.add_player(peer_id, spawn_position, default_vehicle)
 	combat_authority.add_player(peer_id, Time.get_ticks_msec())
 	print("Player %d connected" % peer_id)
@@ -117,6 +139,20 @@ func submit_fire(input: Dictionary) -> void:
 	var result: Dictionary = combat_authority.fire(peer_id, input, Time.get_ticks_msec())
 	if result.accepted:
 		print("Server combat event: %s" % JSON.stringify(result))
+		receive_combat_result.rpc_id(peer_id, result)
 
 func _physics_process(delta: float) -> void:
 	player_authority.tick(delta, Time.get_ticks_msec())
+	snapshot_elapsed += delta
+	if snapshot_elapsed >= 0.1:
+		snapshot_elapsed = 0.0
+		for peer_id in player_authority.players:
+			send_snapshot.rpc_id(peer_id, world_authority.snapshot_for(peer_id, player_authority.players))
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func send_snapshot(snapshot: Dictionary) -> void:
+	pass
+
+@rpc("authority", "call_remote", "reliable")
+func receive_combat_result(result: Dictionary) -> void:
+	pass

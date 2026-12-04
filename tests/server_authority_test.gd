@@ -1,6 +1,7 @@
 extends SceneTree
 
 const AuthorityScript = preload("res://src/server/player_authority.gd")
+const WorldAuthorityScript = preload("res://src/server/world_authority.gd")
 
 func _initialize() -> void:
 	var authority = AuthorityScript.new()
@@ -24,6 +25,16 @@ func _initialize() -> void:
 	for sequence in range(2, 62):
 		authority.submit_input(1, {"sequence": sequence, "move": Vector2.RIGHT, "turn": 0.0}, 2000)
 	assert(not authority.submit_input(1, {"sequence": 62, "move": Vector2.RIGHT, "turn": 0.0}, 2000))
+
+	var world = WorldAuthorityScript.new([{
+		"position": Vector3(0.5, 1.0, 0.0),
+		"size": Vector3(0.5, 3.0, 2.0)
+	}])
+	var blocked_authority = AuthorityScript.new(world)
+	blocked_authority.add_player(2)
+	assert(blocked_authority.submit_input(2, {"sequence": 1, "move": Vector2.RIGHT, "turn": 0.0}, 3000))
+	blocked_authority.tick(0.1, 3016)
+	assert(blocked_authority.snapshot()[2].position.is_zero_approx())
 
 	print("Server authority tests passed")
 	quit()

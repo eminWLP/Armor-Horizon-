@@ -41,7 +41,7 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . --scene res://server.t
 
 Movement requests contain only an input sequence, movement direction, and turn intent. The server rejects stale, skipped, malformed, non-finite, or over-rate inputs; it computes position and heading itself, clamps speed and world bounds, and stops movement when inputs time out. Client-provided positions are not accepted.
 
-Fire requests contain only an input sequence, a server-known ammunition ID, and aim intent. The server applies cooldown, request-rate, sequence, and aim-rate limits; it selects the closest vehicle intersected by its own ray calculation, reads armor and module state from trusted server data, and computes penetration and damage. Client-supplied target IDs, hit results, penetration, and damage are ignored.
+Fire requests contain only an input sequence, a server-known ammunition ID, and aim intent. The server applies cooldown, request-rate, sequence, and aim-rate limits; it selects the closest vehicle intersected by its own ray calculation, checks configured map occluders, reads armor and module state from trusted server data, and computes penetration and damage. Client-supplied target IDs, hit results, penetration, and damage are ignored. Replicated snapshots include only the local player and entities currently inside server-computed range, field of view, and unobstructed line of sight.
 
 These are early authoritative simulation rules, not a finished anti-cheat. The prototype still needs world collision/terrain occlusion, vehicle-specific physics, network replication with per-player visibility filtering, and independent security testing.
 
@@ -50,7 +50,10 @@ Run the authority unit tests with:
 ```powershell
 Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/server_authority_test.gd
 Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/combat_authority_test.gd
+Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/world_authority_test.gd
 ```
+
+Join a running server from the 3D client with `-- --connect=SERVER_IP`. Client movement and fire requests are intents; position, visible entities, target selection, penetration, and damage are server-owned.
 
 ## MVP scope
 

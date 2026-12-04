@@ -9,6 +9,10 @@ const INPUT_TIMEOUT_MSEC := 250
 const WORLD_LIMIT := 1500.0
 
 var players: Dictionary = {}
+var world_authority
+
+func _init(world = null) -> void:
+	world_authority = world
 
 func add_player(peer_id: int, spawn_position := Vector3.ZERO, vehicle_data: Dictionary = {}) -> void:
 	players[peer_id] = {
@@ -72,7 +76,12 @@ func tick(delta: float, now_msec: int) -> void:
 		player.yaw += player.turn * MAX_TURN_RATE * safe_delta
 		var local_direction := Vector3(player.move.x, 0.0, player.move.y)
 		var world_direction := local_direction.rotated(Vector3.UP, player.yaw)
-		player.position += world_direction * MAX_MOVE_SPEED * safe_delta
+		var next_position: Vector3 = player.position + world_direction * MAX_MOVE_SPEED * safe_delta
+		if world_authority == null or not world_authority.blocks_segment(
+			player.position + Vector3(0.0, 1.0, 0.0),
+			next_position + Vector3(0.0, 1.0, 0.0)
+		):
+			player.position = next_position
 		player.position.x = clampf(player.position.x, -WORLD_LIMIT, WORLD_LIMIT)
 		player.position.z = clampf(player.position.z, -WORLD_LIMIT, WORLD_LIMIT)
 		players[peer_id] = player

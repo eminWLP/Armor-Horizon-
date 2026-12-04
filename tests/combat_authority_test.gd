@@ -2,6 +2,7 @@ extends SceneTree
 
 const PlayerAuthorityScript = preload("res://src/server/player_authority.gd")
 const CombatAuthorityScript = preload("res://src/server/combat_authority.gd")
+const WorldAuthorityScript = preload("res://src/server/world_authority.gd")
 
 func _initialize() -> void:
 	var player_authority = PlayerAuthorityScript.new()
@@ -87,6 +88,25 @@ func _initialize() -> void:
 		"aim": Vector2.ZERO
 	}, 1600)
 	assert(not no_player.accepted)
+
+	var blocked_world = WorldAuthorityScript.new([{
+		"position": Vector3(0.0, 2.0, -10.0),
+		"size": Vector3(8.0, 4.0, 2.0)
+	}])
+	var blocked_players = PlayerAuthorityScript.new(blocked_world)
+	blocked_players.add_player(10, Vector3.ZERO, vehicle)
+	blocked_players.add_player(11, Vector3(0.0, 0.0, -20.0), vehicle)
+	var blocked_combat = CombatAuthorityScript.new(blocked_players, [ammo], blocked_world)
+	blocked_combat.add_player(10, 1000)
+	blocked_combat.add_player(11, 1000)
+	var blocked_shot: Dictionary = blocked_combat.fire(10, {
+		"sequence": 1,
+		"ammunition_id": "ammo-apcbc-75",
+		"aim": Vector2.ZERO
+	}, 1000)
+	assert(blocked_shot.accepted)
+	assert(blocked_shot.type == "blocked")
+	assert(not blocked_shot.has("target_id"))
 
 	print("Combat authority tests passed")
 	quit()

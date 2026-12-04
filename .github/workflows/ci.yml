@@ -29,5 +29,22 @@ jobs:
         run: |
           /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/server_authority_test.gd
           /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/combat_authority_test.gd
+          /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/world_authority_test.gd
       - name: Smoke-test dedicated server
-        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --scene res://server.tscn --quit-after 300
+        run: |
+          /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --scene res://server.tscn --quit-after 300
+      - name: Test clients against dedicated server
+        run: |
+          godot=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$godot" --headless --path . --scene res://server.tscn > /tmp/server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          "$godot" --headless --path . --scene res://tests/network_client_test.tscn --quit-after 600 > /tmp/client-one.log 2>&1 &
+          client_one_pid=$!
+          "$godot" --headless --path . --scene res://tests/network_client_test.tscn --quit-after 600 > /tmp/client-two.log 2>&1 &
+          client_two_pid=$!
+          wait "$client_one_pid"
+          wait "$client_two_pid"
+          cat /tmp/server.log /tmp/client-one.log /tmp/client-two.log
+          grep -q "Network combat test passed" /tmp/client-one.log /tmp/client-two.log
