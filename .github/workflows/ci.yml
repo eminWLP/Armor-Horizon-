@@ -20,6 +20,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run validate
+      - run: npm run replay:verify
+      - run: npm run qa:fuzz
       - name: Rust çekirdek testleri
         run: cargo test --manifest-path rust/ballistics_core/Cargo.toml
       - name: Sahte kod ve TODO taraması
