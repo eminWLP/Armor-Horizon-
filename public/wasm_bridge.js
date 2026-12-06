@@ -47,3 +47,13 @@ export function interpAngleRad(a, b, t) {
   if (!wasmExports?.interp_angle_rad) return b;
   return wasmExports.interp_angle_rad(a, b, t);
 }
+
+export function predictStepAxis(pos, speed, throttle, maxSpeed, dt) {
+  if (!wasmExports?.predict_step_axis) return pos;
+  return wasmExports.predict_step_axis(pos, speed, throttle, maxSpeed, dt);
+}
+
+export function reconcileDistanceM(predX, predZ, authX, authZ) {
+  if (!wasmExports?.reconcile_distance_m) return 0.0;
+  return wasmExports.reconcile_distance_m(predX, predZ, authX, authZ);
+}

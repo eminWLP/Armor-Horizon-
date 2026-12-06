@@ -40,6 +40,25 @@ pub fn compute_interp_alpha(render_time_ms: f64, t0_ms: f64, t1_ms: f64) -> f64 
     ((render_time_ms - t0_ms) / span).clamp(0.0, 1.0)
 }
 
+/// B-106: Yerel tank için deterministik tek eksenli tahmin adımı (`dt` sn).
+pub fn predict_step_axis(pos: f64, speed: f64, throttle: f64, max_speed: f64, dt: f64) -> f64 {
+    if !pos.is_finite() || !speed.is_finite() || !throttle.is_finite() || !max_speed.is_finite() || !dt.is_finite() {
+        return if pos.is_finite() { pos } else { 0.0 };
+    }
+    let dt_clamped = dt.clamp(0.0, 0.2);
+    let target_speed = throttle.clamp(-1.0, 1.0) * max_speed.max(0.0);
+    let next_speed = lerp_f64(speed, target_speed, (dt_clamped * 6.0).clamp(0.0, 1.0));
+    pos + next_speed * dt_clamped
+}
+
+/// B-106: İstemci tahmini ile sunucu yetkili konumu arasındaki uzlaştırma mesafesi (m).
+pub fn reconcile_distance_m(pred_x: f64, pred_z: f64, auth_x: f64, auth_z: f64) -> f64 {
+    if !pred_x.is_finite() || !pred_z.is_finite() || !auth_x.is_finite() || !auth_z.is_finite() {
+        return 0.0;
+    }
+    ((pred_x - auth_x).powi(2) + (pred_z - auth_z).powi(2)).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +75,14 @@ mod tests {
         assert_eq!(compute_interp_alpha(1200.0, 850.0, 950.0), 1.0);
         assert_eq!(compute_interp_alpha(800.0, 850.0, 950.0), 0.0);
         assert_eq!(compute_interp_alpha(f64::NAN, 850.0, 950.0), 0.0);
+    }
+
+    #[test]
+    fn prediction_and_reconciliation_are_deterministic_and_bounded() {
+        let p1 = predict_step_axis(0.0, 0.0, 1.0, 12.0, 1.0 / 30.0);
+        assert!(p1 > 0.0 && p1 < 0.5);
+        let dist = reconcile_distance_m(p1, 0.0, 0.0, 0.0);
+        assert!((dist - p1).abs() < 1e-12);
+        assert_eq!(reconcile_distance_m(f64::NAN, 0.0, 0.0, 0.0), 0.0);
     }
 }

@@ -55,6 +55,7 @@ pub struct VehicleView {
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
+    pub last_input_seq: u64,
 }
 
 /// Görünür mermi.
@@ -256,6 +257,7 @@ mod tests {
             kills: 0,
             deaths: 0,
             score: 0,
+            last_input_seq: 0,
         }
     }
 

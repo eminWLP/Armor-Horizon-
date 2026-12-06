@@ -218,3 +218,13 @@ pub extern "C" fn interp_angle_rad(a: f64, b: f64, t: f64) -> f64 {
 pub extern "C" fn interp_alpha(render_time_ms: f64, t0_ms: f64, t1_ms: f64) -> f64 {
     netcode::compute_interp_alpha(render_time_ms, t0_ms, t1_ms)
 }
+
+#[no_mangle]
+pub extern "C" fn predict_step_axis(pos: f64, speed: f64, throttle: f64, max_speed: f64, dt: f64) -> f64 {
+    netcode::predict_step_axis(pos, speed, throttle, max_speed, dt)
+}
+
+#[no_mangle]
+pub extern "C" fn reconcile_distance_m(pred_x: f64, pred_z: f64, auth_x: f64, auth_z: f64) -> f64 {
+    netcode::reconcile_distance_m(pred_x, pred_z, auth_x, auth_z)
+}

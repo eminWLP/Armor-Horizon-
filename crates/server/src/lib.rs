@@ -116,6 +116,7 @@ pub enum ClientMessage {
         coax_fire: Option<bool>,
         #[serde(rename = "launchDrone")]
         launch_drone: Option<bool>,
+        seq: Option<u64>,
     },
     Ping {
         position: Option<PingPos>,
@@ -681,6 +682,7 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             extinguish,
             coax_fire,
             launch_drone,
+            seq,
         } => {
             if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
                 let ctrl = Control {
@@ -696,6 +698,7 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
                     extinguish: extinguish.unwrap_or(false),
                     coax_fire: coax_fire.unwrap_or(false),
                     launch_drone: launch_drone.unwrap_or(false),
+                    input_seq: seq,
                 };
                 let _ = guard.sim.set_control(&pid, ctrl);
             }

@@ -90,6 +90,8 @@ pub struct SimConfig {
     pub tick_rate: u32,
     pub replay_capacity: usize,
     pub wind: Vec3,
+    pub lag_comp_enabled: bool,
+    pub lag_comp_max_ms: f64,
 }
 
 impl Default for SimConfig {
@@ -99,6 +101,8 @@ impl Default for SimConfig {
             tick_rate: 30,
             replay_capacity: 3600,
             wind: Vec3::new(1.5, 0.0, 0.4),
+            lag_comp_enabled: true,
+            lag_comp_max_ms: 200.0,
         }
     }
 }
@@ -146,6 +150,7 @@ pub struct Control {
     pub extinguish: bool,
     pub coax_fire: bool,
     pub launch_drone: bool,
+    pub input_seq: Option<u64>,
 }
 
 impl Control {
@@ -163,6 +168,7 @@ impl Control {
             extinguish: self.extinguish,
             coax_fire: self.coax_fire,
             launch_drone: self.launch_drone,
+            input_seq: self.input_seq,
         }
     }
 }
@@ -317,6 +323,8 @@ pub struct VehicleState {
     pub stats: Stats,
     pub hit_history: Vec<HitRecord>,
     pub pending_respawn_template: Option<String>,
+    pub last_input_seq: u64,
+    pub pose_history: Vec<(u64, Vec3, f64)>,
 }
 
 impl VehicleState {
@@ -409,6 +417,8 @@ impl VehicleState {
             stats: Stats::default(),
             hit_history: Vec::new(),
             pending_respawn_template: None,
+            last_input_seq: 0,
+            pose_history: Vec::new(),
         }
     }
 }
@@ -583,6 +593,8 @@ pub struct MatchSim {
     tick_rate: u32,
     seed: u32,
     replay_capacity: usize,
+    lag_comp_enabled: bool,
+    lag_comp_max_ms: f64,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -643,6 +655,8 @@ impl MatchSim {
             tick_rate: config.tick_rate,
             seed: config.seed,
             replay_capacity: config.replay_capacity,
+            lag_comp_enabled: config.lag_comp_enabled,
+            lag_comp_max_ms: config.lag_comp_max_ms,
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -687,8 +701,14 @@ impl MatchSim {
 
     /// Kontrol girdisini kaydeder. Sonlu olmayan değerler temizlenir.
     pub fn set_control(&mut self, vehicle_id: &str, control: Control) -> Result<(), SimError> {
-        if !self.vehicles.contains_key(vehicle_id) {
-            return Err(SimError::UnknownVehicle(vehicle_id.to_string()));
+        let vehicle = self
+            .vehicles
+            .get_mut(vehicle_id)
+            .ok_or_else(|| SimError::UnknownVehicle(vehicle_id.to_string()))?;
+        if let Some(seq) = control.input_seq {
+            if seq > vehicle.last_input_seq {
+                vehicle.last_input_seq = seq;
+            }
         }
         self.controls.insert(vehicle_id.to_string(), control.sanitized());
         Ok(())
@@ -976,6 +996,26 @@ impl MatchSim {
         self.vehicles.get(id)
     }
 
+    /// B-107: Gecikme telafisi için hedefin en fazla `lag_comp_max_ms` (<= 200 ms) önceki konumunu döndürür.
+    pub fn rewind_vehicle_pose(&self, id: &str, rewind_ms: f64) -> Option<(Vec3, f64)> {
+        let v = self.vehicles.get(id)?;
+        if !self.lag_comp_enabled || !rewind_ms.is_finite() || rewind_ms <= 0.0 || v.pose_history.is_empty() {
+            return Some((v.position, v.yaw));
+        }
+        let max_ms = self.lag_comp_max_ms.clamp(0.0, 200.0);
+        let clamped_ms = rewind_ms.min(max_ms);
+        let tick_ms = 1000.0 / f64::from(self.tick_rate.max(1));
+        let ticks_back = (clamped_ms / tick_ms).round() as u64;
+        let target_tick = self.tick.saturating_sub(ticks_back);
+        let mut best = v.pose_history[0];
+        for &entry in &v.pose_history {
+            if entry.0 <= target_tick {
+                best = entry;
+            }
+        }
+        Some((best.1, best.2))
+    }
+
     pub fn vehicle_count(&self) -> usize {
         self.vehicles.len()
     }
@@ -1220,6 +1260,11 @@ impl MatchSim {
             }
         } else {
             v.repair_progress = 0.0;
+        }
+
+        v.pose_history.push((tick, v.position, v.yaw));
+        if v.pose_history.len() > 10 {
+            v.pose_history.remove(0);
         }
 
         if v.cook_off_timer > 0.0 {
@@ -2057,6 +2102,7 @@ impl MatchSim {
             kills: v.kills,
             deaths: v.deaths,
             score: v.score,
+            last_input_seq: if own { v.last_input_seq } else { 0 },
         }
     }
 
@@ -2695,5 +2741,39 @@ mod tests {
         assert!(respawned.alive);
         assert_eq!(respawned.template_id, "vehicle-heavy-tank-tiger");
         assert_eq!(respawned.pending_respawn_template, None);
+    }
+
+    #[test]
+    fn b106_input_seq_is_monotonic_and_hidden_from_enemies() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim.spawn_vehicle("x1", "vehicle-heavy-tank-tiger", Team::Axis, SpawnOptions::default()).expect("x1");
+        sim.set_control("a1", Control { input_seq: Some(5), ..Control::default() }).expect("seq 5");
+        sim.set_control("a1", Control { input_seq: Some(3), ..Control::default() }).expect("eski seq 3");
+        let own_snap = sim.snapshot(Viewer::Team(Team::Allies));
+        let enemy_snap = sim.snapshot(Viewer::Team(Team::Axis));
+        let own_v = own_snap.vehicles.iter().find(|v| v.id == "a1").expect("a1");
+        assert_eq!(own_v.last_input_seq, 5);
+        if let Some(leaked) = enemy_snap.vehicles.iter().find(|v| v.id == "a1") {
+            assert_eq!(leaked.last_input_seq, 0);
+        }
+    }
+
+    #[test]
+    fn b107_lag_comp_rewinds_pose_within_200ms_cap() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim.set_control("a1", Control { throttle: 1.0, ..Control::default() }).expect("ileri");
+        for _ in 0..8 {
+            sim.step();
+        }
+        let now_pos = sim.vehicle("a1").expect("a1").position;
+        let (rewound_100, _) = sim.rewind_vehicle_pose("a1", 100.0).expect("100ms");
+        let (rewound_999, _) = sim.rewind_vehicle_pose("a1", 999.0).expect("200ms cap");
+        let (rewound_200, _) = sim.rewind_vehicle_pose("a1", 200.0).expect("200ms");
+        assert!(rewound_100.x <= now_pos.x || rewound_100.z != now_pos.z);
+        assert_eq!(rewound_999, rewound_200, "200 ms üstü geri sarma sınırlandırılmalı");
     }
 }

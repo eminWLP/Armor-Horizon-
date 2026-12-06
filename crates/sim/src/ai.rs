@@ -183,5 +183,6 @@ pub fn compute_bot_control(
         extinguish,
         coax_fire,
         launch_drone,
+        input_seq: None,
     }
 }

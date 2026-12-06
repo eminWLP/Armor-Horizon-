@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 3 — B-106, B-107] — 2026-12-06
+- B-106: `Control::input_seq` (`seq`), `VehicleView::last_input_seq` (PVS gizli) ve WASM `predict_step_axis` / `reconcile_distance_m` eklendi.
+- B-107: `SimConfig::lag_comp_enabled` (`true`), `lag_comp_max_ms` (`200.0`), `pose_history` ve `MatchSim::rewind_vehicle_pose` eklendi.
+
 ## [Döngü 2 — B-104, B-105] — 2026-12-06
 - B-104: `SnapshotDelta` (`v2`) ve `protocolVersion: 1` geri dönüş desteği `crates/sim` + `crates/server` içine eklendi; `b104_delta_v2_client_receives_smaller_state_delta_while_v1_stays_compatible` testiyle doğrulandı.
 - B-105: `100 ms` enterpolasyon tamponu (`crates/ballistics/src/netcode.rs`), WASM FFI (`interp_alpha`, `interp_lerp_f64`, `interp_angle_rad`) ve `public/wasm_bridge.js` eklendi.
