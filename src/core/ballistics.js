@@ -4,7 +4,8 @@ import {
   wasmComputeSpallFraction,
   wasmDeMarrePenetration,
   wasmEstimateEffectivePenetration,
-  wasmLanzOdermattPenetration
+  wasmLanzOdermattPenetration,
+  wasmSolveTdoa3
 } from "./ballistics_wasm.js";
 
 export const GRAVITY = 9.80665;
@@ -322,6 +323,16 @@ export const SPEED_OF_SOUND = 343.0;
 export function solveAcousticTDOA(receivers, arrivalTimes, halfExtent = 300) {
   if (!Array.isArray(receivers) || receivers.length < 3 || arrivalTimes.length !== receivers.length) {
     return null;
+  }
+
+  if (receivers.length === 3) {
+    const [r0, r1, r2] = receivers;
+    const [t0, t1, t2] = arrivalTimes;
+    return {
+      x: wasmSolveTdoa3(r0.x, r0.z, t0, r1.x, r1.z, t1, r2.x, r2.z, t2, halfExtent, 0),
+      z: wasmSolveTdoa3(r0.x, r0.z, t0, r1.x, r1.z, t1, r2.x, r2.z, t2, halfExtent, 1),
+      residual: wasmSolveTdoa3(r0.x, r0.z, t0, r1.x, r1.z, t1, r2.x, r2.z, t2, halfExtent, 2)
+    };
   }
 
   const r0 = receivers[0];

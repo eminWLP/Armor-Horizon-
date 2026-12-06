@@ -1,3 +1,5 @@
+import { wasmGetBrSpread, wasmGetEraCodeForBr } from "./ballistics_wasm.js";
+
 /**
  * Anayasa §2.4: Teknoloji Çağ Duvarları, Dinamik ±0.7/±1.0 BR Yayılımı ve Takım Simetrisi.
  */
@@ -11,13 +13,12 @@ export const ERA_BR_RANGES = Object.freeze({
 export const EARLY_LEAVE_LOCKOUT_MS = 5 * 60 * 1000;
 
 export function getEraForBR(br) {
-  if (br <= 4.7) return "WWII";
-  if (br <= 8.7) return "ColdWar";
-  return "Modern";
+  const code = wasmGetEraCodeForBr(br);
+  return code === 0 ? "WWII" : code === 1 ? "ColdWar" : "Modern";
 }
 
 export function getSpreadForWait(waitSeconds) {
-  return waitSeconds > 20 ? 1.0 : 0.7;
+  return wasmGetBrSpread(waitSeconds);
 }
 
 export class HybridMatchmaker {

@@ -1,3 +1,9 @@
+import {
+  wasmComputeReloadFactor,
+  wasmComputeSpeedFactor,
+  wasmComputeTraverseFactor
+} from "./ballistics_wasm.js";
+
 export const DAMAGE_STATES = Object.freeze({
   OK: "ok",
   DAMAGED: "damaged",
@@ -176,43 +182,26 @@ export function getVehicleModifiers(vehicle) {
     return { speedFactor: 0, traverseFactor: 0, reloadFactor: 99, weaponsLocked: true, driveLocked: true };
   }
 
-  let speedFactor = 1;
-  let traverseFactor = 1;
-  let reloadFactor = 1;
+  const toCode = s => s === DAMAGE_STATES.DESTROYED ? 2 : s === DAMAGE_STATES.DAMAGED ? 1 : 0;
+  const worstCode = (a, b) => Math.max(toCode(a), toCode(b));
+  const degraded = state === RECOVERY_STATES.RECOVERED_DEGRADED ? 1 : 0;
 
-  if (m.engine?.state === DAMAGE_STATES.DESTROYED) speedFactor *= 0.15;
-  else if (m.engine?.state === DAMAGE_STATES.DAMAGED) speedFactor *= 0.68;
-
-  if (m.transmission?.state === DAMAGE_STATES.DESTROYED) speedFactor *= 0.4;
-  else if (m.transmission?.state === DAMAGE_STATES.DAMAGED) speedFactor *= 0.78;
-
-  if (m["turret-side"]?.state === DAMAGE_STATES.DESTROYED) traverseFactor *= 0.25;
-  else if (m["turret-side"]?.state === DAMAGE_STATES.DAMAGED) traverseFactor *= 0.65;
-
-  if (m["turret-front"]?.state === DAMAGE_STATES.DESTROYED || m.breech?.state === DAMAGE_STATES.DESTROYED) {
-    reloadFactor *= 2.2;
-  } else if (m["turret-front"]?.state === DAMAGE_STATES.DAMAGED || m.breech?.state === DAMAGE_STATES.DAMAGED) {
-    reloadFactor *= 1.35;
-  }
-
-  if (m.crew?.state === DAMAGE_STATES.DAMAGED || m.crew_loader?.state === DAMAGE_STATES.DESTROYED) {
-    reloadFactor *= 1.65;
-  }
-
-  if (m.crew_driver?.state === DAMAGE_STATES.DESTROYED) {
-    speedFactor *= 0.45;
-  }
-
-  if (m.crew_gunner?.state === DAMAGE_STATES.DESTROYED) {
-    traverseFactor *= 0.35;
-  }
-
+  const speedFactor = wasmComputeSpeedFactor(
+    toCode(m.engine?.state),
+    toCode(m.transmission?.state),
+    m.crew_driver?.state === DAMAGE_STATES.DESTROYED ? 1 : 0,
+    degraded
+  );
+  const traverseFactor = wasmComputeTraverseFactor(
+    toCode(m["turret-side"]?.state),
+    m.crew_gunner?.state === DAMAGE_STATES.DESTROYED ? 1 : 0
+  );
+  const reloadFactor = wasmComputeReloadFactor(
+    worstCode(m["turret-front"]?.state, m.breech?.state),
+    (m.crew?.state === DAMAGE_STATES.DAMAGED || m.crew_loader?.state === DAMAGE_STATES.DESTROYED) ? 1 : 0,
+    degraded
+  );
   const commanderDisabled = m.crew_commander?.state === DAMAGE_STATES.DESTROYED;
-
-  if (state === RECOVERY_STATES.RECOVERED_DEGRADED) {
-    speedFactor = Math.min(speedFactor, RECOVERY_LIMITS.DEGRADED_SPEED_CAP);
-    reloadFactor = Math.max(reloadFactor, RECOVERY_LIMITS.DEGRADED_RELOAD_PENALTY);
-  }
 
   return { speedFactor, traverseFactor, reloadFactor, commanderDisabled, weaponsLocked: false, driveLocked: false };
 }

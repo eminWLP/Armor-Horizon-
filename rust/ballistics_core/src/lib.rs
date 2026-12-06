@@ -5,6 +5,7 @@ pub const ARMOR_BREACH_K: f64 = 7.0;
 pub const MAX_ARMOR_EFFECTIVE_SCALE: f64 = 20.0;
 pub const DE_MARRE_K: f64 = 2000.0;
 pub const TARGET_STEEL_DENSITY: f64 = 7850.0;
+pub const SPEED_OF_SOUND: f64 = 343.0;
 
 /// İkinci Dünya Savaşı tam kalibre ve APCR mühimmatlar için Jacob De Marre formülü.
 #[no_mangle]
@@ -276,6 +277,123 @@ pub extern "C" fn compute_drag_factor(
     (-drag_coef.max(0.0) * rel_speed * dt.max(0.0)).exp()
 }
 
+/// Anayasa §4.2: 3 akustik dinleme istasyonu için TDOA hiperbol kesişim çözücüsü.
+/// `axis_out`: 0 = X, 1 = Z, 2 = residual.
+#[no_mangle]
+pub extern "C" fn solve_tdoa_3(
+    r0x: f64, r0z: f64, t0: f64,
+    r1x: f64, r1z: f64, t1: f64,
+    r2x: f64, r2z: f64, t2: f64,
+    half_extent: f64,
+    axis_out: i32,
+) -> f64 {
+    let loss_at = |x: f64, z: f64| -> f64 {
+        let d0 = (x - r0x).hypot(z - r0z);
+        let d1 = (x - r1x).hypot(z - r1z);
+        let d2 = (x - r2x).hypot(z - r2z);
+        let e1 = (d1 - d0) - SPEED_OF_SOUND * (t1 - t0);
+        let e2 = (d2 - d0) - SPEED_OF_SOUND * (t2 - t0);
+        e1 * e1 + e2 * e2
+    };
+
+    let mut best_x = 0.0_f64;
+    let mut best_z = 0.0_f64;
+    let mut best_err = f64::INFINITY;
+
+    let mut x = -half_extent;
+    while x <= half_extent {
+        let mut z = -half_extent;
+        while z <= half_extent {
+            let e = loss_at(x, z);
+            if e < best_err {
+                best_err = e;
+                best_x = x;
+                best_z = z;
+            }
+            z += 20.0;
+        }
+        x += 20.0;
+    }
+
+    let mut stride = 8.0_f64;
+    while stride >= 0.5 {
+        let mut improved = true;
+        while improved {
+            improved = false;
+            let dirs = [(stride, 0.0), (-stride, 0.0), (0.0, stride), (0.0, -stride)];
+            for (dx, dz) in dirs {
+                let nx = best_x + dx;
+                let nz = best_z + dz;
+                let e = loss_at(nx, nz);
+                if e < best_err {
+                    best_err = e;
+                    best_x = nx;
+                    best_z = nz;
+                    improved = true;
+                }
+            }
+        }
+        stride *= 0.5;
+    }
+
+    match axis_out {
+        0 => best_x,
+        1 => best_z,
+        _ => best_err.sqrt(),
+    }
+}
+
+/// Anayasa §2.4: BR değerine göre çağ kodu (0 = WWII, 1 = ColdWar, 2 = Modern).
+#[no_mangle]
+pub extern "C" fn get_era_code_for_br(br: f64) -> i32 {
+    if br <= 4.7 { 0 } else if br <= 8.7 { 1 } else { 2 }
+}
+
+/// Anayasa §2.4: Bekleme süresine göre dinamik BR yayılımı (±0.7 / ±1.0).
+#[no_mangle]
+pub extern "C" fn get_br_spread(wait_seconds: f64) -> f64 {
+    if wait_seconds > 20.0 { 1.0 } else { 0.7 }
+}
+
+/// Modül & mürettebat hasarına göre hız çarpanı (0=ok, 1=damaged, 2=destroyed).
+#[no_mangle]
+pub extern "C" fn compute_speed_factor(
+    engine_state: i32,
+    trans_state: i32,
+    driver_destroyed: i32,
+    degraded: i32,
+) -> f64 {
+    let mut f = 1.0_f64;
+    if engine_state == 2 { f *= 0.15; } else if engine_state == 1 { f *= 0.68; }
+    if trans_state == 2 { f *= 0.4; } else if trans_state == 1 { f *= 0.78; }
+    if driver_destroyed != 0 { f *= 0.45; }
+    if degraded != 0 { f = f.min(0.6); }
+    f
+}
+
+/// Modül & nişancı hasarına göre kule dönüş hızı çarpanı.
+#[no_mangle]
+pub extern "C" fn compute_traverse_factor(turret_side_state: i32, gunner_destroyed: i32) -> f64 {
+    let mut f = 1.0_f64;
+    if turret_side_state == 2 { f *= 0.25; } else if turret_side_state == 1 { f *= 0.65; }
+    if gunner_destroyed != 0 { f *= 0.35; }
+    f
+}
+
+/// Modül & doldurucu hasarına göre yükleme süresi çarpanı.
+#[no_mangle]
+pub extern "C" fn compute_reload_factor(
+    breech_or_front_state: i32,
+    loader_or_crew_pen: i32,
+    degraded: i32,
+) -> f64 {
+    let mut f = 1.0_f64;
+    if breech_or_front_state == 2 { f *= 2.2; } else if breech_or_front_state == 1 { f *= 1.35; }
+    if loader_or_crew_pen != 0 { f *= 1.65; }
+    if degraded != 0 { f = f.max(1.5); }
+    f
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,5 +462,27 @@ mod tests {
         assert!((kwk43 - 223.8).abs() <= 0.15);
         let df = compute_drag_factor(800.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.00018, 0.033);
         assert!(df > 0.99 && df < 1.0);
+    }
+
+    #[test]
+    fn test_tdoa_matchmaker_and_damage_modifiers() {
+        let sx = 120.0_f64;
+        let sz = -80.0_f64;
+        let t0 = (sx - -200.0).hypot(sz - -200.0) / SPEED_OF_SOUND;
+        let t1 = (sx - 200.0).hypot(sz - -200.0) / SPEED_OF_SOUND;
+        let t2 = (sx - 0.0).hypot(sz - 220.0) / SPEED_OF_SOUND;
+        let est_x = solve_tdoa_3(-200.0, -200.0, t0, 200.0, -200.0, t1, 0.0, 220.0, t2, 300.0, 0);
+        let est_z = solve_tdoa_3(-200.0, -200.0, t0, 200.0, -200.0, t1, 0.0, 220.0, t2, 300.0, 1);
+        assert!((est_x - sx).hypot(est_z - sz) <= 5.0);
+
+        assert_eq!(get_era_code_for_br(3.7), 0);
+        assert_eq!(get_era_code_for_br(6.7), 1);
+        assert_eq!(get_era_code_for_br(11.3), 2);
+        assert_eq!(get_br_spread(5.0), 0.7);
+        assert_eq!(get_br_spread(25.0), 1.0);
+
+        assert!((compute_speed_factor(0, 0, 1, 0) - 0.45).abs() < 1e-6);
+        assert!((compute_traverse_factor(0, 1) - 0.35).abs() < 1e-6);
+        assert!((compute_reload_factor(0, 1, 0) - 1.65).abs() < 1e-6);
     }
 }
