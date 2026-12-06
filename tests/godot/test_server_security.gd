@@ -42,6 +42,14 @@ func _init() -> void:
 	# 5. Tüm harita ve varlık doğrulaması sunucu başlangıcında geçmiş olmalı
 	assert(server.loaded_assets >= 13, "Tüm harici veri dosyaları yüklenmiş olmalı")
 
-	print("Godot headless security tests PASSED (5/5)")
+	# 6. Godot De Marre kalibrasyon doğrulaması (ADR-001 float32 toleransı <= 0.2 mm)
+	var kwk43: float = server.compute_de_marre_penetration(88.0, 10.2, 1000.0)
+	var kwk36: float = server.compute_de_marre_penetration(88.0, 10.2, 773.0)
+	var m61: float = server.compute_de_marre_penetration(75.0, 6.79, 619.0)
+	assert(absf(kwk43 - 223.8) <= 0.2, "Godot KwK43 De Marre sapması")
+	assert(absf(kwk36 - 154.9) <= 0.2, "Godot KwK36 De Marre sapması")
+	assert(absf(m61 - 100.1) <= 0.2, "Godot M61 De Marre sapması")
+
+	print("Godot headless security & ballistics tests PASSED (6/6)")
 	server.free()
 	quit(0)

@@ -158,6 +158,14 @@ func submit_input(input: Dictionary) -> void:
 func sync_world_state(_snapshot: Dictionary) -> void:
 	return
 
+func compute_de_marre_penetration(caliber_mm: float, mass_kg: float, impact_speed: float, k: float = 2000.0) -> float:
+	if caliber_mm <= 0.0 or mass_kg <= 0.0 or impact_speed <= 0.0 or k <= 0.0:
+		return 0.0
+	var term := (impact_speed * sqrt(mass_kg)) / (k * pow(caliber_mm / 100.0, 0.75))
+	if not is_finite(term) or term <= 0.0:
+		return 0.0
+	return 100.0 * pow(term, 1.0 / 0.7)
+
 func _physics_process(delta: float) -> void:
 	sim_tick += 1
 	if peer != null and multiplayer.has_multiplayer_peer() and peers.size() > 0:
