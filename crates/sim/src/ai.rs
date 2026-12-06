@@ -153,13 +153,59 @@ pub fn grid_astar_next_waypoint(
     goal
 }
 
-/// Bir bot için deterministik kontrol girdisi üretir.
+/// Bot zorluk seviyesi (SEVIYE_HEDEFLERI A5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BotDifficulty {
+    Recruit,
+    Regular,
+    Veteran,
+}
+
+impl BotDifficulty {
+    pub fn aim_tolerance_rad(self) -> f64 {
+        match self {
+            BotDifficulty::Recruit => 0.03,
+            BotDifficulty::Regular => 0.09,
+            BotDifficulty::Veteran => 0.14,
+        }
+    }
+
+    pub fn speed_scale(self) -> f64 {
+        match self {
+            BotDifficulty::Recruit => 0.65,
+            BotDifficulty::Regular => 1.0,
+            BotDifficulty::Veteran => 1.0,
+        }
+    }
+
+    pub fn aim_offset_rad(self) -> f64 {
+        match self {
+            BotDifficulty::Recruit => 0.06,
+            BotDifficulty::Regular => 0.015,
+            BotDifficulty::Veteran => 0.0,
+        }
+    }
+}
+
+/// Bir bot için deterministik kontrol girdisi üretir (`Regular` zorluk).
 pub fn compute_bot_control(
     bot: &VehicleState,
     enemies: &[&VehicleState],
     captures: &[CaptureState],
     obstacles: &[Obstacle],
     muzzle_velocity: f64,
+) -> Control {
+    compute_bot_control_with_difficulty(bot, enemies, captures, obstacles, muzzle_velocity, BotDifficulty::Regular)
+}
+
+/// Seçilen zorluk seviyesine göre deterministik bot kontrol girdisi üretir (A5).
+pub fn compute_bot_control_with_difficulty(
+    bot: &VehicleState,
+    enemies: &[&VehicleState],
+    captures: &[CaptureState],
+    obstacles: &[Obstacle],
+    muzzle_velocity: f64,
+    difficulty: BotDifficulty,
 ) -> Control {
     if !bot.alive {
         return Control::default();
@@ -271,13 +317,17 @@ pub fn compute_bot_control(
         let dz = lead_z - bot.position.z;
         let lead_dist = dx.hypot(dz);
 
-        aim_yaw = dz.atan2(dx);
+        aim_yaw = dz.atan2(dx) + difficulty.aim_offset_rad();
         aim_pitch = ((0.5 * GRAVITY * lead_dist) / (v0 * v0)).min(0.35);
 
         let yaw_err = normalize_angle(aim_yaw - bot.turret_yaw).abs();
         let max_fire_range = if bot.class == "spg" { 520.0 } else { 320.0 };
         let can_indirect = bot.class == "spg" && actual_dist < max_fire_range;
-        if (has_los || can_indirect) && yaw_err < 0.09 && actual_dist < max_fire_range && bot.reload_timer <= 0.0 {
+        if (has_los || can_indirect)
+            && yaw_err < difficulty.aim_tolerance_rad()
+            && actual_dist < max_fire_range
+            && bot.reload_timer <= 0.0
+        {
             fire = true;
         }
     }
@@ -308,7 +358,7 @@ pub fn compute_bot_control(
                 .any(|c| c == "RECON_DRONE" || c == "OPTICS_THERMAL" || c == "FLIR_THERMAL"));
 
     Control {
-        throttle,
+        throttle: (throttle * difficulty.speed_scale()).clamp(-1.0, 1.0),
         steer,
         aim_yaw: Some(aim_yaw),
         aim_pitch: Some(aim_pitch),

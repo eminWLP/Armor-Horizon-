@@ -53,8 +53,9 @@ fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         None | Some("verify") => verify(),
         Some("bench") => bench(),
+        Some("stats") => stats(),
         Some("help") | Some("--help") | Some("-h") => {
-            println!("kullanım: cargo run -p xtask -- [verify|bench]");
+            println!("kullanım: cargo run -p xtask -- [verify|bench|stats]");
             ExitCode::SUCCESS
         }
         Some(other) => {
@@ -62,6 +63,32 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn stats() -> ExitCode {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let catalog = match content::Catalog::load_dir(&root.join("data")) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("veri yüklenemedi: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut eras: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut classes: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for v in catalog.vehicles.values() {
+        *eras.entry(format!("{:?}", v.period)).or_insert(0) += 1;
+        *classes.entry(v.class.clone()).or_insert(0) += 1;
+    }
+    println!(
+        "{{\"totalVehicles\":{},\"totalAmmo\":{},\"totalMaps\":{},\"byEra\":{:?},\"byClass\":{:?}}}",
+        catalog.vehicles.len(),
+        catalog.ammunition.len(),
+        catalog.maps.len(),
+        eras,
+        classes
+    );
+    ExitCode::SUCCESS
 }
 
 fn bench() -> ExitCode {

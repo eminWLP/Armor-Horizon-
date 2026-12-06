@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 16 — SEVIYE_HEDEFLERI A1/A4/A5] — 2026-12-06
+- A1 (`xtask stats`): `cargo run -p xtask -- stats` ile katalog araç/mühimmat/harita istatistik özeti eklendi.
+- A4 (10k kuyruk): `a4_10k_queue_simulation_reports_zero_stale_failures` ile 10.000 oyunculu eşleştirme simülasyonu eklendi.
+- A5 (`BotDifficulty`): `Recruit`, `Regular`, `Veteran` bot zorluk seviyeleri ve `compute_bot_control_with_difficulty` eklendi.
+
 ## [Döngü 15 — B-113, B-119, B-142] — 2026-12-06
 - B-113: `crates/sim/src/event.rs` içine `SoundCue` (6 olay: `Penetrate`, `Ricochet`, `ModuleHit`, `Spall`, `HeBlast`, `TerrainHit`) ve `sound_cue_for_impact` eklendi.
 - B-119: `crates/server/src/lib.rs` içine `save/load/backup_leaderboard_snapshot` kalıcılık ve yedekten geri yükleme desteği eklendi.

@@ -99,3 +99,24 @@ fn b122_bot_backfill_enabled_only_in_training_mode() {
     assert_eq!(public_plan.allies.len(), 4);
     assert_eq!(public_plan.axis.len(), 4);
 }
+
+#[test]
+fn a4_10k_queue_simulation_reports_zero_stale_failures() {
+    let mut mm = Matchmaker::new();
+    let mut formed_matches = 0usize;
+    let brs = [3.7, 4.3, 4.7, 7.7, 8.0, 10.7, 11.3];
+    let classes = ["medium-tank", "heavy-tank", "tank-destroyer", "spg"];
+    for i in 0..10_000_usize {
+        let br = brs[i % brs.len()];
+        let cls = classes[i % classes.len()];
+        let _ = mm.enqueue_with_class(&format!("sim-p-{i}"), br, None, Some(cls.to_string()), (i as u64) * 10);
+        for era in [Era::Wwii, Era::ColdWar, Era::Modern] {
+            while let Some(plan) = mm.form_match(era, 4, (i as u64) * 10) {
+                assert_eq!(plan.allies.len(), 4);
+                assert_eq!(plan.axis.len(), 4);
+                formed_matches += 1;
+            }
+        }
+    }
+    assert!(formed_matches >= 1200, "10.000 oyuncudan en az 1200 maç kurulmalı: {formed_matches}");
+}

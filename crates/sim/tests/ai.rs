@@ -129,3 +129,20 @@ fn b121_grid_astar_routes_around_obstacle_and_roles_differ() {
     assert_ne!(recon_goal.z, flank_goal.z);
     assert!(support_goal.x < recon_goal.x);
 }
+
+#[test]
+fn a5_bot_difficulty_levels_produce_distinct_behavior() {
+    use sim::ai::{compute_bot_control_with_difficulty, BotDifficulty};
+
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita");
+    sim.spawn_vehicle("bot-d", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions { is_bot: true, ..Default::default() }).expect("bot");
+    sim.spawn_vehicle("enemy-d", "vehicle-medium-tank-m4", Team::Axis, SpawnOptions::default()).expect("enemy");
+    let bot_state = sim.vehicle("bot-d").expect("bot").clone();
+    let enemy_state = sim.vehicle("enemy-d").expect("enemy").clone();
+
+    let recruit = compute_bot_control_with_difficulty(&bot_state, &[&enemy_state], &[], &[], 619.0, BotDifficulty::Recruit);
+    let veteran = compute_bot_control_with_difficulty(&bot_state, &[&enemy_state], &[], &[], 619.0, BotDifficulty::Veteran);
+    assert!(recruit.throttle < veteran.throttle, "Recruit hızı Veteran'dan düşük olmalı");
+    assert_ne!(recruit.aim_yaw, veteran.aim_yaw, "Recruit ve Veteran nişan sapması farklı olmalı");
+}
