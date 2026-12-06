@@ -153,6 +153,29 @@ func _build_world() -> void:
 	hud_label.position = Vector2(20.0, 20.0)
 	add_child(hud_label)
 
+	# Merkez Nişangâh Artısı (2D CanvasLayer)
+	var ui_layer := CanvasLayer.new()
+	var h_bar := ColorRect.new()
+	h_bar.color = Color(1.0, 0.78, 0.25, 0.85)
+	h_bar.size = Vector2(24.0, 2.0)
+	h_bar.set_anchors_preset(Control.PRESET_CENTER)
+	h_bar.offset_left = -12.0
+	h_bar.offset_right = 12.0
+	h_bar.offset_top = -1.0
+	h_bar.offset_bottom = 1.0
+	ui_layer.add_child(h_bar)
+
+	var v_bar := ColorRect.new()
+	v_bar.color = Color(1.0, 0.78, 0.25, 0.85)
+	v_bar.size = Vector2(2.0, 24.0)
+	v_bar.set_anchors_preset(Control.PRESET_CENTER)
+	v_bar.offset_left = -1.0
+	v_bar.offset_right = 1.0
+	v_bar.offset_top = -12.0
+	v_bar.offset_bottom = 12.0
+	ui_layer.add_child(v_bar)
+	add_child(ui_layer)
+
 func _make_tank_merged(mat: StandardMaterial3D) -> Dictionary:
 	var root := Node3D.new()
 
