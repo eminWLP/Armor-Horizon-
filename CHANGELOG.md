@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 15 — B-113, B-119, B-142] — 2026-12-06
+- B-113: `crates/sim/src/event.rs` içine `SoundCue` (6 olay: `Penetrate`, `Ricochet`, `ModuleHit`, `Spall`, `HeBlast`, `TerrainHit`) ve `sound_cue_for_impact` eklendi.
+- B-119: `crates/server/src/lib.rs` içine `save/load/backup_leaderboard_snapshot` kalıcılık ve yedekten geri yükleme desteği eklendi.
+- B-142: 15. döngü araştırma taraması (`docs/ARASTIRMA_TUR.md`) güncellendi.
+
 ## [Döngü 14 — B-129, B-138] — 2026-12-06
 - B-129: `crates/content/src/load.rs` içine `parse_and_validate_map_json` harita şema doğrulayıcısı eklendi.
 - B-138: `SimConfig::training_range_preset` (poligon/öğretici ön ayarı) ve uçtan uca poligon atış akışı testi eklendi.

@@ -100,6 +100,26 @@ pub fn sanitize_client_error(raw: &str) -> String {
         .collect()
 }
 
+/// Liderlik tablosunu diske JSON olarak kaydeder (B-119).
+pub fn save_leaderboard_snapshot(path: &Path, entries: &[sim::LeaderboardEntry]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_vec_pretty(entries).map_err(|e| e.to_string())?;
+    fs::write(path, json).map_err(|e| e.to_string())
+}
+
+/// Diskten liderlik tablosunu geri yükler (B-119).
+pub fn load_leaderboard_snapshot(path: &Path) -> Result<Vec<sim::LeaderboardEntry>, String> {
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&raw).map_err(|e| e.to_string())
+}
+
+/// Liderlik dosyasını yedek dosyaya kopyalar.
+pub fn backup_leaderboard_snapshot(src: &Path, backup: &Path) -> Result<u64, String> {
+    fs::copy(src, backup).map_err(|e| e.to_string())
+}
+
 /// İstemciden gelen WebSocket JSON mesajları (legacy `src/server.js` protokolüyle uyumlu).
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

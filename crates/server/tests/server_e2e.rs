@@ -624,3 +624,24 @@ fn b118_metrics_endpoint_and_graceful_shutdown() {
     std::thread::sleep(Duration::from_millis(80));
     assert!(stop.load(Ordering::Relaxed));
 }
+
+#[test]
+fn b119_leaderboard_persists_and_restores_across_restart() {
+    let dir = std::env::temp_dir().join("armor_horizon_b119_lb_test");
+    let _ = std::fs::remove_dir_all(&dir);
+    let primary = dir.join("leaderboard.json");
+    let backup = dir.join("leaderboard.bak.json");
+
+    let catalog = Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")).expect("data/");
+    let state = ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state");
+    let entries = state.sim.leaderboard();
+    assert!(!entries.is_empty());
+
+    server::save_leaderboard_snapshot(&primary, &entries).expect("save");
+    server::backup_leaderboard_snapshot(&primary, &backup).expect("backup");
+    std::fs::remove_file(&primary).expect("remove primary");
+
+    let restored = server::load_leaderboard_snapshot(&backup).expect("restore");
+    assert_eq!(restored, entries);
+    let _ = std::fs::remove_dir_all(&dir);
+}

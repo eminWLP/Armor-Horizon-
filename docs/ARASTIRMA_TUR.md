@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-06 (Döngü 10 güncellemesi) · Baz: `main` (`4672ef8`+)
+Tarih: 2026-12-06 (Döngü 15 güncellemesi) · Baz: `main` (`001673a`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları ve depo taraması (anahtar kelime ve dosya varlığı).
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -15,23 +15,23 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 4 | Modül hasarı | Motor, şanzıman, namlu, mühimmat rafı; mühimmat rafı imhası ciddi sonuç (WT) | Var: modül sistemi, cook-off (`d2cd6a5`) | Bakım |
 | 5 | Bireysel mürettebat | Her mürettebat ayrı birim (WT) | Var: sürücü, nişancı, yükleyici, komutan | Bakım |
 | 6 | Mürettebat otomatik iyileşmesi | Hasarsız süre sonunda minimum işlevsel seviyeye dönüş (WT yol haritası) | Var: `B-108` (`CREW_HEAL_DELAY_S = 45.0`, `crew_heal_enabled`) | Bakım |
-| 7 | Mürettebat değişimi ve geçici cezalar | Sürücü ölümü aracı bir süre durdurabilir; mürettebat değişimi planı (WT) | Kısmi: sürücü ölümünde hız çarpanı var, değişim yok | P2 |
-| 8 | Yangın ve ventilasyon paneli | Ventilasyon panelleri mühimmat bölmesi yangınını dışarı yönlendirir (WT) | Kısmi: yangın var (`b764c70`), ventilasyon yok | P2 |
+| 7 | Mürettebat değişimi ve geçici cezalar | Sürücü ölümü aracı bir süre durdurabilir; mürettebat değişimi planı (WT) | Var: `B-136` (`CREW_REPLACEMENT_DELAY_S = 20.0`, `crew_replacement_enabled`) | Bakım |
+| 8 | Yangın ve ventilasyon paneli | Ventilasyon panelleri mühimmat bölmesi yangınını dışarı yönlendirir (WT) | Var: `B-133` (`blowout_panels_enabled`) + yangın (`b764c70`) | Bakım |
 | 9 | Sekme, aşırı kalibre, eğim | Eğim ve kalibre ile etkin zırh değişir (WT, WoT) | Var | Bakım |
 | 10 | ERA, APS, ECM, duman, drone | Genre standardı | Var (`b05eab8`, `834ab79`, `b764c70`, `21f9f86`) | Bakım |
 | 11 | Karşı-batarya ve ileri gözetleyici | Genre standardı | Var (`d2cd6a5`) | Bakım |
 | 12 | Kurtarma (felç) durumu | Proje tasarımı (Anayasa §2.1) | Var: Recovery FSM | Bakım |
 | 13 | Oyun modları (Arkade / Gerçekçi / Simülatör) | AB'de yardım ve basit fizik; SB'de HUD yardımı yok (WT) | Var: `B-110` (`GameModePreset::Arcade \| Realistic \| Simulator`) | Bakım |
 | 14 | Eşleştirme | Skill tabanlı bileşen yok, tier ve sınıf dengesi (WoT); takım başına en fazla 2 SPG (WoT) | Var: `B-111` (`MAX_SPG_PER_TEAM = 2`, BR, bilet, squad parity) | Bakım |
-| 15 | Kamuflaj | Kamuflaj tespiti etkiler (WoT) | Kısmi: alan var, tespit etkisi doğrulanmadı | P2 |
-| 16 | Menzil bulucu modülü | Belirli araçlara menzil bulucu (WT) | Yok | P2 |
+| 15 | Kamuflaj | Kamuflaj tespiti etkiler (WoT) | Var: `B-134` (`camo_detection_enabled`, `camo_visibility_multiplier = 0.80`) | Bakım |
+| 16 | Menzil bulucu modülü | Belirli araçlara menzil bulucu (WT) | Var: `B-135` (`measure_range_m`, LRF `3000 m` / optik `800 m`) | Bakım |
 | 17 | İsabet işaretleyici (takım görünür) | Vurulan noktada, düşman hareket etse de duran işaret (WT) | Var: `B-109` (`HitMarkerView`, 8 sn, PVS korumalı) | Bakım |
-| 18 | Bölge yakalama | Yeniden yükleme, oyuncu hareket etmeyince başlar (WT) | Var: bölge ve bilet; yeniden yükleme kuralı yok | P3 |
-| 19 | Mürettebat becerileri ve eğitim | Beceri ve perk; mürettebat araçlar arası taşınabilir (WoT) | Yok | P2 |
-| 20 | Yalnızca kazanımla ilerleme | Ücretli hızlandırma genre'de yaygın (WoT); biz ücretsiz kalacağız | Yok | P2 |
+| 18 | Bölge yakalama | Yeniden yükleme, oyuncu hareket etmeyince başlar (WT) | Var: `B-141` (`capture_resupply_enabled`, dost bölgede durgun 1.5x yükleme) | Bakım |
+| 19 | Mürettebat becerileri ve eğitim | Beceri ve perk; mürettebat araçlar arası taşınabilir (WoT) | Var: `B-132` (`CrewSkills` 0..=5 seviyeleri ve çarpanlar) | Bakım |
+| 20 | Yalnızca kazanımla ilerleme | Ücretli hızlandırma genre'de yaygın (WoT); biz ücretsiz kalacağız | Var: `B-131` (`PlayerProfile`, `TECH_TREE`, `paid_items_allowed = false`) | Bakım |
 | 21 | Replay ve sürümleme | Format değişince eski replay'ler oynatılamaz (WoT 7.2) | Var: `B-116` (`REPLAY_FORMAT_VERSION = 2`, v1/v2 `ReplayArchive`, yeniden simülasyon `state_digest`) | Bakım |
-| 22 | Liderlik ve istatistik | Genre standardı | Var: `GET /api/leaderboard` (`a01a88e`) | Bakım |
-| 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Yok | P2 |
+| 22 | Liderlik ve istatistik | Genre standardı | Var: `B-119` (`save/load/backup_leaderboard_snapshot`) + `GET /api/leaderboard` | Bakım |
+| 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Var: `B-129` (`parse_and_validate_map_json`) | Bakım |
 | 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: `B-122` (`QueueMode::Training` dolgu, `Public` kapalı) + taktik bot (`crates/sim/src/ai.rs`) | Bakım |
 | 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Var: `B-121` (`grid_astar_next_waypoint`, `BotRole::Recon \| Flank \| Support`) | Bakım |
 | 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`) | Bakım |
@@ -39,8 +39,8 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
 | 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` (`SnapshotDelta` v2 + v1 geri dönüş) | Bakım |
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
-| 31 | Ses | Genre standardı | Kısmi: tek `AudioContext` (`public/game.js`); isabet türüne göre ses bulunamadı | P1 |
-| 32 | HUD | Genre standardı | Kısmi: temel HUD; modül hasar şeması bulunamadı | P1 |
+| 31 | Ses | Genre standardı | Kısmi: `B-113` (`SoundCue` 6 olay sözleşmesi tamam; harici CC0 `.ogg` varlıkları bekleniyor) | P1 |
+| 32 | HUD | Genre standardı | Var: `B-137` (renk körü güvenli `#module-diagram` + Okabe-Ito paleti) | Bakım |
 | 33 | Erişilebilirlik | Anayasa §7 | Var: `B-115` (`aria-label`, `role`, `tabindex`, `prefers-reduced-motion`, `.font-large`) | Bakım |
 | 34 | Yerelleştirme | Genre standardı | Var: `B-114` (`crates/content/src/i18n.rs`, `public/i18n.js`, TR/EN %100 kapsam) | Bakım |
 | 35 | Moderasyon | Topluluk gereği | Var: `B-117` (`/api/moderation/mute`, `/api/moderation/report`, `/api/moderation/audit`) | Bakım |

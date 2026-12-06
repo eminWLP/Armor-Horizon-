@@ -26,6 +26,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-130 (Mod Pack Loader) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `load_mod_pack` (`manifest.json` + `Catalog`) | Şema doğrulamalı mod yükleme | Kullanıcı isterse giriş noktalarını değiştirir |
 | B-141 (Capture Resupply) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `capture_resupply_enabled = true` | Dost bölgede duran araç 1.5x yükler ve kit yeniler | Kullanıcı isterse bayrağı değiştirir |
 | B-129 (Map Editor Schema) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `parse_and_validate_map_json` | `schemaVersion = 2.0` + doğuş + sınır denetimi | Kullanıcı isterse kuralları genişletir |
+| B-119 (Leaderboard Persistence) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `save/load/backup_leaderboard_snapshot` | JSON dosya kalıcılığı (SQLite için ADR beklenir) | Kullanıcı SQLite ADR onaylarsa taşınır |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

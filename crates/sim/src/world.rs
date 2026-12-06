@@ -316,7 +316,7 @@ pub struct HitRecord {
 }
 
 /// Liderlik tablosu satırı (sunucu `/api/leaderboard` için).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LeaderboardEntry {
     pub id: String,

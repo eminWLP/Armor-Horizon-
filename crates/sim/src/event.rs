@@ -164,3 +164,70 @@ pub enum Event {
         winner: Option<Team>,
     },
 }
+
+/// Ses olay türü (B-113): her vuruş/olay ayrı varlık anahtarına eşlenir.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundCue {
+    Penetrate,
+    Ricochet,
+    ModuleHit,
+    Spall,
+    HeBlast,
+    TerrainHit,
+}
+
+impl SoundCue {
+    pub fn asset_key(self) -> &'static str {
+        match self {
+            SoundCue::Penetrate => "sfx_penetrate",
+            SoundCue::Ricochet => "sfx_ricochet",
+            SoundCue::ModuleHit => "sfx_module",
+            SoundCue::Spall => "sfx_spall",
+            SoundCue::HeBlast => "sfx_he",
+            SoundCue::TerrainHit => "sfx_terrain",
+        }
+    }
+}
+
+/// İsabet sonuçlarına göre deterministik ses olayını döner.
+pub fn sound_cue_for_impact(
+    penetrated: bool,
+    ricochet: bool,
+    has_modules: bool,
+    is_he: bool,
+    is_terrain: bool,
+) -> SoundCue {
+    if is_terrain {
+        SoundCue::TerrainHit
+    } else if ricochet {
+        SoundCue::Ricochet
+    } else if is_he && !penetrated {
+        SoundCue::HeBlast
+    } else if penetrated && has_modules {
+        SoundCue::ModuleHit
+    } else if penetrated {
+        SoundCue::Spall
+    } else {
+        SoundCue::Penetrate
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn b113_every_impact_type_maps_to_distinct_sound_asset_key() {
+        let cues = [
+            sound_cue_for_impact(true, false, false, false, false),
+            sound_cue_for_impact(false, true, false, false, false),
+            sound_cue_for_impact(true, false, true, false, false),
+            sound_cue_for_impact(false, false, false, true, false),
+            sound_cue_for_impact(false, false, false, false, true),
+            sound_cue_for_impact(false, false, false, false, false),
+        ];
+        let keys: BTreeSet<&str> = cues.iter().map(|c| c.asset_key()).collect();
+        assert_eq!(keys.len(), 6, "her ses olayı benzersiz varlık anahtarına sahip olmalı");
+    }
+}
