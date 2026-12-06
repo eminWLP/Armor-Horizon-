@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MatchSimulation } from "./core/simulation.js";
+import { buildServerManifest, computeStateHash } from "./core/federation.js";
 import { resolveImpact, simulateProjectile } from "./core/ballistics.js";
 import { loadGameData, loadJson } from "./data/load.js";
 import { validatePluginManifest } from "./plugins/manifest.js";
@@ -116,6 +117,21 @@ const server = http.createServer(async (request, response) => {
       craters: match.craters.length,
       smokeClouds: match.smokeClouds.length,
       matchState: match.matchState
+    }));
+    return;
+  }
+
+  if (urlPath === "/api/federation") {
+    const snap = match.snapshot();
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({
+      ...buildServerManifest({
+        era: activeMap.period ?? "WWII",
+        mapId: activeMap.id,
+        players: ws.clients.size,
+        tickRate
+      }),
+      stateHash: computeStateHash(snap)
     }));
     return;
   }

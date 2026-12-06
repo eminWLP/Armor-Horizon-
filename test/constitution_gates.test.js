@@ -16,6 +16,7 @@ import {
 } from "../src/core/damage.js";
 import { MatchSimulation } from "../src/core/simulation.js";
 import { HybridMatchmaker, getEraForBR } from "../src/core/matchmaker.js";
+import { computeStateHash, electNewAuthority } from "../src/core/federation.js";
 import { hasLineOfSight } from "../src/core/los.js";
 import { loadGameData } from "../src/data/load.js";
 import { validatePluginManifest } from "../src/plugins/manifest.js";
@@ -426,6 +427,19 @@ test("Weather presets update windVector and heavy_fog restricts PVS spotting to 
   assert.equal(sim.setWeather("windy_gusts"), true);
   assert.ok(Math.hypot(sim.windVector.x, sim.windVector.z) > 13);
 });
+
+test("Anayasa §5.1: Host Migration elects lowest-RTT peer with majority StateHash consensus", () => {
+  const h1 = computeStateHash({ tick: 100, tickets: { allies: 900, axis: 950 }, vehicles: [{ id: "v1", position: { x: 10, z: 20 }, alive: true }] });
+  const badHash = computeStateHash({ tick: 100, tickets: { allies: 9999, axis: 950 }, vehicles: [{ id: "v1", position: { x: 10, z: 20 }, alive: true }] });
+
+  const elected = electNewAuthority([
+    { peerId: "p1", stateHash: h1, rttMs: 42, packetStability: 0.99 },
+    { peerId: "p2", stateHash: h1, rttMs: 18, packetStability: 0.98 },
+    { peerId: "cheater", stateHash: badHash, rttMs: 5, packetStability: 1.0 }
+  ]);
+  assert.equal(elected.peerId, "p2");
+});
+
 
 
 

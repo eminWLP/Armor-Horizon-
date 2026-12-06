@@ -10,7 +10,7 @@
     "validate": "node tools/validate_assets.mjs",
     "replay:verify": "node tools/verify_replay.mjs",
     "qa:fuzz": "node tools/qa_fuzz.mjs",
-    "check": "node --check src/server.js && node --check src/core/ai.js && node --check src/core/ballistics.js && node --check src/core/ballistics_wasm.js && node --check src/core/damage.js && node --check src/core/los.js && node --check src/core/matchmaker.js && node --check src/core/simulation.js && node --check src/data/load.js && node --check src/net/ws.js && node --check src/plugins/manifest.js && node --check tools/validate_assets.mjs && node --check tools/verify_replay.mjs && node --check tools/qa_fuzz.mjs && node --check test/ballistics.test.js && node --check test/simulation.test.js && node --check test/plugins.test.js && node --check test/anticheat.test.js && node --check test/constitution_gates.test.js && node --check test/ws_e2e.test.js"
+    "check": "node --check src/server.js && node --check src/core/ai.js && node --check src/core/ballistics.js && node --check src/core/ballistics_wasm.js && node --check src/core/damage.js && node --check src/core/federation.js && node --check src/core/los.js && node --check src/core/matchmaker.js && node --check src/core/simulation.js && node --check src/data/load.js && node --check src/net/ws.js && node --check src/plugins/manifest.js && node --check tools/validate_assets.mjs && node --check tools/verify_replay.mjs && node --check tools/qa_fuzz.mjs && node --check test/ballistics.test.js && node --check test/simulation.test.js && node --check test/plugins.test.js && node --check test/anticheat.test.js && node --check test/constitution_gates.test.js && node --check test/ws_e2e.test.js"
   },
   "engines": {
     "node": ">=20"
