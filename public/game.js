@@ -1008,6 +1008,39 @@ function updateHUD(snap) {
 
   if (snap.weather) {
     scene.fog.density = snap.weather.fogDensity ?? 0.0022;
+    const preset = snap.weather.preset ?? "clear";
+    if (preset === "sandstorm") {
+      scene.background.setHex(0xb89668);
+      scene.fog.color.setHex(0xb89668);
+      sunLight.intensity = 1.05;
+      sunLight.color.setHex(0xffe0b2);
+      hemiLight.intensity = 0.65;
+      if (Math.random() < 0.7) {
+        spawnBurst({
+          x: camera.position.x + (Math.random() - 0.5) * 80,
+          y: 2 + Math.random() * 6,
+          z: camera.position.z + (Math.random() - 0.5) * 80
+        }, 0xc8a46e, 2, 7);
+      }
+    } else if (preset === "night_combat") {
+      scene.background.setHex(0x0b1220);
+      scene.fog.color.setHex(0x0b1220);
+      sunLight.intensity = 0.32;
+      sunLight.color.setHex(0x88aadd);
+      hemiLight.intensity = 0.28;
+    } else if (preset === "heavy_fog") {
+      scene.background.setHex(0x8c9aa8);
+      scene.fog.color.setHex(0x8c9aa8);
+      sunLight.intensity = 0.85;
+      sunLight.color.setHex(0xe6eef5);
+      hemiLight.intensity = 0.7;
+    } else {
+      scene.background.setHex(0x6e859c);
+      scene.fog.color.setHex(0x6e859c);
+      sunLight.intensity = 1.35;
+      sunLight.color.setHex(0xfff4e0);
+      hemiLight.intensity = 0.75;
+    }
     const wEl = document.getElementById("wind-readout");
     if (wEl) wEl.textContent = `WIND ${snap.weather.windSpeedMps}m/s · ${snap.weather.visibilityM}m`;
   }

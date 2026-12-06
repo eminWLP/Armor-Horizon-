@@ -624,6 +624,31 @@ test("Tactical Bot AI deploys smoke on LWR, triggers FPE on fire, and initiates 
   assert.equal(ctrl.recover, true);
 });
 
+test("Weather presets sandstorm and night_combat update windSpeedMps and restrict PVS visibility", async () => {
+  const { vehicles, ammunition } = await loadGameData();
+  const sim = new MatchSimulation({
+    vehicles: [vehicles[0], vehicles[1]],
+    ammunition,
+    map: { id: "weather-ext", size: { width: 800, height: 800 }, obstacles: [], capturePoints: [] },
+    seed: 15
+  });
+  const [alliesV, axisV] = [...sim.vehicles.values()];
+  alliesV.team = "allies";
+  axisV.team = "axis";
+  alliesV.position = { x: 0, y: 0, z: 0 };
+  axisV.position = { x: 400, y: 0, z: 0 };
+
+  assert.equal(sim.setWeather("sandstorm"), true);
+  assert.equal(sim.weather.windSpeedMps, 18.0);
+  let snap = sim.snapshot("allies");
+  assert.equal(snap.vehicles.some(v => v.id === axisV.id), false, "400m enemy hidden in 340m sandstorm");
+
+  assert.equal(sim.setWeather("night_combat"), true);
+  assert.equal(sim.weather.visibilityM, 310);
+  snap = sim.snapshot("allies");
+  assert.equal(snap.vehicles.some(v => v.id === axisV.id), false, "400m enemy hidden in 310m night_combat");
+});
+
 
 
 

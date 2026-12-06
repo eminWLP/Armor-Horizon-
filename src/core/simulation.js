@@ -46,7 +46,9 @@ const MAX_STORED_CRATERS = 48;
 export const WEATHER_PRESETS = Object.freeze({
   clear: { preset: "clear", windSpeedMps: 2.0, windBearingDeg: 45, visibilityM: 2500, fogDensity: 0.0022 },
   windy_gusts: { preset: "windy_gusts", windSpeedMps: 14.0, windBearingDeg: 115, visibilityM: 1200, fogDensity: 0.0032 },
-  heavy_fog: { preset: "heavy_fog", windSpeedMps: 4.5, windBearingDeg: 210, visibilityM: 260, fogDensity: 0.0085 }
+  heavy_fog: { preset: "heavy_fog", windSpeedMps: 4.5, windBearingDeg: 210, visibilityM: 260, fogDensity: 0.0085 },
+  sandstorm: { preset: "sandstorm", windSpeedMps: 18.0, windBearingDeg: 95, visibilityM: 340, fogDensity: 0.0072 },
+  night_combat: { preset: "night_combat", windSpeedMps: 3.0, windBearingDeg: 180, visibilityM: 310, fogDensity: 0.0065 }
 });
 
 const DEFAULT_DIMENSIONS = {
