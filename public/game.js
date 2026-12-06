@@ -1233,6 +1233,9 @@ function animate(now) {
       entry.root.visible = true;
       entry.root.position.set(v.position.x, v.position.y ?? 0, v.position.z);
       entry.root.rotation.y = -v.yaw;
+      // Süspansiyon ve hızlanma eğimi (pitch bounce)
+      const targetPitch = Math.max(-0.04, Math.min(0.04, (v.speed ?? 0) * -0.002));
+      entry.root.rotation.z += (targetPitch - entry.root.rotation.z) * 0.15;
       entry.turretPivot.rotation.y = -(v.turretYaw - v.yaw);
       entry.gunPivot.rotation.z = v.gunPitch;
       if (entry.recoilOffset > 0) {
@@ -1390,6 +1393,12 @@ function animate(now) {
 
     const me = snap.vehicles.find(v => v.id === state.playerId);
     if (me) {
+      const zoomEl = document.getElementById("optic-zoom");
+      if (zoomEl) {
+        const hasStab = me.capabilities?.includes("STAB_2AXIS");
+        const stabText = hasStab ? "STAB: ON" : Math.abs(me.speed ?? 0) > 2.5 ? "UNSTAB: MOVE" : "STAB: NONE";
+        zoomEl.textContent = `${state.binocularsActive ? "BINO 6.0x" : "OPTIC 3.5x"} · ${stabText}`;
+      }
       const showOverlay = state.opticActive || state.binocularsActive;
       document.getElementById("optic-overlay").classList.toggle("hidden", !showOverlay);
       document.getElementById("reticle").classList.toggle("hidden", showOverlay);
