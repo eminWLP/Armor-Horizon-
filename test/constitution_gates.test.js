@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   computeDeMarrePenetration,
   computeLanzOdermattPenetration,
-  resolveImpact
+  resolveImpact,
+  solveAcousticTDOA,
+  SPEED_OF_SOUND
 } from "../src/core/ballistics.js";
 import {
   DAMAGE_STATES,
@@ -342,6 +344,21 @@ test("Anayasa §2.4: Hybrid Matchmaker enforces Hard Era Locks, ±0.7/±1.0 spre
   assert.equal(match.spread, 1.0);
   assert.equal(match.allies.filter(p => p.br === 4.7).length, match.axis.filter(p => p.br === 4.7).length);
 });
+
+test("Anayasa §4.2: Acoustic TDOA triangulates firing battery within <= 15m CEP", () => {
+  const source = { x: -165, z: 72 };
+  const sensors = [
+    { x: -100, z: -150 },
+    { x: 120, z: -120 },
+    { x: 140, z: 160 },
+    { x: -110, z: 180 }
+  ];
+  const times = sensors.map(s => Math.hypot(source.x - s.x, source.z - s.z) / SPEED_OF_SOUND);
+  const est = solveAcousticTDOA(sensors, times, 300);
+  const cepError = Math.hypot(est.x - source.x, est.z - source.z);
+  assert.ok(cepError <= 15.0, `TDOA CEP error too high: ${cepError.toFixed(2)}m`);
+});
+
 
 
 

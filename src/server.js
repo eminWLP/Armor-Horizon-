@@ -104,6 +104,21 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (urlPath === "/api/telemetry") {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({
+      tick: match.tick,
+      tickCpuMs: Math.round(lastTickCpuMs * 1000) / 1000,
+      vehicles: match.vehicles.size,
+      projectiles: match.projectiles.length,
+      drones: match.drones.length,
+      craters: match.craters.length,
+      smokeClouds: match.smokeClouds.length,
+      matchState: match.matchState
+    }));
+    return;
+  }
+
   if (urlPath === "/snapshot") {
     const host = (request.headers.host ?? "").split(":")[0];
     if (host !== "127.0.0.1" && host !== "localhost") {
@@ -349,8 +364,12 @@ const ws = attachWebSocketServer(server, {
   }
 });
 
+let lastTickCpuMs = 0;
+
 setInterval(() => {
+  const t0 = performance.now();
   match.step(1 / tickRate);
+  lastTickCpuMs = performance.now() - t0;
   for (const c of ws.clients) {
     c.send({
       type: "state",

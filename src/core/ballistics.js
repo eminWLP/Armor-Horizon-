@@ -315,3 +315,67 @@ export function intersectSegmentOBB(p0, p1, center, yawRad, halfExtents) {
     face
   };
 }
+
+export const SPEED_OF_SOUND = 343.0;
+
+/**
+ * Anayasa §4.2: En az 3 akustik dinleme istasyonu ile Varış Zamanı Farkı (TDOA) hiperbol kesişim çözücüsü.
+ */
+export function solveAcousticTDOA(receivers, arrivalTimes, halfExtent = 300) {
+  if (!Array.isArray(receivers) || receivers.length < 3 || arrivalTimes.length !== receivers.length) {
+    return null;
+  }
+
+  const r0 = receivers[0];
+  const t0 = arrivalTimes[0];
+
+  const lossAt = (x, z) => {
+    const d0 = Math.hypot(x - r0.x, z - r0.z);
+    let err = 0;
+    for (let i = 1; i < receivers.length; i += 1) {
+      const di = Math.hypot(x - receivers[i].x, z - receivers[i].z);
+      const expectedDiff = SPEED_OF_SOUND * (arrivalTimes[i] - t0);
+      const diff = (di - d0) - expectedDiff;
+      err += diff * diff;
+    }
+    return err;
+  };
+
+  let bestX = 0;
+  let bestZ = 0;
+  let bestErr = Infinity;
+
+  // Kaba ızgara taraması
+  const step = 20;
+  for (let x = -halfExtent; x <= halfExtent; x += step) {
+    for (let z = -halfExtent; z <= halfExtent; z += step) {
+      const e = lossAt(x, z);
+      if (e < bestErr) {
+        bestErr = e;
+        bestX = x;
+        bestZ = z;
+      }
+    }
+  }
+
+  // İnce adım iyileştirmesi (1m hassasiyet)
+  for (let stride = 8; stride >= 0.5; stride *= 0.5) {
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (const [dx, dz] of [[stride, 0], [-stride, 0], [0, stride], [0, -stride]]) {
+        const nx = bestX + dx;
+        const nz = bestZ + dz;
+        const e = lossAt(nx, nz);
+        if (e < bestErr) {
+          bestErr = e;
+          bestX = nx;
+          bestZ = nz;
+          improved = true;
+        }
+      }
+    }
+  }
+
+  return { x: bestX, z: bestZ, residual: Math.sqrt(bestErr) };
+}
