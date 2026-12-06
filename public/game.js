@@ -1176,7 +1176,7 @@ function animate(now) {
         entry = createTankMesh(v);
         state.tankMeshes.set(v.id, entry);
       }
-      entry.root.visible = v.alive;
+      entry.root.visible = true;
       entry.root.position.set(v.position.x, v.position.y ?? 0, v.position.z);
       entry.root.rotation.y = -v.yaw;
       entry.turretPivot.rotation.y = -(v.turretYaw - v.yaw);
@@ -1185,15 +1185,25 @@ function animate(now) {
         entry.recoilOffset = Math.max(0, entry.recoilOffset - dt * 2.4);
         entry.barrel.position.x = entry.barrelRestX - entry.recoilOffset;
       }
-      if (v.alive && Math.abs(v.speed ?? 0) > 4.5 && Math.random() < 0.25) {
-        spawnBurst({ x: v.position.x, y: 0.2, z: v.position.z }, 0x6f6759, 1, 2.5);
-      }
-      if (state.flirActive) {
-        entry.hullMat.emissive.setHex(0xddeeff);
-        entry.hullMat.emissiveIntensity = 0.75;
-      } else {
+      if (!v.alive) {
+        entry.hullMat.color.setHex(0x1f1d1b);
         entry.hullMat.emissive.setHex(0x000000);
         entry.hullMat.emissiveIntensity = 0;
+        if (Math.random() < 0.2) {
+          spawnBurst({ x: v.position.x, y: 1.6, z: v.position.z }, 0x2b2927, 1, 3.0);
+        }
+      } else {
+        entry.hullMat.color.setHex(entry.baseColor);
+        if (Math.abs(v.speed ?? 0) > 4.5 && Math.random() < 0.25) {
+          spawnBurst({ x: v.position.x, y: 0.2, z: v.position.z }, 0x6f6759, 1, 2.5);
+        }
+        if (state.flirActive) {
+          entry.hullMat.emissive.setHex(0xddeeff);
+          entry.hullMat.emissiveIntensity = 0.75;
+        } else {
+          entry.hullMat.emissive.setHex(0x000000);
+          entry.hullMat.emissiveIntensity = 0;
+        }
       }
     }
     for (const [id, entry] of state.tankMeshes.entries()) {
@@ -1208,14 +1218,17 @@ function animate(now) {
       activeProj.add(p.id);
       let mesh = state.projMeshes.get(p.id);
       if (!mesh) {
+        const streakGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6);
+        streakGeo.rotateX(Math.PI / 2);
         mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.18, 6, 6),
+          streakGeo,
           new THREE.MeshBasicMaterial({ color: p.tracerColor ?? "#ffaa33" })
         );
         scene.add(mesh);
         state.projMeshes.set(p.id, mesh);
       }
       mesh.position.set(p.position.x, p.position.y, p.position.z);
+      mesh.lookAt(p.position.x + p.velocity.x, p.position.y + p.velocity.y, p.position.z + p.velocity.z);
       if (p.shooterId !== state.playerId && !state.crackedProjectiles.has(p.id)) {
         const pSpeed = Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z);
         const camDist = Math.hypot(p.position.x - camera.position.x, p.position.z - camera.position.z);
