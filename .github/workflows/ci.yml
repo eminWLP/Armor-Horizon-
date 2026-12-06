@@ -8,7 +8,16 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  rust:
+    name: Rust doğrulama kapısı
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo run -p xtask -- verify
+
+  legacy-node:
+    name: Legacy Node (geçiş tamamlanana kadar)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,14 +28,3 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
-      - run: npm run validate
-      - run: npm run replay:verify
-      - run: npm run qa:fuzz
-      - name: Rust çekirdek testleri
-        run: cargo test --manifest-path rust/ballistics_core/Cargo.toml
-      - name: Sahte kod ve TODO taraması
-        run: |
-          if grep -rnE "TODO|FIXME" src/ public/ main.gd server.gd; then
-            echo "Üretim kodunda yasaklı TODO/FIXME bulundu"
-            exit 1
-          fi

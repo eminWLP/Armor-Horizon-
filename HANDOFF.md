@@ -1,30 +1,50 @@
-# HANDOFF.md — Armor Horizon Durum ve Devir Kaydı
+# HANDOFF.md — Armor Horizon durum ve devir kaydı
 
-## Mevcut Durum (Denetlenen Baz: `d083aff` → Güncel)
-- `Armor Horizon Resmi Ürün ve Tasarım Anayasası.md`, `AUDIT_REPORT.md` ve `PLAYER_EXPECTATIONS.md` doğrultusunda istemci XSS kapatma (`public/text_guard.js`, `public/game.js`), Godot sahne kök hizalaması (`server.tscn` → `Main`), Godot sızdırmaz kova hız kapısı (`move_budget_m`) ve ölü RPC / test dürüstlüğü kayıtları tamamlandı.
+## Bu turda yapılanlar (Rust-first, Faz 1)
+- Çalışma alanı kuruldu: `crates/ballistics`, `crates/content`, `crates/net`, `crates/sim`, `crates/armor-server`, `xtask`. `rust/` dizini kaldırıldı; armor server `crates/armor-server` altına taşındı.
+- Balistik: typed API ve eski wasm sözleşmesi (`ffi.rs`). Kalibrasyon kapıları (KwK43, KwK36, M61, DM53) ve NaN taraması geçiyor.
+- Veri: schemaVersion 2.0 modelleri, yükleyici, doğrulayıcı. Depodaki veri, bilinen açıklar dışında kurallara uyuyor (LoS kuralı legacy ile birebir).
+- Ağ çerçevesi: RFC 6455 ayrıştırıcı; başlıkta bellek sınırı, maskesiz ve rezerv bit reddi.
+- Maç çekirdeği (`sim`): hareket, ateş, isabet, zırh, modül hasarı, Recovery FSM, bölge, bilet, takım görünümü, tekrar zinciri (durum kapsamlı, tampon sarmasında geçerli), BR eşleştirici (tam sayı BR).
+- Kapı: `cargo run -p xtask -- verify`.
 
-## Açık Mimari Kararlar ve Riskler (İnsan Onayı Bekleyenler)
-1. **RFC-001:** Sabit tick hızı uzlaşısı (`30 Hz` varsayılan / `64 Hz` yapılandırma) ve `BR 1.0–4.7` WWII çağ sınırı.
-2. **RFC-002:** IP başına bağlantı sınırı (`MAX_CONNECTIONS_PER_IP`) ve kriptografik oturum belirteci.
-3. **ADR-001 (İstemci-Otorite Konum Açığı):** `server.gd` `validate_and_apply_input` artık `22 m/s` (`5.5 m` maksimum tampon) `move_budget_m` hız kapısı uygular; ancak konum vektörü hâlâ istemciden (`main.gd`) geldiği için tam sunucu-otoriteli fizik hareketi henüz uygulanmamıştır.
-4. **Ölü RPC Yolları & Godot 4 RPC Checksum Hatası (`DOĞRULANAMADI / AÇIK RİSK`):**
-   - `submit_fire`, `submit_extinguish` ve `sync_impact_event` ölü yollardır; `main.gd` tarafından çağrılmamaktadır.
-   - `server.tscn` kökü `Main` olarak `main.tscn` ile hizalanmış olsa da, `tests/godot/test_rpc_path.ps1` headless koşusunda Godot 4.7 şu hatayı vermektedir:
-     `ERROR: The rpc node checksum failed. Make sure to have the same methods on both nodes. Node path: /root/Main` (`submit_input_count=0`).
-   - Nedeni: `server.gd`'de 5 `@rpc` metodu (`submit_input`, `submit_fire`, `submit_extinguish`, `sync_world_state`, `sync_impact_event`) bulunurken `main.gd`'de yalnızca 2 aktif `@rpc` (`submit_input`, `sync_world_state`) bulunmasıdır. Ağ protokolü / ölü RPC bağlantısı ayrı insan kararı gerektirdiğinden bu aşamada istemciye sahte stub eklenmemiştir.
-5. **Sahte Enjeksiyon İçeren Test (`test_server_security.gd` #10):**
-   - `server.peers[101]["fire_ticks"] = 90` satırı üretimde ulaşılamayan bir durumu enjekte ederek `validate_and_apply_extinguish` fonksiyonunu test eder; gerçek ateş/yangın akışını kanıtlamaz.
+## Düzeltilen bulgular (regresyon testleriyle)
+| Bulgu | Düzeltme | Test |
+|---|---|---|
+| Replay doğrulaması tampon dolunca atlanıyordu | Çıpa tabanlı zincir | `replay::tests`, `replay_chain_verifies_across_buffer_wrap` |
+| Tekrar özeti durumu içermiyordu | `state_digest` modül sağlığı ve konum içerir | `state_digest_commits_to_module_health` |
+| Düşman ateşi ve mermisi gizli kalmıyordu | `snapshot(Viewer)` ve olay filtresi | `hidden_enemy_fire_is_not_leaked_to_allies` |
+| Spectator araç verisi alabiliyordu | Spectator araç listesi boş | `spectator_snapshot_contains_no_vehicles` |
+| Dost ateşi tam hasar veriyordu | Aynı takım mermisi hedefi geçer | `friendly_projectiles_pass_through_allies` |
+| Tepe BR eşleşmeyi kilitliyordu | Parite bırakması + plan değeri yeniden hesaplanır | `single_top_tier_player_does_not_block_the_queue` |
+| ±0.7 penceresi float sınırında 4.0'ı dışlıyordu | BR tam sayı (onda bir) | `spread_boundary_is_exact_in_tenths` |
+| Squad ve kamuflaj sıfırlanıyordu | Yeniden başlatmada korunur | `squad_and_camo_survive_match_reset` |
+| Recovery çarpanları Anayasa ile uyuşmuyordu | 0.70 hız, 1.35 yükleme (çarpan) | `degraded_recovery_uses_constitution_values` |
+| Eksik BR sessizce 3.7 oluyordu | `None` kalır | `wwii_vehicles_expose_no_br_instead_of_a_silent_default` |
+| WS çerçevesi sınırsız tamponlanıyordu | Başlıkta reddedilir | `oversized_declared_frame_is_rejected_before_buffering` |
 
-## Doğrulama Kanıtları (Ne Kanıtlar / Ne Kanıtlamaz)
-1. **`npm run check`:** Başarılı (`src/` ve `test/` JS sözdizimi temiz). *Çalışma zamanı davranışını kanıtlamaz.*
-2. **`npm test`:** **`45 / 45` geçti** (`duration_ms 397.019`).
-   - `test/client_escape.test.js`: `escapeHtml('<img src=x onerror=alert(1)>')` çıktısının `<` içermediğini ve `&lt;img` içerdiğini kanıtlar. *Canlı tarayıcı DOM render testini kanıtlamaz.*
-   - `public/game.js` `innerHTML` taraması: Kalan `innerHTML` satırları yalnızca boşaltma (`""`), sabit etiket veya katalog sayısal/kaçışlı (`escapeHtml`) şablonlarıdır; oyuncu kaynaklı tüm alanlar (`playerName`, `senderName`, `text`, `killerName`, `targetName`, `shooterName`, `ammoName`) `createElement` + `textContent` ile yazılır.
-3. **`node --check public/game.js`:** Başarılı (sözdizimi temiz).
-4. **`godot_console.exe --headless --path . --check-only --script res://main.gd`:** Başarılı (Godot Engine `v4.7.2.stable.official.ed1daf0bf`).
-5. **`godot_console.exe --headless --path . --check-only --script res://server.gd`:** Başarılı.
-6. **`godot_console.exe --headless --path . --script res://tests/godot/test_server_security.gd`:**
-   - Çıktı: `Godot headless security & ballistics tests PASSED (12/12)`
-   - Test #12: 60 Hz 2 saniye (`120` mesaj) hız kapısı altında toplam kabul edilen mesafenin `<= 50.0 m` (`22*2 + 5.5 + 0.5`) kaldığını kanıtlar.
-   - Test #10: Yalnızca birim fonksiyon davranışını kanıtlar; üretimde canlı RPC akışını kanıtlamaz.
-7. **`tests/godot/test_rpc_path.ps1`:** ÇALIŞTIRILDI — `submit_input_count=0` (`The rpc node checksum failed`, yukarıdaki #4 numaralı açık risk).
+## Açık kararlar (insan)
+- RFC-2026-003: WWII BR atamaları.
+- RFC-2026-004: HEAT mühimmatı.
+- RFC-2026-005: Onarım kuralları ve oyun dengesi.
+- RFC-2026-006: Anayasa §8.3 ile AGENTS §7 çelişkisi.
+- RFC-2026-007: Godot gdext istemcisi (Faz 3).
+
+## Bilinen açıklar
+`docs/KNOWN_GAPS.md`. Ek olarak `src/core/ballistics.wasm` bu turda `crates/ballistics` üzerinden yeniden üretilmedi (eski ikili kullanılıyor).
+
+## Sonraki adımlar (sırayla)
+1. Faz 2: `crates/server` — HTTP, WebSocket el sıkışması, 30 Hz döngü, `Viewer` bazlı yayın, protokol uyumluluğu. Legacy `src/server.js` yalnızca bu kapı geçince silinir.
+2. Bot yapay zekâsı ve eksik sim özellikleri (`docs/MIGRATION.md`).
+3. `ballistics.wasm` yeniden üretimi ve `src/core` köprüsünün kapatılması.
+4. Faz 3 ve Faz 4 (yalnızca ilgili RFC onaylanınca).
+
+## Son doğrulama (bu devirde çalıştırılan komutlar)
+- `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, veri: 5 bilinen açık hariç hata yok, `cargo test --workspace --locked`).
+- Rust testleri: **49 geçti** (ballistics 12, content 3, net 12, sim 12 birim + 3 deterministik + 6 eşleştirici, xtask 1).
+- Legacy Node: `npm run check` çıkış 0; `node --check public/game.js` çıkış 0; `npm test` **45/45**.
+- Godot 4.7 (`godot_console.exe --headless`): `main.gd` ve `server.gd` `--check-only` temiz; `tests/godot/test_server_security.gd` **`PASSED (12/12)`**.
+- Çalıştırılamadı / yapılmadı: `wasm32-unknown-unknown` ile `src/core/ballistics.wasm` yeniden üretimi.
+
+## Önemli sınır (dürüst durum)
+Yukarıdaki "düzeltilen bulgular" Rust karşılığında düzeltilmiş ve testle korunuyor. **Legacy JS sunucusu (`src/`) ve Godot kodu bu düzeltmeleri henüz taşımıyor**; oyun hâlâ eski sunucuyla çalışır. Yeni sunucu (Faz 2) protokol uyumluluğu kapısını geçene kadar bu bulgular üretimde açıktır.

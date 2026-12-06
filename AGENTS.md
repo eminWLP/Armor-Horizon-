@@ -1,59 +1,85 @@
-# AGENTS.md — Armor Horizon Otonom Geliştirme Protokolü (Antigravity / Codex)
+# AGENTS.md — Armor Horizon (Rust-first)
 
-Bu dosya `Armor Horizon` deposunda çalışan tüm otonom yapay zekâ ajanları (**Antigravity**, **Codex** ve diğer kodlama ajanları) için tek doğruluk kaynağıdır.
+Bu dosya depodaki her yapay zekâ ajanı (Codex, Antigravity veya başka) için bağlayıcıdır.
+Çelişki olursa bu dosya ve `rfc/ADR-002.md` esas alınır. Anayasa ve `PLAYER_EXPECTATIONS.md` ajanlar tarafından doğrudan değiştirilmez (§7).
 
-## 1. Hızlı Başlangıç ve Tek Komutla Doğrulama
-Her değişiklikten önce ve sonra tüm çok dilli kapıları tek komutta doğrulamak için:
-```powershell
-npm run ai:audit
+## 1. Proje ve yön
+- Armor Horizon: çevrimiçi kombine silah savaş oyunu. Otorite sunucudadır. İstemci yalnızca girdi gönderir ve görüntü alır.
+- Karar (ADR-002, insan talebi ile kabul): **Rust-first, tek otorite.** Yeni kod Rust'tır. Legacy JS/Node ve GDScript, `docs/MIGRATION.md` kapılarını geçince silinir.
+
+## 2. Rust-first politikası
+| Yol | Durum |
+|---|---|
+| `crates/**`, `xtask/` | Zorunlu Rust. Yeni mantık yalnızca burada yazılır |
+| `data/**/*.json` | Veri sözleşmesi (schemaVersion 2.0). Şema `crates/content` içindedir |
+| `public/` (HTML, CSS, JS) | Geçici istisna. Faz 4'e kadar yalnızca görüntü ve girdi. Oyun mantığı JS'e yazılmaz |
+| `src/` (Node sunucu ve JS sim) | Legacy. Yalnızca bakım ve silme. Yeni özellik yasak |
+| `*.gd`, `*.tscn`, `*.tres`, `project.godot` | Legacy Godot. Faz 3 (gdext) kararına kadar yalnızca bakım |
+| `*.md`, `*.toml`, `*.yml`, `*.ps1` | Belge ve yapılandırma. İstisna |
+
+Yeni dil, çatı veya bağımlılık eklemek ADR gerektirir. Açık kaynaklı ve ücretsiz kütüphane kabul edilir; her biri `docs/DEPENDENCIES` yerine bu dosyanın §8 tablosuna işlenir.
+
+## 3. Kod kuralları (üretim kodu: `crates/*/src`)
+1. `unsafe` yasak. Tek istisna: `crates/ballistics/src/ffi.rs` içindeki `#[no_mangle]` dışa aktarımları (`unsafe` bloğu yok).
+2. `unwrap()`, `expect(`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, `dbg!`, `#[ignore]` yasak. Hatalar `Result` veya kapalı sonuçla taşınır.
+3. `TODO`, `FIXME`, `stub`, `mock` sözcükleri üretim kodunda yasak. Eksik iş `docs/MIGRATION.md` ve `HANDOFF.md`'de yazılır.
+4. Rastgelelik yalnızca `sim::Lcg` üzerinden gelir. Balistik fonksiyonlar rastgele sayıyı dışarıdan alır; içeride varsayılan yoktur.
+5. Sonlu olmayan (NaN, ∞) girdi: kapalı (güvenli) sonuç. Sessiz varsayılan değer yazılmaz (ör. eksik BR `None` kalır, 3.7 gibi bir değer atanmaz).
+6. Oyun kuralı sabitleri (Anayasa değerleri) yalnızca `ballistics::constants` ve `ballistics::rules` içinde. Yeni değer RFC ister.
+7. Yorumlar ve belgeler Türkçe. Tanımlayıcılar İngilizce Rust geleneğiyle.
+8. Yorum satırında `xtask-allow: <gerekçe>` işareti yalnızca doğrulanmış istisnalarda kullanılır ve gerekçe zorunludur.
+
+## 4. Doğrulama kapısı (her değişiklikten önce ve sonra)
 ```
-Bu komut `tools/ai_dev_loop.mjs` üzerinden **12 kapıyı** (~4 sn) çalıştırır ve JSON raporu üretir:
-1. `rust_ballistics_core`: `cargo test --manifest-path rust/ballistics_core/Cargo.toml`
-2. `rust_armor_server`: `cargo test --manifest-path rust/armor_server/Cargo.toml`
-3. `node_syntax_check`: `npm run check`
-4. `browser_syntax_check`: `node --check public/game.js`
-5. `asset_los_validate`: `npm run validate` (10 araç, 10 mühimmat, 3 harita, `0` LoS ihlali)
-6. `replay_verify`: `npm run replay:verify` (SHA-256 bit-birebir tekrar zinciri)
-7. `qa_fuzz_1000_ticks`: `npm run qa:fuzz` (`1000` tik 16v16 stres testi, `0` NaN/Inf)
-8. `node_test_suite`: `npm test` (**44 / 44** birim ve E2E testi)
-9. `godot_main_check` & `godot_server_check`: `godot_console.exe --headless --path . --check-only`
-10. `godot_security_tests`: `godot_console.exe --headless --path . --script res://tests/godot/test_server_security.gd` (**11 / 11**)
-11. `zero_todo_fixme`: Üretim kodunda `TODO` / `FIXME` taraması (`0` bulgu)
+cargo run -p xtask -- verify
+```
+Kapı şunları denetler: kaynak kuralları (§3), belgelerin varlığı, `docs/KNOWN_GAPS.md` ↔ RFC eşleşmesi, `data/` veri sözleşmesi (bilinen açıklar hariç), `cargo test --workspace --locked`.
+Kapı başarısızsa işi tamamlanmış sayma. Windows PowerShell 5.1'de komut zinciri `&&` yerine `;` ile yazılır; çıkış kodu `$LASTEXITCODE` ile okunur.
 
-## 2. Mimari ve Kod Haritası
-Ayrıntılı veri akışı için [ARCHITECTURE.md](ARCHITECTURE.md) dosyasına bakın.
-- **Rust Çekirdek & Yerel Sunucu (Öncelikli Dil):**
-  - `rust/ballistics_core/src/lib.rs` → `src/core/ballistics.wasm`: De Marre, Lanz-Odermatt, overmatch/eğim zırhı, sekme/şarapnel, rüzgârlı uçuş sürüklemesi, 3B AABB/duman LoS, PVS görüş konisi, Akustik TDOA, BR/Çağ kuralları ve modül/mürettebat hasar çarpanları.
-  - `rust/armor_server/src/main.rs`: Harici crate bağımlılığı olmadan `ballistics_core` kullanan yerel Rust HTTP, zırh analiz ve TDOA sunucusu (`npm run start:rust`).
-- **Node.js Otoriter 30 Hz Simülasyon & Ağ:**
-  - `src/core/ballistics_wasm.js`: Wasm dışa aktarım köprüsü.
-  - `src/core/simulation.js`: 30 Hz otoriter maç döngüsü, PVS Fog-of-War, Gövde Siperi (Hull-Down), KMT Sis Topçusu `[B]`, İHA/LWR/ECM, APS/ERA, Manga Koordinasyonu, Maç Telemetrisi.
-  - `src/core/ai.js`: Taktik Bot AI (elmas zırh açılama, LWR savunma sisi, FPE, kurtarma, eşeksenli baskı ateşi).
-  - `src/core/error_handler.js`: Merkezi `GlobalErrorHandler` (`AppError`, halka tampon, `uncaughtException`/`unhandledRejection`, `/api/errors`, `/api/client-error`).
-  - `src/server.js` & `src/net/ws.js`: HTTP/WebSocket sunucusu.
-- **3B Web İstemcisi (Three.js):**
-  - `public/index.html`, `public/styles.css`, `public/game.js`: 3B savaş alanı, dinamik hava/ışıklandırma, `A1–H8` mini-harita, canlı nişangâh deliş göstergesi, KMT balistik yay önizlemesi, AAR verimlilik kartı ve merkezi istemci hata raporlama.
-- **Godot 4.7 İstemci / Sunucu:**
-  - `server.gd`, `main.gd`, `tests/godot/test_server_security.gd`.
+## 5. Yetki ve güvenlik kuralları (Anayasa §5.2)
+- İstemci konum, isabet, zırh veya hasar iddiası gönderemez. İstemci yalnızca kontrol girdisi (`sim::Control`) gönderir; sunucu sonucu hesaplar.
+- Görünüm yalnızca `sim::snapshot(Viewer)` ile üretilir. Yeni bir alan eklenirse görünürlük kuralı (kendi takım, LoS, olay filtresi) aynı değişiklikte yazılır ve sızıntı testi eklenir.
+- Ağ girdisi sınırlıdır: `net::FrameDecoder` azami çerçeve ve mesaj boyutunu başlıkta reddeder. Yeni protokol katmanı aynı ilkeyi izler.
+- Tekrar (replay) zinciri durumu kapsar (`state_digest`). Zincir çıpadan doğrulanır; tampon dolunca doğrulama atlanmaz.
 
-## 3. Rust-First Geliştirme Kuralı
-- Yeni fizik, balistik, LoS, geometri, eşleştirme veya sunucu hesaplama mantığı **mümkün olduğunca Rust** ile `rust/ballistics_core/src/lib.rs` veya `rust/armor_server/src/main.rs` içinde yazılır.
-- `ballistics_core` değiştiğinde Wasm derlenip kopyalanmalıdır:
-  ```powershell
-  cargo build --manifest-path rust/ballistics_core/Cargo.toml --target wasm32-unknown-unknown --release
-  Copy-Item "rust/ballistics_core/target/wasm32-unknown-unknown/release/ballistics_core.wasm" "src/core/ballistics.wasm" -Force
-  ```
+## 6. Veri ve kural değişiklikleri
+- Schema-first: yeni alan önce `crates/content/src/model.rs` içinde modellenir (`deny_unknown_fields`), sonra veri eklenir.
+- Her araç, mühimmat ve harita için `schemaVersion: "2.0"` zorunludur. Kimlik biçimi: `vehicle-`, `ammo-`, `map-` önekleri.
+- Doğrulayıcı (`crates/content/src/validate.rs`) kodları değiştirilirken `docs/KNOWN_GAPS.md` güncellenir. Bilinen açık giderildiğinde ilgili satır silinir; `known_gaps_still_reproduce` testi bunu zorlar.
+- Denge değişikliği (BR, hasar, onarım, hız) RFC gerektirir. Ajan değer uydurmaz; taslak RFC açar ve durur.
 
-## 4. Rol Dağılımı (Codex & Antigravity)
-- **Codex (Sunucu Çekirdeği, Rust/Wasm & Ağ):** Deterministik simülasyon, Rust/Wasm balistik & LoS çekirdeği, SHA-256 replay zinciri, anti-cheat, bağlantı sınırları ve Başsız QA Bot testleri.
-- **Antigravity (Godot, 3B Web İstemci, UI & Orkestrasyon):** Three.js & Godot 4.7 istemci/sunucu paritesi, HUD/AAR/mini-harita, Okabe-Ito erişilebilirlik, fiziksel ses yayılımı, çoklu çıkışlı haritalar ve çapraz doğrulama.
+## 7. İnsan kapıları (ajan tek başına karar vermez)
+1. Yetki modeli değişikliği (sunucu/istemci sınırı, protokol uyumluluğu).
+2. Anayasa, PLAYER_EXPECTATIONS veya RFC'de kabul edilmiş maddelerin değiştirilmesi.
+3. Denge değerleri (BR atama, mühimmat verisi, onarım kuralları).
+4. Yeni dış bağımlılık veya dil.
+5. Legacy silme kararı. Kapılar `docs/MIGRATION.md` içinde tanımlıdır; geçmeden silinmez.
+Anayasa §8.3 bu kapıyı açıkça tanımıyor (bkz. RFC-2026-006). Bu çelişki çözülene kadar ajanlar §7 kapılarını uygular.
 
-## 5. Zorunlu Yasaklar ve Ortam Kuralları
-1. Üretim dizinlerinde (`src/`, `public/`, `*.gd`, `rust/*/src/`) `TODO`, `FIXME`, `stub`, `mock`, `pass`, sahte sabit dönüş değeri ve boş `catch {}` blokları yazılamaz.
-2. Başarısız olan hiçbir test silinemez, `skip`/`ignore` edilemez ve kabul eşiği gevşetilemez; yalnızca üretim kodundaki kök neden düzeltilir.
-3. `Armor Horizon Resmi Ürün ve Tasarım Anayasası.md` ve `PLAYER_EXPECTATIONS.md` doğrudan düzenlenmez; çelişki veya belirsizlik bulunduğunda `rfc/` altında resmi RFC açılır.
-4. Yeni ücretli/kapalı kaynak bağımlılık eklenmez.
-5. Yeni dokümantasyon ve kod yorumları Türkçe yazılır.
-6. **Godot 4.7 Tip Güvenliği:** `Dictionary` indekslemesinde `:=` yerine açık tip belirtin (`var dir: Vector3 = ...`), aksi halde `--check-only` hata verir.
-7. **Windows PowerShell 5.1:** Komut zincirlemede `&&` yerine `;` kullanın ve `$LASTEXITCODE` kontrol edin.
-8. Her doğrulanan geliştirme parçası atomik commit ile `origin main` dalına aktarılır ve `HANDOFF.md` güncellenir.
+## 8. Test kuralları
+- Test silinmez, `#[ignore]` ile atlanmaz, eşik gevşetilmez. Başarısız test kök nedenle düzeltilir.
+- Hata düzeltmesi bir regresyon testi ile gelir. Test adı davranışı söyler.
+- Kalibrasyon kapıları değişmez: KwK43 223.8 ve KwK36 154.9, M61 100.1 (±0.1 mm); DM53 652.78 (±%0.1); 10.000 atışta NaN yok; DEGRADED hız 0.70, yükleme 1.35 (Anayasa §2.1).
+- Doğrulanmamış iddia yazılmaz. Çalıştırılamayan kontrol (ör. Godot binary yok) "ÇALIŞTIRILMADI" diye kaydedilir.
+
+## 9. Commit ve devir protokolü
+- Atomik commit: bir commit bir mantıksal değişiklik. Mesaj biçimi: `tür(kapsam): kısa açıklama` (ör. `fix(sim): tepe BR eşleşmesinde plan değerini yeniden hesapla`).
+- Her değişiklikten sonra `HANDOFF.md` güncellenir: ne değişti, hangi kapı çalıştı, sonuç, açık riskler.
+- Ajan devir kaydını ve doğrulama çıktısını yalnızca gerçekten çalıştırdığı komutlarla yazar.
+
+## 10. Ajan iş akışı
+1. `AGENTS.md`, `HANDOFF.md`, `ARCHITECTURE.md` ve ilgili crate `AGENTS.md` dosyalarını oku.
+2. `cargo run -p xtask -- verify` ile temiz başlangıç durumunu doğrula.
+3. Değişikliği küçük adımlara böl. Önce başarısız test (regresyon), sonra düzeltme.
+4. Kapıyı tekrar çalıştır, sonra commit ve HANDOFF.
+5. Bilinmeyen veya belirsiz kuralda dur, RFC taslağı aç ve bekle.
+
+## 11. Bilinen açıklar ve yol haritası
+- Açık listesi: `docs/KNOWN_GAPS.md` (her satırın bir RFC'si var).
+- Geçiş durumu ve kapılar: `docs/MIGRATION.md`.
+- Mimari: `ARCHITECTURE.md`. Devir: `HANDOFF.md`.
+
+## 12. Ajan rolleri (öneri, zorunlu değil)
+- Çekirdek ve sunucu (Rust): `crates/sim`, `crates/ballistics`, `crates/net`, `crates/armor-server`.
+- Veri ve doğrulama: `crates/content`, `data/`, `xtask/`.
+- İstemci (Faz 4 öncesi bakım): `public/`. Yeni oyun mantığı burada yazılmaz.

@@ -1,20 +1,23 @@
-# Contributing
+# CONTRIBUTING.md
 
-Project Armor Horizon is free and open source. Contributions may be authored by humans or AI agents.
+Katkı yapmadan önce `AGENTS.md` dosyasını oku. Kurallar oradadır.
 
-## Required workflow
+## Geliştirme ortamı
+- Rust 1.75 veya üzeri (`rustup`). Yeni hedef gerekiyorsa `rustup target add ...` (ör. wasm32).
+- Tek komut: `cargo run -p xtask -- verify`. Başarısızsa değişikliği birleştirme.
 
-1. Start with an issue or specification.
-2. Update or add a versioned schema before implementation if data shape changes.
-3. Keep game authority on the server.
-4. Add focused tests before or with the implementation.
-5. Run `npm run check` and `npm test`.
-6. Record generated provenance in the pull request when an AI agent authored the change.
+## Veri değişikliği (schema-first)
+1. Yeni alan varsa önce `crates/content/src/model.rs` içinde modelle.
+2. Veriyi `data/` altına ekle. `schemaVersion: "2.0"` zorunlu.
+3. `cargo test -p content` ve `cargo run -p xtask -- verify` çalıştır.
+4. Denge değeri (BR, hasar, onarım) için RFC gerekir; değer uydurma.
 
-## Design rules
+## Kod değişikliği
+- Regresyon testi önce, düzeltme sonra.
+- `unwrap`, `expect`, `panic!`, `TODO`, `stub`, `mock` üretim kodunda yasak.
+- Yorumlar Türkçe.
 
-- Do not embed vehicle, ammunition, armor, module, map, or progression values in source code.
-- Do not trust client damage, hit locations, or projectile outcomes.
-- Plugins must declare API and content schema versions.
-- Preserve replay determinism; prefer fixed integer tick and seeded random inputs.
-- Prefer small modules with explicit inputs and outputs.
+## Commit ve PR
+- Atomik commit, `tür(kapsam): açıklama` biçimi.
+- PR şablonundaki kutular gerçekten çalıştırılan komutlarla işaretlenir.
+- `HANDOFF.md` güncellenir.

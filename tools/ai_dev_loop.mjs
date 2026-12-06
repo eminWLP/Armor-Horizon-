@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 const GATES = [
-  { name: "rust_ballistics_core", cmd: "cargo", args: ["test", "--manifest-path", "rust/ballistics_core/Cargo.toml"] },
-  { name: "rust_armor_server", cmd: "cargo", args: ["test", "--manifest-path", "rust/armor_server/Cargo.toml"] },
+  { name: "rust_ballistics", cmd: "cargo", args: ["test", "--manifest-path", "crates/ballistics/Cargo.toml"] },
+  { name: "rust_armor_server", cmd: "cargo", args: ["test", "--manifest-path", "crates/armor-server/Cargo.toml"] },
   { name: "node_syntax_check", cmd: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", "check"] },
   { name: "browser_syntax_check", cmd: "node", args: ["--check", "public/game.js"] },
   { name: "asset_los_validate", cmd: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", "validate"] },

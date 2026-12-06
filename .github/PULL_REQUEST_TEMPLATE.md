@@ -1,29 +1,15 @@
-# Pull Request
+## Değişiklik
+<!-- Ne değişti ve neden? -->
 
-## Summary
+## Doğrulama (gerçekten çalıştırılan komutlar)
+- [ ] `cargo run -p xtask -- verify` yeşil
+- [ ] Regresyon testi eklendi (hata düzeltmesi ise)
+- [ ] `docs/KNOWN_GAPS.md` ve `docs/MIGRATION.md` güncel
+- [ ] `HANDOFF.md` güncellendi
 
-- What changed:
-- Why it changed:
+## Yetki ve güvenlik
+- [ ] İstemciye yeni bir yetki verilmedi (konum, isabet, hasar sunucudadır)
+- [ ] Yeni görünüm alanı varsa sızıntı testi var
 
-## Authoring
-
-- [ ] Human authored
-- [ ] AI-assisted or AI-authored
-- AI agents/tools used:
-- `reviewing_agent`:
-- Source issue/spec:
-
-## Validation
-
-- [ ] `npm run check`
-- [ ] `npm test`
-- [ ] Godot project import
-- [ ] Godot dedicated-server smoke test
-- [ ] External data assets validated
-- [ ] Replay determinism checked
-
-## Server authority
-
-- [ ] Client cannot submit damage or hit results
-- [ ] LoS and movement are validated by the server
-- [ ] Plugin/API schema versions are backward or forward checked
+## İnsan kapısı
+- [ ] Bu değişiklik AGENTS.md §7 kapılarından birini etkilemiyor (ya da RFC/ADR bağlantısı eklendi)

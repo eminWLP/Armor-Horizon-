@@ -1,17 +1,14 @@
----
-description: Rust/Wasm balistik ve geometri çekirdeğini güncelle, derle ve Node/Tarayıcı paritesini doğrula
----
-# Rust / Wasm Çekirdek Derleme ve Parite Akışı
+# Wasm yeniden üretimi (ballistics)
 
-1. `rust/ballistics_core/src/lib.rs` içinde yeni `#[no_mangle] pub extern "C" fn ...` fonksiyonlarını ve Rust `#[test]` birim testlerini ekle.
-2. Rust birim testlerini çalıştır:
-```powershell
-cargo test --manifest-path rust/ballistics_core/Cargo.toml
+Amaç: `src/core/ballistics.wasm` dosyasını Rust çekirdeğinden yeniden üretmek (legacy JS köprüsü için).
+Durum: bu ortamda `wasm32-unknown-unknown` hedefi kurulu değildi; komutlar burada çalıştırılmadı.
+
 ```
-3. Wasm ikilisini optimize derleyip `src/core/ballistics.wasm` konumuna kopyala:
-```powershell
-cargo build --manifest-path rust/ballistics_core/Cargo.toml --target wasm32-unknown-unknown --release
-Copy-Item "rust/ballistics_core/target/wasm32-unknown-unknown/release/ballistics_core.wasm" "src/core/ballistics.wasm" -Force
+rustup target add wasm32-unknown-unknown
+cargo build -p ballistics --release --target wasm32-unknown-unknown
 ```
-4. Yeni fonksiyonları `src/core/ballistics_wasm.js` üzerinden dışa aktar ve `src/core/*.js` içinde kullan.
-5. `npm run ai:audit` ile 12/12 kapının geçtiğini doğrula.
+PowerShell 5.1 kopyalama:
+```
+Copy-Item "target/wasm32-unknown-unknown/release/ballistics.wasm" "src/core/ballistics.wasm" -Force
+```
+Sonrası zorunlu: `npm test` (legacy) ve `cargo run -p xtask -- verify`.
