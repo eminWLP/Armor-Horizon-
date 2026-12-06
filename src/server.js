@@ -267,11 +267,16 @@ const ws = attachWebSocketServer(server, {
         ? msg.playerName.trim().slice(0, 24)
         : `Commander ${nextPlayerNum - 1}`;
 
+      const camoHex = typeof msg.camoHex === "string" && /^#[0-9a-fA-F]{6}$/.test(msg.camoHex)
+        ? msg.camoHex
+        : null;
+
       const spawned = match.spawnVehicleFromTemplate(tplId, {
         id,
         team,
         isBot: false,
-        playerName
+        playerName,
+        camoHex
       });
       client.playerId = spawned.id;
       client.team = spawned.team;

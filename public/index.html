@@ -148,9 +148,9 @@
   <div id="hangar" class="modal">
     <div class="modal-card hangar-card">
       <div class="brand">
-        <span class="badge">SERVER-AUTHORITATIVE 30HZ</span>
+        <span class="badge">SERVER-AUTHORITATIVE 30HZ · ZERO PAY-TO-WIN</span>
         <h1>ARMOR HORIZON</h1>
-        <p>Ballistic Penetration · Modular Damage · Combined-Arms Simulation</p>
+        <p id="career-rank">Rütbe: Acemi Komutan (0 Puan) · Kozmetik İlerleme</p>
       </div>
 
       <div class="hangar-controls">
@@ -172,6 +172,15 @@
             <button type="button" class="team-btn active" data-team="allies">ALLIES</button>
             <button type="button" class="team-btn" data-team="axis">AXIS</button>
           </div>
+        </div>
+        <div class="field">
+          <span>KOZMETİK KAMUFLAJ</span>
+          <select id="select-camo" style="background:#0b0f16;border:1px solid var(--border);color:var(--text);padding:9px;border-radius:6px;">
+            <option value="">Standart (Varsayılan)</option>
+            <option value="#d8dde3">Kış Beyazı (Winter)</option>
+            <option value="#b59b6d">Çöl Kum (Desert)</option>
+            <option value="#3f523a">Orman Yeşili (Forest)</option>
+          </select>
         </div>
       </div>
 
@@ -226,6 +235,10 @@
         <label class="cb-toggle">
           <input id="set-shadows" type="checkbox" checked>
           <span>Dinamik Gölgeler (Shadows)</span>
+        </label>
+        <label class="cb-toggle">
+          <input id="set-std-camo" type="checkbox">
+          <span>Standart Düşman Görünümü (Rekabetçi)</span>
         </label>
         <label class="field">
           <span>ANA SES (MASTER)</span>

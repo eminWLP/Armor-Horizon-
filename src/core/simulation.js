@@ -129,6 +129,7 @@ export class MatchSimulation {
       team: overrides.team ?? v.team ?? "allies",
       isBot: overrides.isBot ?? v.isBot ?? false,
       playerName: overrides.playerName ?? v.name ?? v.id,
+      camoHex: overrides.camoHex ?? null,
       dimensions: { ...DEFAULT_DIMENSIONS, ...(v.dimensions ?? {}) },
       mobility: { ...DEFAULT_MOBILITY, ...(v.mobility ?? {}) },
       ammoLoadout,
@@ -235,7 +236,7 @@ export class MatchSimulation {
     return { valid: true, checkedTicks: this.replay.length, finalHash: this.replayHash };
   }
 
-  spawnVehicleFromTemplate(templateId, { id, team, isBot = false, playerName = null }) {
+  spawnVehicleFromTemplate(templateId, { id, team, isBot = false, playerName = null, camoHex = null }) {
     const tpl = this.vehicleTemplates.find(v => v.id === templateId) ?? this.vehicleTemplates[0];
     if (!tpl) return null;
     const spawn = this.#pickSpawnPoint(team ?? tpl.team ?? "allies");
@@ -244,6 +245,7 @@ export class MatchSimulation {
       team: team ?? tpl.team ?? "allies",
       isBot,
       playerName: playerName ?? tpl.name,
+      camoHex,
       position: { ...spawn.position },
       forward: { ...spawn.forward },
       yaw: Math.atan2(spawn.forward.z, spawn.forward.x),
@@ -1305,6 +1307,7 @@ export class MatchSimulation {
         id: v.id,
         name: v.name,
         playerName: v.playerName,
+        camoHex: v.camoHex,
         class: v.class,
         team: v.team,
         isBot: v.isBot,

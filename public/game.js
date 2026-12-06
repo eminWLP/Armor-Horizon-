@@ -589,7 +589,8 @@ function deployToBattlefield() {
     era: state.selectedEra,
     vehicleTemplateId: state.selectedVehicleId,
     team: state.selectedTeam,
-    playerName: callsign
+    playerName: callsign,
+    camoHex: document.getElementById("select-camo")?.value || null
   }));
   document.getElementById("hangar").classList.add("hidden");
   document.getElementById("hud").classList.remove("hidden");
@@ -675,6 +676,19 @@ document.getElementById("set-vol-weapons").addEventListener("input", ev => { aud
 document.getElementById("set-vol-radio").addEventListener("input", ev => { audio.volumes.radio = Number(ev.target.value); saveSettings(); });
 document.getElementById("toggle-colorblind").addEventListener("change", saveSettings);
 loadSettings();
+function updateCareerRank(addScore = 0) {
+  try {
+    const prev = Number(localStorage.getItem("ah_career_score") ?? 0);
+    const total = prev + addScore;
+    if (addScore > 0) localStorage.setItem("ah_career_score", String(total));
+    const title = total >= 2000 ? "Savaş Alanı Mareşali" : total >= 600 ? "Zırhlı Uzmanı" : total >= 150 ? "Kıdemli Nişancı" : "Acemi Komutan";
+    const el = document.getElementById("career-rank");
+    if (el) el.textContent = `Rütbe: ${title} (${total} Puan) · Zero Pay-to-Win Kozmetik İlerleme`;
+  } catch {
+    return;
+  }
+}
+updateCareerRank(0);
 
 document.getElementById("btn-play-again").addEventListener("click", () => {
   state.ws?.send(JSON.stringify({ type: "reset" }));
@@ -1193,7 +1207,9 @@ function animate(now) {
           spawnBurst({ x: v.position.x, y: 1.6, z: v.position.z }, 0x2b2927, 1, 3.0);
         }
       } else {
-        entry.hullMat.color.setHex(entry.baseColor);
+        const stdCamo = document.getElementById("set-std-camo")?.checked;
+    const desiredHex = (!stdCamo && v.camoHex) ? Number.parseInt(v.camoHex.slice(1), 16) : entry.baseColor;
+    entry.hullMat.color.setHex(desiredHex);
         if (Math.abs(v.speed ?? 0) > 4.5 && Math.random() < 0.25) {
           spawnBurst({ x: v.position.x, y: 0.2, z: v.position.z }, 0x6f6759, 1, 2.5);
         }
