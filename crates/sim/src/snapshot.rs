@@ -44,6 +44,8 @@ pub struct VehicleView {
     pub fire_ticks: u32,
     pub extinguisher_charges: u32,
     pub smoke_charges: u32,
+    pub aps_ready_charges: u32,
+    pub capabilities: Vec<String>,
     pub br_tenths: Option<i32>,
     pub modules: BTreeMap<String, ModuleStatus>,
     /// Yalnızca kendi takımında dolu; düşman mühimmat sayısı gizlidir.

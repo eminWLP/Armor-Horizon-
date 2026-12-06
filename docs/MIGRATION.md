@@ -8,7 +8,7 @@ Durum etiketleri: **TAMAM** (Rust karşılığı test kapısından geçti), **KI
 | `src/core/ballistics.js`, `ballistics_wasm.js` | `crates/ballistics` (typed API) | KISMİ | JS wasm köprüsü hâlâ eski `ballistics.wasm` dosyasını kullanır (bkz. "wasm yeniden üretimi") |
 | `src/core/los.js` | `ballistics::geometry` | TAMAM | `isInsideView`, `hasLineOfSight`, segment kesişimleri |
 | `src/core/damage.js` | `crates/sim/src/world.rs` | KISMİ | Recovery FSM ve modül hasarı taşındı. Cook-off yok (imha anında), sıçrama hasarı basitleştirildi |
-| `src/core/simulation.js` | `crates/sim` | KISMİ | Taşındı: hareket, ateş, isabet, zırh, ERA, siper, bölge, bilet, görünüm, tekrar, duman PVS, hava durumu (`HeavyFog`/`Sandstorm`/`NightCombat`), yangın/FPE, ping. Eksik: drone, APS, karşı-batarya, SPG FO, stabilizatör saçılımı, coax, pişme |
+| `src/core/simulation.js` | `crates/sim` | KISMİ | Taşındı: hareket, ateş, isabet, zırh, ERA, siper, bölge, bilet, görünüm, tekrar, duman PVS, hava durumu (`HeavyFog`/`Sandstorm`/`NightCombat`), yangın/FPE, ping, Hard-Kill APS, Koaksiyel MG, STAB_2AXIS salınımı. Eksik: drone, karşı-batarya, SPG FO, pişme |
 | `src/core/ai.js` | `crates/sim/src/ai.rs` | TAMAM | Öngörülü nişan, elmas açı, engel kaçınma, onarım, kurtarma |
 | `src/core/matchmaker.js` | `crates/sim/src/matchmaker.rs` | TAMAM | Tam sayı BR; tepe-BR kilitlenmesi ve sınır hatası giderildi. Sunucuya bağlı değil |
 | `src/core/federation.js` | — | BEKLİYOR | Faz 2. `relayAvailable` sabit değeri kaldırılacak |

@@ -120,6 +120,17 @@ pub enum Event {
         kind: String,
         position: Pos,
     },
+    ApsIntercept {
+        tick: u64,
+        target_id: String,
+        projectile_id: u64,
+        position: Pos,
+    },
+    CoaxFire {
+        tick: u64,
+        shooter_id: String,
+        position: Pos,
+    },
     MatchEnd {
         tick: u64,
         winner: Option<Team>,

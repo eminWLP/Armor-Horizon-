@@ -152,6 +152,7 @@ pub fn compute_bot_control(
     let recover = bot.recovery == Recovery::CriticalDisabled;
     let extinguish = bot.fire_ticks > 0 && bot.extinguisher_charges > 0;
     let smoke = bot.smoke_charges > 0 && bot.smoke_cooldown <= 0.0 && (bot.fire_ticks > 0 || (engine_broken && has_los));
+    let coax_fire = best_target.is_some() && has_los && actual_dist < 120.0 && bot.reload_timer > 0.5;
 
     Control {
         throttle,
@@ -164,5 +165,6 @@ pub fn compute_bot_control(
         recover,
         smoke,
         extinguish,
+        coax_fire,
     }
 }

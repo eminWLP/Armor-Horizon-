@@ -140,6 +140,7 @@ pub struct Control {
     pub recover: bool,
     pub smoke: bool,
     pub extinguish: bool,
+    pub coax_fire: bool,
 }
 
 impl Control {
@@ -155,6 +156,7 @@ impl Control {
             recover: self.recover,
             smoke: self.smoke,
             extinguish: self.extinguish,
+            coax_fire: self.coax_fire,
         }
     }
 }
@@ -269,6 +271,13 @@ pub struct VehicleState {
     pub smoke_cooldown: f64,
     pub fire_ticks: u32,
     pub extinguisher_charges: u32,
+    pub capabilities: Vec<String>,
+    pub aps_charges: u32,
+    pub aps_cooldown: f64,
+    pub aps_cooldown_sec: f64,
+    pub aps_max_speed_mps: f64,
+    pub aps_min_range_m: f64,
+    pub coax_cooldown: f64,
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
@@ -338,6 +347,13 @@ impl VehicleState {
             smoke_cooldown: 0.0,
             fire_ticks: 0,
             extinguisher_charges: 2,
+            capabilities: template.capabilities.clone(),
+            aps_charges: template.aps.as_ref().map_or(0, |a| a.charges),
+            aps_cooldown: 0.0,
+            aps_cooldown_sec: template.aps.as_ref().map_or(4.0, |a| a.cooldown_sec),
+            aps_max_speed_mps: template.aps.as_ref().map_or(0.0, |a| a.max_speed_mps),
+            aps_min_range_m: template.aps.as_ref().map_or(0.0, |a| a.min_range_m),
+            coax_cooldown: 0.0,
             kills: 0,
             deaths: 0,
             score: 0,
@@ -354,6 +370,7 @@ pub struct Projectile {
     pub shooter_id: String,
     pub team: Team,
     pub ammo_id: String,
+    pub coax: bool,
     pub origin: Vec3,
     pub position: Vec3,
     pub velocity: Vec3,
@@ -1099,16 +1116,52 @@ impl MatchSim {
         if v.reload_timer > 0.0 {
             v.reload_timer = (v.reload_timer - dt).max(0.0);
         }
+        if v.coax_cooldown > 0.0 {
+            v.coax_cooldown = (v.coax_cooldown - dt).max(0.0);
+        }
+        if v.aps_cooldown > 0.0 {
+            v.aps_cooldown = (v.aps_cooldown - dt).max(0.0);
+        }
         if let Some(index) = ctrl.ammo_index {
             if index < v.ammo_loadout.len() {
                 v.selected_ammo = index;
             }
         }
         if !mods.weapons_locked && ctrl.fire && v.reload_timer <= 0.0 {
-            if let Some((projectile, event)) = fire_projectile(v, ammo, &mut self.next_projectile_id, mods.reload_factor, tick) {
+            if let Some((projectile, event)) = fire_projectile(v, ammo, &mut self.next_projectile_id, mods.reload_factor, tick, &mut self.rng) {
                 self.projectiles.push(projectile);
                 events.push(event);
             }
+        }
+        if !mods.weapons_locked && ctrl.coax_fire && v.coax_cooldown <= 0.0 {
+            v.coax_cooldown = 0.09;
+            let (sin_p, cos_p) = v.gun_pitch.sin_cos();
+            let dir = Vec3::new(v.turret_yaw.cos() * cos_p, sin_p, v.turret_yaw.sin() * cos_p);
+            let turret_y = v.position.y + v.dimensions.hull_height + v.dimensions.turret_height * 0.55;
+            let origin = Vec3::new(
+                v.position.x + dir.x * (v.dimensions.turret_radius + 0.8),
+                turret_y + dir.y * 0.8,
+                v.position.z + dir.z * (v.dimensions.turret_radius + 0.8),
+            );
+            let pid = self.next_projectile_id;
+            self.next_projectile_id += 1;
+            self.projectiles.push(Projectile {
+                id: pid,
+                shooter_id: v.id.clone(),
+                team: v.team,
+                ammo_id: "coax-762".to_string(),
+                coax: true,
+                origin,
+                position: origin,
+                velocity: dir * 830.0,
+                drag: 0.0004,
+                age: 0.0,
+            });
+            events.push(Event::CoaxFire {
+                tick,
+                shooter_id: v.id.clone(),
+                position: origin.into(),
+            });
         }
         false
     }
@@ -1166,7 +1219,12 @@ impl MatchSim {
                 continue;
             }
             if let Some(hit) = self.first_vehicle_hit(&p, previous, next_position) {
-                self.resolve_hit(&p, &hit, events);
+                if !p.coax && self.try_aps_intercept(&p, &hit, events) {
+                    continue;
+                }
+                if !p.coax {
+                    self.resolve_hit(&p, &hit, events);
+                }
                 continue;
             }
             if next_position.y <= 0.0 {
@@ -1183,6 +1241,29 @@ impl MatchSim {
             }
         }
         self.projectiles = kept;
+    }
+
+    fn try_aps_intercept(&mut self, p: &Projectile, hit: &VehicleHit, events: &mut Vec<Event>) -> bool {
+        let Some(target) = self.vehicles.get_mut(&hit.target_id) else {
+            return false;
+        };
+        if target.aps_charges == 0 || target.aps_cooldown > 0.0 {
+            return false;
+        }
+        let speed = p.velocity.length();
+        let range_m = p.origin.horizontal_distance(target.position);
+        if speed > target.aps_max_speed_mps || range_m < target.aps_min_range_m {
+            return false;
+        }
+        target.aps_charges -= 1;
+        target.aps_cooldown = target.aps_cooldown_sec;
+        events.push(Event::ApsIntercept {
+            tick: self.tick,
+            target_id: target.id.clone(),
+            projectile_id: p.id,
+            position: hit.point.into(),
+        });
+        true
     }
 
     fn obstacle_hit(&self, from: Vec3, to: Vec3) -> bool {
@@ -1575,6 +1656,8 @@ impl MatchSim {
             fire_ticks: v.fire_ticks,
             extinguisher_charges: v.extinguisher_charges,
             smoke_charges: v.smoke_charges,
+            aps_ready_charges: v.aps_charges,
+            capabilities: v.capabilities.clone(),
             br_tenths: v.br_tenths,
             modules: v
                 .modules
@@ -1721,6 +1804,7 @@ fn fire_projectile(
     next_id: &mut u64,
     reload_factor: f64,
     tick: u64,
+    rng: &mut Lcg,
 ) -> Option<(Projectile, Event)> {
     let ammo_id = v.ammo_loadout.get(v.selected_ammo)?.ammunition_id.clone();
     let remaining = v.ammo_counts.get(&ammo_id).copied().unwrap_or(0);
@@ -1733,8 +1817,15 @@ fn fire_projectile(
     v.reload_timer = v.mobility.reload_seconds * reload_factor;
     v.spawn_protection = 0.0;
     let dims = v.dimensions.clone();
-    let (sin_p, cos_p) = v.gun_pitch.sin_cos();
-    let direction = Vec3::new(v.turret_yaw.cos() * cos_p, sin_p, v.turret_yaw.sin() * cos_p);
+    let has_stab = v.capabilities.iter().any(|c| c == "STAB_2AXIS");
+    let mut launch_yaw = v.turret_yaw;
+    let mut launch_pitch = v.gun_pitch;
+    if !has_stab && v.speed.abs() > 2.5 {
+        launch_yaw += (rng.next_f64() - 0.5) * 0.04;
+        launch_pitch += (rng.next_f64() - 0.5) * 0.06;
+    }
+    let (sin_p, cos_p) = launch_pitch.sin_cos();
+    let direction = Vec3::new(launch_yaw.cos() * cos_p, sin_p, launch_yaw.sin() * cos_p);
     let muzzle = dims.barrel_length + 0.4;
     let turret_y = v.position.y + dims.hull_height + dims.turret_height * 0.55;
     let origin = Vec3::new(
@@ -1750,6 +1841,7 @@ fn fire_projectile(
         shooter_id: v.id.clone(),
         team: v.team,
         ammo_id,
+        coax: false,
         origin,
         position: origin,
         velocity,
@@ -1885,6 +1977,8 @@ fn event_visible(event: &Event, viewer: Viewer, visible: &BTreeSet<String>) -> b
         | Event::SmokeDeployed { vehicle_id, .. }
         | Event::Extinguished { vehicle_id, .. }
         | Event::Respawn { vehicle_id, .. } => is_team && visible.contains(vehicle_id),
+        Event::ApsIntercept { target_id, .. } => is_team && visible.contains(target_id),
+        Event::CoaxFire { shooter_id, .. } => is_team && visible.contains(shooter_id),
         Event::Ping { team, .. } => matches!(viewer, Viewer::Team(t) if t == *team),
         Event::Kill { .. } | Event::MissionKill { .. } | Event::Capture { .. } | Event::MatchEnd { .. } => true,
     }
