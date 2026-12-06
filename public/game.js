@@ -480,8 +480,10 @@ function handleServerEvents(events) {
       showHitBanner("ZIRH DUVARI (BLOCKED) +15", "ok");
     } else if (ev.type === "capture_assist" && ev.vehicleId === state.playerId) {
       showHitBanner("BÖLGE ELE GEÇİRİLDİ +100", "ok");
-    } else if (ev.type === "drone_launched" && ev.ownerId === state.playerId) {
+    } else if (ev.type === "drone_launched" && (ev.ownerId === state.playerId || ev.vehicleId === state.playerId)) {
       showHitBanner("KEŞİF İHA FIRLATILDI [Y: KAMERA]", "ok");
+    } else if (ev.type === "drone_jammed") {
+      showHitBanner("İHA ECM TARAFINDAN KARIŞTIRILDI", "warn");
     } else if (ev.type === "drone_destroyed") {
       spawnBurst(ev.position, 0xffaa33, 14, 15);
       if (ev.shooterId === state.playerId) showHitBanner("DÜŞMAN İHA İMHA +50", "ok");
@@ -491,9 +493,9 @@ function handleServerEvents(events) {
       spawnBurst(ev.position, 0xd8e1ec, 22, 16);
       spawnShockwave(ev.position, 0xd8e1ec);
       if (ev.shooterId === state.playerId) showHitBanner("SİS TOPÇUSU KONUŞLANDIRILDI", "ok");
-    } else if (ev.type === "cookoff_start") {
+    } else if (ev.type === "cookoff_start" || ev.type === "cook_off_start") {
       spawnBurst(ev.position, 0xffaa00, 18, 16);
-    } else if (ev.type === "cookoff_detonate") {
+    } else if (ev.type === "cookoff_detonate" || ev.type === "cook_off_detonate") {
       const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
       audio.playCannon(dist);
       spawnBurst(ev.position, 0xff3300, 28, 22);
@@ -1191,7 +1193,9 @@ function updateHUD(snap) {
         { key: "APS_HARD", label: `APS:${me.apsReadyCharges ?? 0}` }
       ];
       capStrip.innerHTML = slots.map(s => {
-        const has = caps.includes(s.key);
+        const has = caps.includes(s.key)
+          || (s.key === "APS_HARD" && caps.includes("APS_HARDKILL"))
+          || (s.key === "FLIR_THERMAL" && caps.includes("OPTICS_THERMAL"));
         const cls = !has ? "unavailable" : s.damaged ? "damaged" : s.active ? "active" : "";
         return `<div class="cap-slot ${cls}">${s.label}</div>`;
       }).join("");
@@ -1749,11 +1753,12 @@ function animate(now) {
         ? (snap.drones ?? []).find(d => d.ownerId === me.id && !d.jammed)
         : null;
       if (myDrone) {
+        const droneYaw = Number.isFinite(myDrone.yaw) ? myDrone.yaw : (me.turretYaw ?? 0);
         camera.position.set(myDrone.position.x, myDrone.position.y - 1.5, myDrone.position.z);
         camera.lookAt(
-          myDrone.position.x + Math.cos(myDrone.yaw) * 45,
+          myDrone.position.x + Math.cos(droneYaw) * 45,
           0,
-          myDrone.position.z + Math.sin(myDrone.yaw) * 45
+          myDrone.position.z + Math.sin(droneYaw) * 45
         );
       } else if (state.binocularsActive) {
         const cupolaPos = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 3.6, me.position.z);
