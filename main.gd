@@ -226,6 +226,10 @@ func _connect_if_requested() -> void:
 				multiplayer.multiplayer_peer = client_peer
 				print("Connected to Armor Horizon server at %s:27015" % host)
 
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func submit_input(_input: Dictionary) -> void:
+	return
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func sync_world_state(snapshot: Dictionary) -> void:
 	var peers_dict: Dictionary = snapshot.get("peers", {})
@@ -381,6 +385,6 @@ func _physics_process(delta: float) -> void:
 		"\n" + hit_msg if hit_msg_timer > 0.0 else ""
 	]
 
-	if client_peer != null and multiplayer.multiplayer_peer != null:
+	if client_peer != null and multiplayer.multiplayer_peer != null and client_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		input_seq += 1
 		rpc_id(1, &"submit_input", {"sequence": input_seq, "position": player_tank.position, "forward": fwd})

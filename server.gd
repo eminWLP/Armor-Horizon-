@@ -149,8 +149,11 @@ func validate_and_apply_input(peer_id: int, input: Dictionary, now_ms: int = -1)
 	peers[peer_id].last_time_ms = current_ms
 	return true
 
+var submit_input_count: int = 0
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func submit_input(input: Dictionary) -> void:
+	submit_input_count += 1
 	var peer_id := multiplayer.get_remote_sender_id()
 	validate_and_apply_input(peer_id, input)
 
@@ -240,4 +243,4 @@ func _physics_process(delta: float) -> void:
 	log_elapsed += delta
 	if log_elapsed >= 1.0:
 		log_elapsed = 0.0
-		print("Server tick=%d peers=%d" % [sim_tick, peers.size()])
+		print("Server tick=%d peers=%d submit_input_count=%d" % [sim_tick, peers.size(), submit_input_count])
