@@ -50,6 +50,10 @@ func _init() -> void:
 	assert(absf(kwk36 - 154.9) <= 0.2, "Godot KwK36 De Marre sapması")
 	assert(absf(m61 - 100.1) <= 0.2, "Godot M61 De Marre sapması")
 
-	print("Godot headless security & ballistics tests PASSED (6/6)")
+	# 7. Godot Lanz-Odermatt DM53 kalibrasyon doğrulaması (ADR-001 <= %0.5)
+	var dm53: float = server.compute_lanz_odermatt_penetration(685.0, 23.0, 17500.0, 1750.0, 0.0)
+	assert(absf(dm53 - 652.78) / 652.78 <= 0.005, "Godot DM53 Lanz-Odermatt sapması")
+
+	print("Godot headless security & ballistics tests PASSED (7/7)")
 	server.free()
 	quit(0)

@@ -166,6 +166,20 @@ func compute_de_marre_penetration(caliber_mm: float, mass_kg: float, impact_spee
 		return 0.0
 	return 100.0 * pow(term, 1.0 / 0.7)
 
+func compute_lanz_odermatt_penetration(length_mm: float, diameter_mm: float, density_kgm3: float, impact_speed: float, angle_deg: float = 0.0) -> float:
+	if length_mm <= 0.0 or diameter_mm <= 0.0 or density_kgm3 <= 0.0 or impact_speed <= 0.0:
+		return 0.0
+	var b0 := 0.283
+	var b1 := 0.0656
+	var m := -0.224
+	var a := 0.994
+	var b_coef := -24965.2 / density_kgm3
+	var phi := deg_to_rad(clampf(angle_deg, 0.0, 89.0))
+	var cos_phi := maxf(0.0001, cos(phi))
+	var v_km := maxf(0.05, impact_speed / 1000.0)
+	var aspect := length_mm / diameter_mm
+	return a * length_mm * (1.0 / tanh(b0 + b1 * aspect)) * pow(cos_phi, m) * sqrt(density_kgm3 / 7850.0) * exp(b_coef / (v_km * v_km))
+
 func _physics_process(delta: float) -> void:
 	sim_tick += 1
 	if peer != null and multiplayer.has_multiplayer_peer() and peers.size() > 0:

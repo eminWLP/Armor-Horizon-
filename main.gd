@@ -274,6 +274,17 @@ func _try_fire() -> void:
 	add_child(mesh)
 	projectiles.append({"mesh": mesh, "vel": dir * SHELL_SPEED, "age": 0.0})
 
+	# Namlu ağzı alevi (0.12s sonra otomatik silinir)
+	var flash := MeshInstance3D.new()
+	var flash_sphere := SphereMesh.new()
+	flash_sphere.radius = 0.55
+	flash_sphere.height = 1.1
+	flash.mesh = flash_sphere
+	flash.material_override = shared_shell_mat
+	flash.position = spawn_pos
+	add_child(flash)
+	projectiles.append({"mesh": flash, "vel": Vector3.ZERO, "age": 4.88})
+
 func _physics_process(delta: float) -> void:
 	if player_tank == null:
 		return
