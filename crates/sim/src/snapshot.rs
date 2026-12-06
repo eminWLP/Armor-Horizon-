@@ -46,6 +46,7 @@ pub struct VehicleView {
     pub smoke_charges: u32,
     pub aps_ready_charges: u32,
     pub cook_off_timer: f64,
+    pub lwr_warning: bool,
     pub capabilities: Vec<String>,
     pub br_tenths: Option<i32>,
     pub modules: BTreeMap<String, ModuleStatus>,
@@ -116,6 +117,18 @@ pub struct TicketsView {
     pub axis: f64,
 }
 
+/// Keşif İHA görünümü.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DroneView {
+    pub id: String,
+    pub owner_id: String,
+    pub team: Team,
+    pub position: Pos,
+    pub ttl: f64,
+    pub jammed: bool,
+}
+
 /// Bir takımın gördüğü anlık durum.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,6 +142,7 @@ pub struct Snapshot {
     pub weather: WeatherView,
     pub smoke_clouds: Vec<SmokeCloudView>,
     pub counter_battery: Vec<CounterBatteryView>,
+    pub drones: Vec<DroneView>,
     pub capture_points: Vec<CapturePointView>,
     pub vehicles: Vec<VehicleView>,
     pub projectiles: Vec<ProjectileView>,

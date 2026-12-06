@@ -16,8 +16,8 @@ use crate::event::{DamageState, Event, ModuleDelta};
 use crate::matchmaker::br_to_tenths;
 use crate::replay::{self, Hash, ReplayLog};
 use crate::snapshot::{
-    CapturePointView, CounterBatteryView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot, TicketsView,
-    VehicleView, Viewer, WeatherView,
+    CapturePointView, CounterBatteryView, DroneView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot,
+    TicketsView, VehicleView, Viewer, WeatherView,
 };
 use crate::Lcg;
 
@@ -141,6 +141,7 @@ pub struct Control {
     pub smoke: bool,
     pub extinguish: bool,
     pub coax_fire: bool,
+    pub launch_drone: bool,
 }
 
 impl Control {
@@ -157,6 +158,7 @@ impl Control {
             smoke: self.smoke,
             extinguish: self.extinguish,
             coax_fire: self.coax_fire,
+            launch_drone: self.launch_drone,
         }
     }
 }
@@ -279,6 +281,9 @@ pub struct VehicleState {
     pub aps_min_range_m: f64,
     pub coax_cooldown: f64,
     pub cook_off_timer: f64,
+    pub drone_charges: u32,
+    pub drone_cooldown: f64,
+    pub lwr_warning: bool,
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
@@ -356,6 +361,15 @@ impl VehicleState {
             aps_min_range_m: template.aps.as_ref().map_or(0.0, |a| a.min_range_m),
             coax_cooldown: 0.0,
             cook_off_timer: 0.0,
+            drone_charges: if template.capabilities.iter().any(|c| c == "RECON_DRONE" || c == "OPTICS_THERMAL")
+                || template.class == "light"
+            {
+                2
+            } else {
+                1
+            },
+            drone_cooldown: 0.0,
+            lwr_warning: false,
             kills: 0,
             deaths: 0,
             score: 0,
@@ -451,6 +465,18 @@ pub struct SmokeCloud {
     pub ttl: f64,
 }
 
+/// Keşif İHA çalışma zamanı durumu (120 m PVS görüş ve LWR uyarısı).
+#[derive(Clone, Debug)]
+pub struct DroneState {
+    pub id: String,
+    pub owner_id: String,
+    pub team: Team,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub ttl: f64,
+    pub jammed: bool,
+}
+
 /// Dinamik hava durumu ön ayarları.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeatherPreset {
@@ -530,6 +556,8 @@ pub struct MatchSim {
     weather: WeatherState,
     smoke_clouds: Vec<SmokeCloud>,
     next_smoke_id: u64,
+    drones: Vec<DroneState>,
+    next_drone_id: u64,
     counter_battery: Vec<CounterBatteryEntry>,
     fo_pings: Vec<FoPing>,
     map: MapDef,
@@ -588,6 +616,8 @@ impl MatchSim {
             weather: WeatherState::from_preset(WeatherPreset::Clear),
             smoke_clouds: Vec::new(),
             next_smoke_id: 1,
+            drones: Vec::new(),
+            next_drone_id: 1,
             counter_battery: Vec::new(),
             fo_pings: Vec::new(),
             map,
@@ -731,6 +761,19 @@ impl MatchSim {
                     ttl: cb.ttl,
                 })
                 .collect(),
+            drones: self
+                .drones
+                .iter()
+                .filter(|d| matches!(viewer, Viewer::Team(t) if t == d.team))
+                .map(|d| DroneView {
+                    id: d.id.clone(),
+                    owner_id: d.owner_id.clone(),
+                    team: d.team,
+                    position: d.position.into(),
+                    ttl: d.ttl,
+                    jammed: d.jammed,
+                })
+                .collect(),
             capture_points,
             vehicles,
             projectiles,
@@ -746,6 +789,7 @@ impl MatchSim {
         self.rng = Lcg::new(self.seed);
         self.projectiles.clear();
         self.smoke_clouds.clear();
+        self.drones.clear();
         self.counter_battery.clear();
         self.fo_pings.clear();
         self.controls.clear();
@@ -943,6 +987,18 @@ impl MatchSim {
             fp.ttl -= dt;
         }
         self.fo_pings.retain(|f| f.ttl > 0.0);
+        for d in &mut self.drones {
+            d.position = d.position + d.velocity * dt;
+            d.ttl -= dt;
+        }
+        self.drones.retain(|d| d.ttl > 0.0);
+        for v in self.vehicles.values_mut() {
+            v.lwr_warning = v.alive
+                && self
+                    .drones
+                    .iter()
+                    .any(|d| !d.jammed && d.team != v.team && v.position.horizontal_distance(d.position) <= 120.0);
+        }
 
         let ids: Vec<String> = self.vehicles.keys().cloned().collect();
         let allies: Vec<(String, Team, Vec3)> = self
@@ -1071,6 +1127,9 @@ impl MatchSim {
         if v.smoke_cooldown > 0.0 {
             v.smoke_cooldown = (v.smoke_cooldown - dt).max(0.0);
         }
+        if v.drone_cooldown > 0.0 {
+            v.drone_cooldown = (v.drone_cooldown - dt).max(0.0);
+        }
         let mut deployed_smoke: Option<Vec3> = None;
         if ctrl.smoke && v.smoke_charges > 0 && v.smoke_cooldown <= 0.0 {
             v.smoke_charges -= 1;
@@ -1078,6 +1137,16 @@ impl MatchSim {
             let sx = v.position.x + v.turret_yaw.cos() * 10.0;
             let sz = v.position.z + v.turret_yaw.sin() * 10.0;
             deployed_smoke = Some(Vec3::new(sx, 0.0, sz));
+        }
+        let mut launched_drone: Option<(Team, Vec3, Vec3)> = None;
+        if ctrl.launch_drone && v.drone_charges > 0 && v.drone_cooldown <= 0.0 {
+            v.drone_charges -= 1;
+            v.drone_cooldown = 20.0;
+            let dx = v.turret_yaw.cos();
+            let dz = v.turret_yaw.sin();
+            let pos = Vec3::new(v.position.x + dx * 8.0, 18.0, v.position.z + dz * 8.0);
+            let vel = Vec3::new(dx * 28.0, 0.0, dz * 28.0);
+            launched_drone = Some((v.team, pos, vel));
         }
 
         if ctrl.extinguish && v.fire_ticks > 0 && v.extinguisher_charges > 0 {
@@ -1178,6 +1247,25 @@ impl MatchSim {
                 tick,
                 vehicle_id: id.to_string(),
                 position: smoke_pos.into(),
+            });
+        }
+        if let Some((d_team, d_pos, d_vel)) = launched_drone {
+            let did = format!("drone-{}", self.next_drone_id);
+            self.next_drone_id += 1;
+            self.drones.push(DroneState {
+                id: did.clone(),
+                owner_id: id.to_string(),
+                team: d_team,
+                position: d_pos,
+                velocity: d_vel,
+                ttl: 24.0,
+                jammed: false,
+            });
+            events.push(Event::DroneLaunched {
+                tick,
+                vehicle_id: id.to_string(),
+                drone_id: did,
+                position: d_pos.into(),
             });
         }
         if v.reload_timer > 0.0 {
@@ -1764,7 +1852,7 @@ impl MatchSim {
                 continue;
             }
             let target_eye = eye(target.position);
-            let spotted = spotters.iter().any(|s| {
+            let spotted_by_vehicle = spotters.iter().any(|s| {
                 let s_eye = eye(*s);
                 s.horizontal_distance(target.position) <= self.weather.visibility_m
                     && geometry::line_of_sight_clear(s_eye, target_eye, &boxes)
@@ -1773,7 +1861,16 @@ impl MatchSim {
                         .iter()
                         .any(|sc| geometry::segment_hits_circle_xz(s_eye, target_eye, sc.position, sc.radius))
             });
-            if spotted {
+            let spotted_by_drone = self.drones.iter().any(|d| {
+                !d.jammed
+                    && d.team == viewer
+                    && d.position.horizontal_distance(target.position) <= 120.0
+                    && !self
+                        .smoke_clouds
+                        .iter()
+                        .any(|sc| geometry::segment_hits_circle_xz(d.position, target_eye, sc.position, sc.radius))
+            });
+            if spotted_by_vehicle || spotted_by_drone {
                 set.insert(target.id.clone());
             }
         }
@@ -1811,6 +1908,7 @@ impl MatchSim {
             smoke_charges: v.smoke_charges,
             aps_ready_charges: v.aps_charges,
             cook_off_timer: v.cook_off_timer,
+            lwr_warning: if own { v.lwr_warning } else { false },
             capabilities: v.capabilities.clone(),
             br_tenths: v.br_tenths,
             modules: v
@@ -1845,6 +1943,7 @@ impl MatchSim {
             b.push(u8::from(c.fire));
             b.push(u8::from(c.repair));
             b.push(u8::from(c.recover));
+            b.push(u8::from(c.launch_drone));
             push_opt_u64(&mut b, c.ammo_index.map(|i| i as u64));
         }
         b
@@ -2136,6 +2235,7 @@ fn event_visible(event: &Event, viewer: Viewer, visible: &BTreeSet<String>) -> b
         | Event::Repaired { vehicle_id, .. }
         | Event::SmokeDeployed { vehicle_id, .. }
         | Event::Extinguished { vehicle_id, .. }
+        | Event::DroneLaunched { vehicle_id, .. }
         | Event::Respawn { vehicle_id, .. } => is_team && visible.contains(vehicle_id),
         Event::ApsIntercept { target_id, .. } => is_team && visible.contains(target_id),
         Event::CoaxFire { shooter_id, .. } => is_team && visible.contains(shooter_id),

@@ -166,5 +166,6 @@ pub fn compute_bot_control(
         smoke,
         extinguish,
         coax_fire,
+        launch_drone: false,
     }
 }

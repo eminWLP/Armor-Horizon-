@@ -131,6 +131,12 @@ pub enum Event {
         shooter_id: String,
         position: Pos,
     },
+    DroneLaunched {
+        tick: u64,
+        vehicle_id: String,
+        drone_id: String,
+        position: Pos,
+    },
     CookOffStart {
         tick: u64,
         vehicle_id: String,
