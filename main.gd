@@ -27,6 +27,10 @@ var shared_shell_mat: StandardMaterial3D
 var shared_bunker_mat: StandardMaterial3D
 var enemy_hp := 100.0
 var enemy_dir := 1.0
+var enemy_reload := 3.5
+var enemy_respawn := 0.0
+var capture_progress := 0.0
+var capture_ring: MeshInstance3D
 var hit_msg := ""
 var hit_msg_timer := 0.0
 var remote_tanks := {}
@@ -107,6 +111,20 @@ func _build_world() -> void:
 		bunker.material_override = shared_bunker_mat
 		bunker.position = pos
 		add_child(bunker)
+
+	# Merkez Ele Geçirme Bölgesi (B)
+	capture_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 23.5
+	torus.outer_radius = 25.0
+	capture_ring.mesh = torus
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.96, 0.70, 0.25)
+	cap_mat.emission_enabled = true
+	cap_mat.emission = Color(0.96, 0.70, 0.25)
+	capture_ring.material_override = cap_mat
+	capture_ring.position = Vector3(0.0, 0.12, 0.0)
+	add_child(capture_ring)
 
 	camera = Camera3D.new()
 	camera.current = true
@@ -235,11 +253,42 @@ func _physics_process(delta: float) -> void:
 	reload_timer = maxf(0.0, reload_timer - delta)
 	hit_msg_timer = maxf(0.0, hit_msg_timer - delta)
 
-	# Düşman devriye yapay zekâsı
-	if enemy_tank != null and enemy_hp > 0.0:
-		enemy_tank.position.z += enemy_dir * 6.5 * delta
-		if absf(enemy_tank.position.z) > 45.0:
-			enemy_dir *= -1.0
+	# Düşman devriye, ateş ve yeniden doğma yapay zekâsı
+	if enemy_tank != null:
+		if enemy_hp > 0.0:
+			enemy_tank.visible = true
+			enemy_tank.position.z += enemy_dir * 6.5 * delta
+			if absf(enemy_tank.position.z) > 45.0:
+				enemy_dir *= -1.0
+			enemy_reload -= delta
+			if enemy_reload <= 0.0:
+				enemy_reload = 4.5
+				var to_player := (player_tank.position - enemy_tank.position).normalized()
+				var e_mesh := MeshInstance3D.new()
+				var e_sphere := SphereMesh.new()
+				e_sphere.radius = 0.15
+				e_sphere.height = 0.30
+				e_mesh.mesh = e_sphere
+				e_mesh.material_override = shared_shell_mat
+				e_mesh.position = enemy_tank.position + Vector3(0.0, 2.0, 0.0) + to_player * 3.8
+				add_child(e_mesh)
+				projectiles.append({"mesh": e_mesh, "vel": (to_player + Vector3(0.0, 0.03, 0.0)) * 520.0, "age": 0.0})
+		else:
+			enemy_tank.visible = false
+			enemy_respawn += delta
+			if enemy_respawn >= 4.0:
+				enemy_respawn = 0.0
+				enemy_hp = 100.0
+				enemy_tank.position = Vector3(80.0, 0.0, 0.0)
+
+	# Ele geçirme bölgesi ilerlemesi
+	if player_tank.position.distance_to(Vector3.ZERO) <= 25.0:
+		capture_progress = minf(100.0, capture_progress + 12.0 * delta)
+		if capture_ring != null and capture_progress >= 100.0:
+			var mat := capture_ring.material_override as StandardMaterial3D
+			if mat != null:
+				mat.albedo_color = Color(0.23, 0.62, 1.0)
+				mat.emission = Color(0.23, 0.62, 1.0)
 
 	# Mermi balistiği, yerçekimi ve hedef vuruş kontrolü
 	for i in range(projectiles.size() - 1, -1, -1):
@@ -272,9 +321,10 @@ func _physics_process(delta: float) -> void:
 		camera.position = camera.position.lerp(cam_pos, 0.25)
 		camera.look_at(player_tank.position + Vector3(0.0, 2.2, 0.0) + look_dir * 25.0)
 
-	hud_label.text = "ARMOR HORIZON 3D | HIZ: %.0f km/h | YÜKLEME: %s | [WASD] Sür · [Fare] Nişan · [Sol Tık] Ateş · [Sağ Tık] Optik%s" % [
+	hud_label.text = "ARMOR HORIZON 3D | HIZ: %.0f km/h | YÜKLEME: %s | BÖLGE B: %.0f%% | [WASD] Sür · [Fare] Nişan · [Sol Tık] Ateş · [Sağ Tık] Optik%s" % [
 		absf(speed) * 3.6,
 		"HAZIR" if reload_timer <= 0.0 else "%.1fs" % reload_timer,
+		capture_progress,
 		"\n" + hit_msg if hit_msg_timer > 0.0 else ""
 	]
 
