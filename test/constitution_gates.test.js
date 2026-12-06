@@ -13,6 +13,7 @@ import {
   stepRecoveryFSM
 } from "../src/core/damage.js";
 import { MatchSimulation } from "../src/core/simulation.js";
+import { HybridMatchmaker, getEraForBR } from "../src/core/matchmaker.js";
 import { hasLineOfSight } from "../src/core/los.js";
 import { loadGameData } from "../src/data/load.js";
 import { validatePluginManifest } from "../src/plugins/manifest.js";
@@ -315,6 +316,33 @@ test("Anayasa §4.1: Blind SPG indirect fire incurs dispersion penalty; FO ping 
   const foShot = foEvs.find(e => e.type === "fire" && e.shooterId === "spg-fo");
   assert.equal(foShot.blindIndirect, false);
 });
+
+test("Anayasa §2.4: Hybrid Matchmaker enforces Hard Era Locks, ±0.7/±1.0 spread, symmetry, and 5-min lockout", () => {
+  assert.equal(getEraForBR(4.7), "WWII");
+  assert.equal(getEraForBR(5.0), "ColdWar");
+  assert.equal(getEraForBR(9.0), "Modern");
+
+  const mm = new HybridMatchmaker();
+  const now = 1_000_000;
+  mm.recordEarlyLeave("leaver-1", now);
+  assert.equal(mm.enqueue({ playerId: "leaver-1", br: 3.7, nowMs: now + 1000 }).ok, false);
+  assert.equal(mm.enqueue({ playerId: "leaver-1", br: 3.7, nowMs: now + 300_001 }).ok, true);
+
+  const mm2 = new HybridMatchmaker();
+  // 20s altında ±0.7 yayılımında 4.7 ve 3.7 eşleşemez, 25s beklemede ±1.0 ile eşleşir
+  mm2.enqueue({ playerId: "p1", br: 4.7, waitSeconds: 10 });
+  mm2.enqueue({ playerId: "p2", br: 4.7, waitSeconds: 10 });
+  mm2.enqueue({ playerId: "p3", br: 3.7, waitSeconds: 10 });
+  mm2.enqueue({ playerId: "p4", br: 3.7, waitSeconds: 10 });
+  assert.equal(mm2.formMatch("WWII", 2), null);
+
+  mm2.queue[0].waitSeconds = 25;
+  const match = mm2.formMatch("WWII", 2);
+  assert.ok(match);
+  assert.equal(match.spread, 1.0);
+  assert.equal(match.allies.filter(p => p.br === 4.7).length, match.axis.filter(p => p.br === 4.7).length);
+});
+
 
 
 
