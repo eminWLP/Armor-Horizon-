@@ -95,6 +95,8 @@ pub enum ClientMessage {
         squad_id: Option<String>,
         #[serde(rename = "camoHex")]
         camo_hex: Option<String>,
+        #[serde(rename = "protocolVersion")]
+        protocol_version: Option<u8>,
     },
     Control {
         throttle: Option<f64>,
@@ -160,6 +162,13 @@ struct StatePayload {
 }
 
 #[derive(Debug, Serialize)]
+struct StateDeltaPayload {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    delta: sim::SnapshotDelta,
+}
+
+#[derive(Debug, Serialize)]
 struct RadioPayload<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
@@ -172,6 +181,8 @@ struct RadioPayload<'a> {
 struct ClientHandle {
     player_id: Option<String>,
     team: Option<Team>,
+    protocol_version: u8,
+    last_snapshot: Option<sim::Snapshot>,
     stream: TcpStream,
 }
 
@@ -236,6 +247,8 @@ impl ServerState {
             ClientHandle {
                 player_id: None,
                 team: None,
+                protocol_version: 1,
+                last_snapshot: None,
                 stream,
             },
         );
@@ -602,6 +615,7 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             player_name,
             squad_id,
             camo_hex,
+            protocol_version,
         } => {
             let team = team.unwrap_or(Team::Allies);
             let tpl_id = vehicle_id
@@ -634,6 +648,8 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             if let Some(handle) = guard.clients.get_mut(&client_id) {
                 handle.player_id = Some(pid.clone());
                 handle.team = Some(team);
+                handle.protocol_version = protocol_version.unwrap_or(1).clamp(1, 2);
+                handle.last_snapshot = Some(snap.clone());
                 send_ws_json(
                     &mut handle.stream,
                     &WelcomePayload {
@@ -990,13 +1006,35 @@ pub fn start_server(
                                 Team::Allies => allies_snap.clone(),
                                 Team::Axis => axis_snap.clone(),
                             };
-                            send_ws_json(
-                                &mut handle.stream,
-                                &StatePayload {
-                                    kind: "state",
-                                    snapshot: snap,
-                                },
-                            );
+                            if handle.protocol_version >= 2 {
+                                if let Some(prev) = handle.last_snapshot.as_ref() {
+                                    let delta = snap.delta_from(prev);
+                                    send_ws_json(
+                                        &mut handle.stream,
+                                        &StateDeltaPayload {
+                                            kind: "state_delta",
+                                            delta,
+                                        },
+                                    );
+                                } else {
+                                    send_ws_json(
+                                        &mut handle.stream,
+                                        &StatePayload {
+                                            kind: "state",
+                                            snapshot: snap.clone(),
+                                        },
+                                    );
+                                }
+                            } else {
+                                send_ws_json(
+                                    &mut handle.stream,
+                                    &StatePayload {
+                                        kind: "state",
+                                        snapshot: snap.clone(),
+                                    },
+                                );
+                            }
+                            handle.last_snapshot = Some(snap);
                         }
                     }
                 }

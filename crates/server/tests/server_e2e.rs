@@ -483,3 +483,47 @@ fn s3_client_error_enforces_size_rate_limit_and_sanitizes_newlines() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn b104_delta_v2_client_receives_smaller_state_delta_while_v1_stays_compatible() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. v1 istemcisi: `state` almaya devam etmeli
+    let mut ws_v1 = TcpStream::connect(addr).expect("v1 tcp");
+    ws_v1.set_read_timeout(Some(Duration::from_secs(3))).expect("timeout");
+    let req1 = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+    ws_v1.write_all(req1.as_bytes()).expect("upgrade");
+    let _ = read_until_double_crlf(&mut ws_v1);
+    let join_v1 = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"V1Client"}"#;
+    ws_v1.write_all(&encode_frame(true, 0x1, join_v1.as_bytes(), Some([1, 2, 3, 4]))).expect("join v1");
+    let _w1 = read_server_ws_text(&mut ws_v1);
+    let _s1 = read_server_ws_text(&mut ws_v1);
+    let tick_v1 = read_server_ws_text(&mut ws_v1);
+    assert!(tick_v1.contains("\"type\":\"state\""), "v1 istemcisi tam state almalı: {tick_v1}");
+
+    // 2. v2 istemcisi: ilk `state` sonrası `state_delta` almalı ve boyutu daha küçük olmalı
+    let mut ws_v2 = TcpStream::connect(addr).expect("v2 tcp");
+    ws_v2.set_read_timeout(Some(Duration::from_secs(3))).expect("timeout");
+    ws_v2.write_all(req1.as_bytes()).expect("upgrade");
+    let _ = read_until_double_crlf(&mut ws_v2);
+    let join_v2 = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"V2Client","protocolVersion":2}"#;
+    ws_v2.write_all(&encode_frame(true, 0x1, join_v2.as_bytes(), Some([5, 6, 7, 8]))).expect("join v2");
+    let _w2 = read_server_ws_text(&mut ws_v2);
+    let full_v2 = read_server_ws_text(&mut ws_v2);
+    let delta_v2 = read_server_ws_text(&mut ws_v2);
+    assert!(delta_v2.contains("\"type\":\"state_delta\""), "v2 istemcisi state_delta almalı: {delta_v2}");
+    assert!(
+        delta_v2.len() < full_v2.len(),
+        "delta ({}) tam snapshot'tan ({}) küçük olmalı",
+        delta_v2.len(),
+        full_v2.len()
+    );
+
+    stop.store(true, Ordering::Relaxed);
+}

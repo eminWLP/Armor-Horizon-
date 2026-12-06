@@ -51,12 +51,26 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **86 geçti** (`armor-server` 1, `ballistics` 12, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 8 E2E + 1 `fuzz_http` = 9, `sim` 14 birim + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 39, `xtask` 4).
+- Rust testleri: **90 geçti** (`armor-server` 1, `ballistics` 2 `netcode` + 12 `physics` = 14, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 9 E2E + 1 `fuzz_http` = 10, `sim` 14 birim + 1 `snapshot` + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 40, `xtask` 4).
 - Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
 - Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
 - `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü 2 Raporu (`B-104`, `B-105`)
+- **Tarih:** 2026-12-06 · **Baz commit:** `8f84921`
+- **Tamamlanan ID'ler:** `B-104`, `B-105`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (90 test, 0 uyarı, `ASSETS.md` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `90 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `crates/sim/src/snapshot.rs`, `crates/server/src/lib.rs`, `crates/server/tests/server_e2e.rs`, `crates/ballistics/src/netcode.rs`, `crates/ballistics/src/lib.rs`, `crates/ballistics/src/ffi.rs`, `public/wasm/ballistics.wasm`, `public/wasm_bridge.js`, `docs/ONAY_KAYITLARI.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** Rust test sayısı `90` (+4: `delta_from_omits_unchanged_vehicles_and_marks_removed`, `b104_delta_v2_client_receives_smaller_state_delta_while_v1_stays_compatible`, `angle_interpolation_wraps_shortest_arc_without_jump`, `jitter_buffer_alpha_is_smooth_and_bounded`). `v2` delta paketi `v1` tam snapshot'tan küçük doğrulandı.
+- **Bloke işler:** `BLOKE-İNSAN` yok.
+- **Varsayılan uygulanan kararlar:** `B-104` (`protocolVersion: 1` geri dönüş, `2` ile `state_delta`), `RFC-2026-003..006`.
+- **Sonraki üç iş:** `B-106` (WASM yerel tank girdi tahmini ve uzlaştırma), `B-107` (gecikme telafisi ≤ 200 ms), `B-108` (mürettebat otomatik iyileşmesi).
 
 ## Döngü 1 Raporu (`B-101`, `B-102`, `B-103`)
 - **Tarih:** 2026-12-06 · **Baz commit:** `b1fe2a1`

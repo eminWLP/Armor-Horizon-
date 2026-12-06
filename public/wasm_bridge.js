@@ -32,3 +32,18 @@ export function previewLanzOdermatt(lengthMm, diameter, densityKgm3, impactSpeed
   if (!wasmExports?.lanz_odermatt_penetration) return null;
   return wasmExports.lanz_odermatt_penetration(lengthMm, diameter, densityKgm3, impactSpeed, angleDeg, materialCode);
 }
+
+export function interpAlpha(renderTimeMs, t0Ms, t1Ms) {
+  if (!wasmExports?.interp_alpha) return 1.0;
+  return wasmExports.interp_alpha(renderTimeMs, t0Ms, t1Ms);
+}
+
+export function interpLerp(a, b, t) {
+  if (!wasmExports?.interp_lerp_f64) return b;
+  return wasmExports.interp_lerp_f64(a, b, t);
+}
+
+export function interpAngleRad(a, b, t) {
+  if (!wasmExports?.interp_angle_rad) return b;
+  return wasmExports.interp_angle_rad(a, b, t);
+}

@@ -10,6 +10,7 @@ pub mod constants;
 pub mod ffi;
 pub mod flight;
 pub mod geometry;
+pub mod netcode;
 pub mod penetration;
 pub mod rules;
 

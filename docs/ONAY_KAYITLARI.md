@@ -9,6 +9,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | RFC-2026-005 | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | YOK | `MAX_REPAIR_KITS = 3`, `REPAIR_COOLDOWN_AFTER_HIT_S = 5.0` | Kullanıcı isterse değiştirir; döngü devam eder |
 | RFC-2026-006 | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | YOK (ajan Seçenek B'yi seçti) | `AGENTS.md` §7 ile uyum | Kullanıcı Seçenek A/B kararını isterse değiştirir |
 | RFC-2026-007 | ONAY_BEKLİYOR (uygulandı, onay bekleniyor) | Godot 4.7.2.0 çıktısı `tests/godot/run_godot_gates.ps1` ile doğrulanır | `crates/godot-client` + `tests/godot/test_rust_server_match.gd` | Kullanıcı Godot kapısını ve fazı onaylar |
+| B-104 (Delta v2) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `protocolVersion: 1` varsayılan geri dönüş; `protocolVersion: 2` `state_delta` açar | `SnapshotDelta` + `v1` tam snapshot uyumu | Kullanıcı isterse varsayılanı değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

@@ -8,6 +8,7 @@
 use crate::acoustics;
 use crate::flight;
 use crate::geometry::{self, Aabb, Vec3};
+use crate::netcode;
 use crate::penetration::{self, Material, PenMode};
 use crate::rules::{self, Era, ModuleLevel};
 
@@ -201,4 +202,19 @@ pub extern "C" fn compute_reload_factor(breech_or_front_state: i32, loader_or_cr
         loader_or_crew_pen != 0,
         degraded != 0,
     )
+}
+
+#[no_mangle]
+pub extern "C" fn interp_lerp_f64(a: f64, b: f64, t: f64) -> f64 {
+    netcode::lerp_f64(a, b, t)
+}
+
+#[no_mangle]
+pub extern "C" fn interp_angle_rad(a: f64, b: f64, t: f64) -> f64 {
+    netcode::lerp_angle_rad(a, b, t)
+}
+
+#[no_mangle]
+pub extern "C" fn interp_alpha(render_time_ms: f64, t0_ms: f64, t1_ms: f64) -> f64 {
+    netcode::compute_interp_alpha(render_time_ms, t0_ms, t1_ms)
 }

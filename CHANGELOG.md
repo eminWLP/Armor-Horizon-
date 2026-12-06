@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 2 — B-104, B-105] — 2026-12-06
+- B-104: `SnapshotDelta` (`v2`) ve `protocolVersion: 1` geri dönüş desteği `crates/sim` + `crates/server` içine eklendi; `b104_delta_v2_client_receives_smaller_state_delta_while_v1_stays_compatible` testiyle doğrulandı.
+- B-105: `100 ms` enterpolasyon tamponu (`crates/ballistics/src/netcode.rs`), WASM FFI (`interp_alpha`, `interp_lerp_f64`, `interp_angle_rad`) ve `public/wasm_bridge.js` eklendi.
+
 ## [Döngü 1 — B-101, B-102, B-103] — 2026-12-06
 - B-101: Yerel commit'ler (`06d0799`, `b1fe2a1`) + Döngü 1 değişiklikleri uzak depoya (`origin/main`) gönderilip tüm kapılar doğrulandı.
 - B-102: `ASSETS.md` varlık lisans defteri ve `xtask verify` ikili varlık lisans kapısı (`check_assets_registry`) eklendi.
