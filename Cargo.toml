@@ -5,6 +5,7 @@ members = [
     "crates/content",
     "crates/net",
     "crates/sim",
+    "crates/server",
     "crates/armor-server",
     "xtask",
 ]

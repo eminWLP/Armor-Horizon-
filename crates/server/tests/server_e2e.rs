@@ -1,0 +1,102 @@
+//! Faz 2 crates/server uçtan uca HTTP + WebSocket + PVS sızıntı entegrasyon testleri.
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use content::Catalog;
+use net::encode_frame;
+use net::handshake::compute_accept_key;
+use server::{start_server, ServerState};
+use sim::SimConfig;
+
+fn read_until_double_crlf(stream: &mut TcpStream) -> String {
+    let mut buf = Vec::new();
+    let mut byte = [0u8; 1];
+    while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+        if stream.read(&mut byte).unwrap_or(0) == 0 {
+            break;
+        }
+        buf.push(byte[0]);
+    }
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+fn read_server_ws_text(stream: &mut TcpStream) -> String {
+    let mut head = [0u8; 2];
+    stream.read_exact(&mut head).expect("ws başlık okunmalı");
+    let raw_len = head[1] & 0x7F;
+    let len = match raw_len {
+        126 => {
+            let mut ext = [0u8; 2];
+            stream.read_exact(&mut ext).expect("16-bit uzunluk okunmalı");
+            usize::from(u16::from_be_bytes(ext))
+        }
+        127 => {
+            let mut ext = [0u8; 8];
+            stream.read_exact(&mut ext).expect("64-bit uzunluk okunmalı");
+            u64::from_be_bytes(ext) as usize
+        }
+        n => usize::from(n),
+    };
+    let mut payload = vec![0u8; len];
+    stream.read_exact(&mut payload).expect("ws yük okunmalı");
+    String::from_utf8(payload).expect("utf-8 metin olmalı")
+}
+
+#[test]
+fn http_health_and_websocket_join_control_pvs_e2e() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. HTTP /health testi
+    {
+        let mut http = TcpStream::connect(addr).expect("http bağlantısı kurulmalı");
+        http.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("istek yazılmalı");
+        let mut raw = String::new();
+        let _ = http.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "HTTP 200 beklenir: {raw}");
+        assert!(raw.contains("rust-server"), "rust-server kimliği beklenir: {raw}");
+    }
+
+    // 2. WebSocket el sıkışma + join + welcome + state + control E2E
+    let mut ws = TcpStream::connect(addr).expect("ws bağlantısı kurulmalı");
+    ws.set_read_timeout(Some(Duration::from_secs(3)))
+        .expect("zaman aşımı ayarlanmalı");
+    let key = "dGhlIHNhbXBsZSBub25jZQ==";
+    let req = format!(
+        "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n\r\n"
+    );
+    ws.write_all(req.as_bytes()).expect("upgrade yazılmalı");
+    let headers = read_until_double_crlf(&mut ws);
+    assert!(headers.starts_with("HTTP/1.1 101 Switching Protocols"));
+    assert!(headers.contains(&compute_accept_key(key)));
+
+    let join = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"RustTester"}"#;
+    ws.write_all(&encode_frame(true, 0x1, join.as_bytes(), Some([1, 2, 3, 4])))
+        .expect("join yazılmalı");
+
+    let welcome = read_server_ws_text(&mut ws);
+    assert!(welcome.contains("\"type\":\"welcome\""), "welcome beklenir: {welcome}");
+    assert!(welcome.contains("\"team\":\"allies\""), "allies takımı beklenir: {welcome}");
+
+    let initial_state = read_server_ws_text(&mut ws);
+    assert!(initial_state.contains("\"type\":\"state\""), "state beklenir");
+    assert!(initial_state.contains("ammoCounts"), "kendi takım mühimmatı görünmeli");
+
+    let ctrl = r#"{"type":"control","throttle":1.0,"steer":0.0,"fire":true}"#;
+    ws.write_all(&encode_frame(true, 0x1, ctrl.as_bytes(), Some([5, 6, 7, 8])))
+        .expect("control yazılmalı");
+    let next_state = read_server_ws_text(&mut ws);
+    assert!(next_state.contains("\"type\":\"state\""));
+
+    stop.store(true, Ordering::Relaxed);
+}

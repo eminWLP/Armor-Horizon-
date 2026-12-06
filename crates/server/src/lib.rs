@@ -1,0 +1,614 @@
+//! Armor Horizon Faz 2 — Yetkili Rust HTTP + WebSocket Oyun Sunucusu.
+//! Her istemciye yalnızca `Viewer::Team(team)` görünümü gönderilir (Anayasa §5.2).
+#![deny(unsafe_code)]
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{IpAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use content::{Catalog, Team};
+use net::handshake::{extract_websocket_key, format_upgrade_response, MAX_UPGRADE_HEADER_BYTES};
+use net::{encode_text, Event as NetEvent, FrameDecoder, Limits};
+use serde::{Deserialize, Serialize};
+use sim::{Control, MatchSim, SimConfig, SpawnOptions, Viewer};
+
+/// IP başına azami eşzamanlı bağlantı.
+pub const MAX_CONNECTIONS_PER_IP: usize = 8;
+
+/// İstemciden gelen WebSocket JSON mesajları (legacy `src/server.js` protokolüyle uyumlu).
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Join {
+        #[serde(rename = "vehicleId")]
+        vehicle_id: Option<String>,
+        team: Option<Team>,
+        #[serde(rename = "playerName")]
+        player_name: Option<String>,
+        #[serde(rename = "squadId")]
+        squad_id: Option<String>,
+        #[serde(rename = "camoHex")]
+        camo_hex: Option<String>,
+    },
+    Control {
+        throttle: Option<f64>,
+        steer: Option<f64>,
+        #[serde(rename = "aimYaw")]
+        aim_yaw: Option<f64>,
+        #[serde(rename = "aimPitch")]
+        aim_pitch: Option<f64>,
+        fire: Option<bool>,
+        #[serde(rename = "ammoIndex")]
+        ammo_index: Option<usize>,
+        repair: Option<bool>,
+        recover: Option<bool>,
+    },
+    Radio {
+        text: Option<String>,
+    },
+    Reset,
+}
+
+#[derive(Debug, Serialize)]
+struct WelcomePayload<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    #[serde(rename = "playerId")]
+    player_id: &'a str,
+    team: Team,
+    #[serde(rename = "tickRate")]
+    tick_rate: u32,
+}
+
+#[derive(Debug, Serialize)]
+struct StatePayload {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    snapshot: sim::Snapshot,
+}
+
+#[derive(Debug, Serialize)]
+struct RadioPayload<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    #[serde(rename = "senderName")]
+    sender_name: &'a str,
+    team: Team,
+    text: &'a str,
+}
+
+struct ClientHandle {
+    player_id: Option<String>,
+    team: Option<Team>,
+    stream: TcpStream,
+}
+
+/// Paylaşılan yetkili sunucu durumu.
+pub struct ServerState {
+    pub catalog: Catalog,
+    pub map_id: String,
+    pub sim: MatchSim,
+    pub last_tick_ms: f64,
+    next_player_num: u64,
+    ip_counts: BTreeMap<IpAddr, usize>,
+    clients: BTreeMap<u64, ClientHandle>,
+    next_client_id: u64,
+}
+
+impl ServerState {
+    pub fn new(catalog: Catalog, map_id: &str, config: SimConfig) -> Result<Self, sim::SimError> {
+        let mut sim = MatchSim::new(&catalog, map_id, config)?;
+        spawn_default_bots(&catalog, &mut sim);
+        Ok(ServerState {
+            catalog,
+            map_id: map_id.to_string(),
+            sim,
+            last_tick_ms: 0.0,
+            next_player_num: 1,
+            ip_counts: BTreeMap::new(),
+            clients: BTreeMap::new(),
+            next_client_id: 1,
+        })
+    }
+
+    fn register_ip(&mut self, ip: IpAddr) -> bool {
+        let count = self.ip_counts.get(&ip).copied().unwrap_or(0);
+        if count >= MAX_CONNECTIONS_PER_IP {
+            return false;
+        }
+        self.ip_counts.insert(ip, count + 1);
+        true
+    }
+
+    fn release_ip(&mut self, ip: IpAddr) {
+        if let Some(count) = self.ip_counts.get_mut(&ip) {
+            if *count <= 1 {
+                self.ip_counts.remove(&ip);
+            } else {
+                *count -= 1;
+            }
+        }
+    }
+
+    fn add_client(&mut self, stream: TcpStream) -> u64 {
+        let id = self.next_client_id;
+        self.next_client_id += 1;
+        self.clients.insert(
+            id,
+            ClientHandle {
+                player_id: None,
+                team: None,
+                stream,
+            },
+        );
+        id
+    }
+
+    fn remove_client(&mut self, client_id: u64) {
+        if let Some(handle) = self.clients.remove(&client_id) {
+            if let Some(pid) = handle.player_id {
+                self.sim.remove_vehicle(&pid);
+            }
+        }
+    }
+}
+
+fn spawn_default_bots(catalog: &Catalog, sim: &mut MatchSim) {
+    let roster = [
+        ("bot-allies-1", "vehicle-medium-tank-m4", Team::Allies, "Sgt. Miller [M4A3]"),
+        ("bot-axis-1", "vehicle-heavy-tank-tiger", Team::Axis, "Hptm. Richter [Tiger]"),
+    ];
+    for (id, tpl, team, name) in roster {
+        if catalog.vehicles.contains_key(tpl) {
+            let _ = sim.spawn_vehicle(
+                id,
+                tpl,
+                team,
+                SpawnOptions {
+                    is_bot: true,
+                    player_name: Some(name.to_string()),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+}
+
+fn content_type_for(path: &str) -> &'static str {
+    if path.ends_with(".html") {
+        "text/html; charset=utf-8"
+    } else if path.ends_with(".js") {
+        "application/javascript; charset=utf-8"
+    } else if path.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else if path.ends_with(".wasm") {
+        "application/wasm"
+    } else if path.ends_with(".json") {
+        "application/json"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &Arc<Mutex<ServerState>>) -> (u16, &'static str, Vec<u8>) {
+    if method != "GET" {
+        return (405, "application/json", b"{\"ok\":false,\"error\":\"Method Not Allowed\"}".to_vec());
+    }
+    let (path, _) = full_path.split_once('?').unwrap_or((full_path, ""));
+
+    if path == "/health" {
+        if let Ok(guard) = state.lock() {
+            let json = format!(
+                "{{\"status\":\"ok\",\"engine\":\"rust-server\",\"tick\":{},\"vehicles\":{},\"clients\":{}}}",
+                guard.sim.tick(),
+                guard.sim.vehicle_count(),
+                guard.clients.len()
+            );
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"status\":\"error\"}".to_vec());
+    }
+
+    if path == "/api/telemetry" {
+        if let Ok(guard) = state.lock() {
+            let json = format!(
+                "{{\"tick\":{},\"tickCpuMs\":{:.3},\"vehicles\":{},\"projectiles\":{},\"finished\":{}}}",
+                guard.sim.tick(),
+                guard.last_tick_ms,
+                guard.sim.vehicle_count(),
+                guard.sim.projectiles_len(),
+                guard.sim.is_finished()
+            );
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if path == "/api/catalog" {
+        if let Ok(guard) = state.lock() {
+            let vehicles: Vec<_> = guard.catalog.vehicles.values().collect();
+            let ammunition: Vec<_> = guard.catalog.ammunition.values().collect();
+            let map = guard.catalog.maps.get(&guard.map_id);
+            if let Ok(body) = serde_json::to_vec(&serde_json::json!({
+                "vehicles": vehicles,
+                "ammunition": ammunition,
+                "map": map
+            })) {
+                return (200, "application/json", body);
+            }
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if path == "/ballistics.wasm" {
+        let wasm_path = repo_root.join("src").join("core").join("ballistics.wasm");
+        if let Ok(bytes) = fs::read(wasm_path) {
+            return (200, "application/wasm", bytes);
+        }
+        return (404, "text/plain", b"Wasm not found".to_vec());
+    }
+
+    if path.contains("..") {
+        return (403, "text/plain", b"Forbidden".to_vec());
+    }
+
+    let rel = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
+    let public_dir = repo_root.join("public");
+    let target = public_dir.join(rel);
+    if !target.starts_with(&public_dir) {
+        return (403, "text/plain", b"Forbidden".to_vec());
+    }
+    match fs::read(&target) {
+        Ok(bytes) => (200, content_type_for(rel), bytes),
+        Err(_) => (404, "text/plain", b"Not Found".to_vec()),
+    }
+}
+
+fn send_ws_json<T: Serialize>(stream: &mut TcpStream, value: &T) {
+    if let Ok(text) = serde_json::to_string(value) {
+        let frame = encode_text(&text);
+        let _ = stream.write_all(&frame);
+    }
+}
+
+fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>) {
+    let Ok(msg) = serde_json::from_str::<ClientMessage>(text) else {
+        return;
+    };
+    let Ok(mut guard) = state.lock() else {
+        return;
+    };
+
+    match msg {
+        ClientMessage::Join {
+            vehicle_id,
+            team,
+            player_name,
+            squad_id,
+            camo_hex,
+        } => {
+            let team = team.unwrap_or(Team::Allies);
+            let tpl_id = vehicle_id
+                .filter(|id| guard.catalog.vehicles.contains_key(id))
+                .or_else(|| guard.catalog.vehicles.keys().next().cloned());
+            let Some(tpl_id) = tpl_id else { return };
+
+            if let Some(old_pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
+                guard.sim.remove_vehicle(&old_pid);
+            }
+
+            let pid = format!("player-{}", guard.next_player_num);
+            guard.next_player_num += 1;
+            let opts = SpawnOptions {
+                squad_id: squad_id.map(|s| s.chars().take(12).collect()),
+                camo_hex: camo_hex.filter(|c| c.len() == 7 && c.starts_with('#')),
+                player_name: Some(
+                    player_name
+                        .unwrap_or_else(|| format!("Komutan-{pid}"))
+                        .chars()
+                        .take(24)
+                        .collect(),
+                ),
+                is_bot: false,
+            };
+            if guard.sim.spawn_vehicle(&pid, &tpl_id, team, opts).is_err() {
+                return;
+            }
+            let snap = guard.sim.snapshot(Viewer::Team(team));
+            if let Some(handle) = guard.clients.get_mut(&client_id) {
+                handle.player_id = Some(pid.clone());
+                handle.team = Some(team);
+                send_ws_json(
+                    &mut handle.stream,
+                    &WelcomePayload {
+                        kind: "welcome",
+                        player_id: &pid,
+                        team,
+                        tick_rate: 30,
+                    },
+                );
+                send_ws_json(
+                    &mut handle.stream,
+                    &StatePayload {
+                        kind: "state",
+                        snapshot: snap,
+                    },
+                );
+            }
+        }
+        ClientMessage::Control {
+            throttle,
+            steer,
+            aim_yaw,
+            aim_pitch,
+            fire,
+            ammo_index,
+            repair,
+            recover,
+        } => {
+            if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
+                let ctrl = Control {
+                    throttle: throttle.unwrap_or(0.0),
+                    steer: steer.unwrap_or(0.0),
+                    aim_yaw,
+                    aim_pitch,
+                    fire: fire.unwrap_or(false),
+                    ammo_index,
+                    repair: repair.unwrap_or(false),
+                    recover: recover.unwrap_or(false),
+                };
+                let _ = guard.sim.set_control(&pid, ctrl);
+            }
+        }
+        ClientMessage::Radio { text } => {
+            let Some((pid, team)) = guard
+                .clients
+                .get(&client_id)
+                .and_then(|c| Some((c.player_id.clone()?, c.team?)))
+            else {
+                return;
+            };
+            let Some(sender_name) = guard.sim.vehicle(&pid).map(|v| v.display_name.clone()) else {
+                return;
+            };
+            let clean: String = text.unwrap_or_default().chars().take(64).collect();
+            for handle in guard.clients.values_mut() {
+                if handle.team == Some(team) {
+                    send_ws_json(
+                        &mut handle.stream,
+                        &RadioPayload {
+                            kind: "radio",
+                            sender_name: &sender_name,
+                            team,
+                            text: &clean,
+                        },
+                    );
+                }
+            }
+        }
+        ClientMessage::Reset => {
+            guard.sim.reset_match();
+            let snap_allies = guard.sim.snapshot(Viewer::Team(Team::Allies));
+            let snap_axis = guard.sim.snapshot(Viewer::Team(Team::Axis));
+            for handle in guard.clients.values_mut() {
+                let snap = match handle.team {
+                    Some(Team::Axis) => snap_axis.clone(),
+                    _ => snap_allies.clone(),
+                };
+                send_ws_json(
+                    &mut handle.stream,
+                    &StatePayload {
+                        kind: "state",
+                        snapshot: snap,
+                    },
+                );
+            }
+        }
+    }
+}
+
+fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, state: Arc<Mutex<ServerState>>) {
+    let mut header_buf = Vec::with_capacity(1024);
+    let mut tmp = [0u8; 2048];
+    let initial_rest: Vec<u8>;
+
+    loop {
+        match stream.read(&mut tmp) {
+            Ok(0) => {
+                if let Ok(mut guard) = state.lock() {
+                    guard.release_ip(ip);
+                }
+                return;
+            }
+            Ok(n) => {
+                header_buf.extend_from_slice(&tmp[..n]);
+                if let Some(pos) = header_buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    initial_rest = header_buf.split_off(pos + 4);
+                    break;
+                }
+                if header_buf.len() > MAX_UPGRADE_HEADER_BYTES {
+                    if let Ok(mut guard) = state.lock() {
+                        guard.release_ip(ip);
+                    }
+                    return;
+                }
+            }
+            Err(_) => {
+                if let Ok(mut guard) = state.lock() {
+                    guard.release_ip(ip);
+                }
+                return;
+            }
+        }
+    }
+
+    let req_str = String::from_utf8_lossy(&header_buf);
+    if let Some(ws_key) = extract_websocket_key(&req_str) {
+        let resp = format_upgrade_response(&ws_key);
+        if stream.write_all(resp.as_bytes()).is_err() {
+            if let Ok(mut guard) = state.lock() {
+                guard.release_ip(ip);
+            }
+            return;
+        }
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+        let Ok(stream_clone) = stream.try_clone() else {
+            if let Ok(mut guard) = state.lock() {
+                guard.release_ip(ip);
+            }
+            return;
+        };
+        let client_id = {
+            let Ok(mut guard) = state.lock() else { return };
+            guard.add_client(stream_clone)
+        };
+
+        let mut decoder = FrameDecoder::new(Limits::default());
+        if !initial_rest.is_empty() {
+            if let Ok(events) = decoder.push(&initial_rest) {
+                for ev in events {
+                    if let NetEvent::Text(txt) = ev {
+                        handle_ws_message(client_id, &txt, &state);
+                    }
+                }
+            }
+        }
+
+        loop {
+            match stream.read(&mut tmp) {
+                Ok(0) => break,
+                Ok(n) => match decoder.push(&tmp[..n]) {
+                    Ok(events) => {
+                        let mut close = false;
+                        for ev in events {
+                            match ev {
+                                NetEvent::Text(txt) => handle_ws_message(client_id, &txt, &state),
+                                NetEvent::Ping(p) => {
+                                    let pong = net::encode_frame(true, 0xA, &p, None);
+                                    let _ = stream.write_all(&pong);
+                                }
+                                NetEvent::Close { .. } => {
+                                    close = true;
+                                    break;
+                                }
+                                _ => {}
+                            }
+                        }
+                        if close {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                },
+                Err(ref e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => continue,
+                Err(_) => break,
+            }
+        }
+
+        if let Ok(mut guard) = state.lock() {
+            guard.remove_client(client_id);
+            guard.release_ip(ip);
+        }
+        return;
+    }
+
+    let first_line = req_str.lines().next().unwrap_or("");
+    let mut parts = first_line.split_whitespace();
+    let method = parts.next().unwrap_or("GET");
+    let path = parts.next().unwrap_or("/");
+    let (status, ctype, body) = handle_http_request(method, path, &repo_root, &state);
+    let reason = match status {
+        200 => "OK",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        _ => "Error",
+    };
+    let header = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(&body);
+    if let Ok(mut guard) = state.lock() {
+        guard.release_ip(ip);
+    }
+}
+
+/// Sunucuyu bağlar ve 30 Hz simülasyon + bağlantı dinleme döngüsünü başlatır.
+pub fn start_server(
+    bind_addr: &str,
+    repo_root: PathBuf,
+    state: Arc<Mutex<ServerState>>,
+    stop_flag: Arc<AtomicBool>,
+) -> std::io::Result<std::net::SocketAddr> {
+    let listener = TcpListener::bind(bind_addr)?;
+    let local_addr = listener.local_addr()?;
+    let _ = listener.set_nonblocking(true);
+
+    let tick_state = Arc::clone(&state);
+    let tick_stop = Arc::clone(&stop_flag);
+    thread::spawn(move || {
+        let interval = Duration::from_millis(33);
+        while !tick_stop.load(Ordering::Relaxed) {
+            let t0 = Instant::now();
+            if let Ok(mut guard) = tick_state.lock() {
+                guard.sim.step_bots();
+                guard.sim.step();
+                guard.last_tick_ms = t0.elapsed().as_secs_f64() * 1000.0;
+                if !guard.clients.is_empty() {
+                    let allies_snap = guard.sim.snapshot(Viewer::Team(Team::Allies));
+                    let axis_snap = guard.sim.snapshot(Viewer::Team(Team::Axis));
+                    for handle in guard.clients.values_mut() {
+                        if let Some(team) = handle.team {
+                            let snap = match team {
+                                Team::Allies => allies_snap.clone(),
+                                Team::Axis => axis_snap.clone(),
+                            };
+                            send_ws_json(
+                                &mut handle.stream,
+                                &StatePayload {
+                                    kind: "state",
+                                    snapshot: snap,
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            let elapsed = t0.elapsed();
+            if elapsed < interval {
+                thread::sleep(interval - elapsed);
+            }
+        }
+    });
+
+    thread::spawn(move || {
+        while !stop_flag.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((stream, addr)) => {
+                    let ip = addr.ip();
+                    let allowed = state.lock().map(|mut g| g.register_ip(ip)).unwrap_or(false);
+                    if !allowed {
+                        continue;
+                    }
+                    let root = repo_root.clone();
+                    let st = Arc::clone(&state);
+                    thread::spawn(move || handle_connection(stream, ip, root, st));
+                }
+                Err(ref e) if e.kind() == ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    Ok(local_addr)
+}

@@ -9,12 +9,12 @@ Durum etiketleri: **TAMAM** (Rust karşılığı test kapısından geçti), **KI
 | `src/core/los.js` | `ballistics::geometry` | TAMAM | `isInsideView`, `hasLineOfSight`, segment kesişimleri |
 | `src/core/damage.js` | `crates/sim/src/world.rs` | KISMİ | Recovery FSM ve modül hasarı taşındı. Cook-off yok (imha anında), sıçrama hasarı basitleştirildi |
 | `src/core/simulation.js` | `crates/sim` | KISMİ | Taşındı: hareket, ateş, isabet, zırh, ERA, siper, bölge, bilet, görünüm, tekrar. Eksik: drone, duman, APS, karşı-batarya, SPG FO, hava durumu, stabilizatör saçılımı, coax, pişme |
-| `src/core/ai.js` | — | BEKLİYOR | Faz 2: bot yapay zekâsı |
+| `src/core/ai.js` | `crates/sim/src/ai.rs` | TAMAM | Öngörülü nişan, elmas açı, engel kaçınma, onarım, kurtarma |
 | `src/core/matchmaker.js` | `crates/sim/src/matchmaker.rs` | TAMAM | Tam sayı BR; tepe-BR kilitlenmesi ve sınır hatası giderildi. Sunucuya bağlı değil |
 | `src/core/federation.js` | — | BEKLİYOR | Faz 2. `relayAvailable` sabit değeri kaldırılacak |
 | `src/core/error_handler.js` | — | BEKLİYOR | Rust'ta panik politikası: kütüphane panik üretmez; süreç kapatma kararı Faz 2 |
-| `src/net/ws.js` | `crates/net` | KISMİ | Çerçeve katmanı taşındı. El sıkışma ve bağlantı yönetimi Faz 2 |
-| `src/server.js` | `crates/server` (Faz 2) | BEKLİYOR | `armor-server` yalnızca analizör ve statik dosya sunar |
+| `src/net/ws.js` | `crates/net` (`lib.rs` + `handshake.rs`) | TAMAM | RFC 6455 çerçeve katmanı + sıfır bağımlılıklı SHA-1 el sıkışması |
+| `src/server.js` | `crates/server` (Faz 2) | KISMİ | HTTP, WS, 30 Hz `MatchSim` + `Viewer` PVS yayını ve E2E testi tamam; eksik: canlı tarayıcı maçı kapısı |
 | `rust/armor_server` | `crates/armor-server` | TAMAM | Taşındı; `ballistics` API'sine bağlandı |
 | `src/data/load.js`, `tools/validate_assets.mjs` | `crates/content` | TAMAM | Şema, yükleyici, LoS kuralı birebir |
 | `src/plugins/manifest.js` | — | BEKLİYOR | Faz 2+ |

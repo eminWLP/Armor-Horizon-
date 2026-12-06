@@ -1,0 +1,16 @@
+[package]
+name = "server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Armor Horizon Faz 2 yetkili Rust HTTP + WebSocket oyun sunucusu (30 Hz)"
+
+[dependencies]
+ballistics = { path = "../ballistics" }
+content = { path = "../content" }
+net = { path = "../net" }
+sim = { path = "../sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
