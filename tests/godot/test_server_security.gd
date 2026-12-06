@@ -77,6 +77,10 @@ func _init() -> void:
 	server.peers[101]["extinguisher_charges"] = 0
 	assert(not server.validate_and_apply_extinguish(101), "FPE hakkı 0 iken söndürme reddedilmeli")
 
-	print("Godot headless security & ballistics tests PASSED (10/10)")
+	# 11. Godot sekme olasılığı ve aşırı kalibre (overmatch) parite doğrulaması
+	assert(server.compute_ricochet_probability(76.0, 88.0, 100.0) > 0.25, "76 derecede sekme olasılığı > 0.25 olmalı")
+	assert(server.compute_ricochet_probability(76.0, 150.0, 10.0) == 0.0, "Aşırı kalibrede (7x) sekme 0 olmalı")
+
+	print("Godot headless security & ballistics tests PASSED (11/11)")
 	server.free()
 	quit(0)

@@ -192,6 +192,19 @@ func submit_extinguish() -> void:
 func sync_world_state(_snapshot: Dictionary) -> void:
 	return
 
+@rpc("authority", "call_remote", "reliable")
+func sync_impact_event(_event: Dictionary) -> void:
+	return
+
+func compute_ricochet_probability(effective_angle_deg: float, projectile_diameter: float, armor_thickness: float) -> float:
+	if not is_finite(effective_angle_deg) or not is_finite(projectile_diameter) or not is_finite(armor_thickness):
+		return 0.0
+	if armor_thickness > 0.0 and projectile_diameter >= 7.0 * armor_thickness:
+		return 0.0
+	if effective_angle_deg <= 70.0:
+		return 0.0
+	return clampf((effective_angle_deg - 70.0) / 19.0, 0.0, 0.95)
+
 func compute_de_marre_penetration(caliber_mm: float, mass_kg: float, impact_speed: float, k: float = 2000.0) -> float:
 	if caliber_mm <= 0.0 or mass_kg <= 0.0 or impact_speed <= 0.0 or k <= 0.0:
 		return 0.0
