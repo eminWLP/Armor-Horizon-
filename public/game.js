@@ -211,9 +211,17 @@ function buildBattlefield(mapData) {
   const w = mapData.size?.width ?? 600;
   const depth = mapData.size?.depth ?? 600;
 
+  // Çağ/harita atmosferi (WWII ılıman, ColdWar Sinai çölü, Modern Fulda şafak)
+  const isDesert = mapData.period === "ColdWar";
+  const isModern = mapData.period === "Modern";
+  const skyHex = isDesert ? 0xc9b08a : isModern ? 0x5c728a : 0x6e859c;
+  const groundHex = isDesert ? 0x9c8459 : isModern ? 0x354434 : 0x3f4c38;
+  scene.background.setHex(skyHex);
+  scene.fog.color.setHex(skyHex);
+
   const groundGeo = new THREE.PlaneGeometry(w, depth, 24, 24);
   groundGeo.rotateX(-Math.PI / 2);
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3f4c38, roughness: 0.92, metalness: 0.04 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: groundHex, roughness: 0.92, metalness: 0.04 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.receiveShadow = true;
   state.worldGroup.add(ground);
@@ -246,7 +254,14 @@ function buildBattlefield(mapData) {
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.set(cp.position.x, 0.08, cp.position.z);
     state.worldGroup.add(ring);
-    state.zoneRings.set(cp.id, ring);
+
+    const beaconGeo = new THREE.CylinderGeometry(0.45, 0.45, 22, 8);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf5b041, transparent: true, opacity: 0.22 });
+    const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+    beacon.position.set(cp.position.x, 11, cp.position.z);
+    state.worldGroup.add(beacon);
+
+    state.zoneRings.set(cp.id, { ring, beacon });
   }
 }
 
@@ -928,9 +943,11 @@ function updateHUD(snap) {
     b.textContent = cp.label ?? "Z";
     zonesEl.appendChild(b);
 
-    const ring = state.zoneRings.get(cp.id);
-    if (ring) {
-      ring.material.color.setHex(cp.owner === "allies" ? 0x3b9eff : cp.owner === "axis" ? 0xff574d : 0xf5b041);
+    const zoneObj = state.zoneRings.get(cp.id);
+    if (zoneObj) {
+      const hex = cp.owner === "allies" ? 0x3b9eff : cp.owner === "axis" ? 0xff574d : 0xf5b041;
+      zoneObj.ring.material.color.setHex(hex);
+      zoneObj.beacon.material.color.setHex(hex);
     }
   }
 

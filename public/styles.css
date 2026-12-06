@@ -50,6 +50,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .mil-line-v {
   position: fixed; top: 18%; bottom: 18%; left: 50%; width: 1px; background: rgba(255, 255, 255, 0.45);
 }
+.mil-ticks {
+  position: fixed; left: 50%; top: 50%; width: 120px; height: 120px;
+  transform: translate(-50%, -50%);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+  background-size: 16px 16px;
+  opacity: 0.35;
+}
 .optic-drop-pip {
   position: fixed; left: 50%; top: 50%; width: 10px; height: 10px;
   border: 2px solid #56B4E9; border-radius: 50%; transform: translate(-50%, -50%);
