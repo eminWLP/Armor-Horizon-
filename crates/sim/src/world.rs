@@ -16,8 +16,8 @@ use crate::event::{DamageState, Event, ModuleDelta};
 use crate::matchmaker::br_to_tenths;
 use crate::replay::{self, Hash, ReplayLog};
 use crate::snapshot::{
-    CapturePointView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot, TicketsView, VehicleView, Viewer,
-    WeatherView,
+    CapturePointView, CounterBatteryView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot, TicketsView,
+    VehicleView, Viewer, WeatherView,
 };
 use crate::Lcg;
 
@@ -278,6 +278,7 @@ pub struct VehicleState {
     pub aps_max_speed_mps: f64,
     pub aps_min_range_m: f64,
     pub coax_cooldown: f64,
+    pub cook_off_timer: f64,
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
@@ -354,6 +355,7 @@ impl VehicleState {
             aps_max_speed_mps: template.aps.as_ref().map_or(0.0, |a| a.max_speed_mps),
             aps_min_range_m: template.aps.as_ref().map_or(0.0, |a| a.min_range_m),
             coax_cooldown: 0.0,
+            cook_off_timer: 0.0,
             kills: 0,
             deaths: 0,
             score: 0,
@@ -418,6 +420,26 @@ struct Modifiers {
     reload_factor: f64,
     weapons_locked: bool,
     drive_locked: bool,
+}
+
+/// Karşı-batarya üçgenleme kaydı (Anayasa §4.2).
+#[derive(Clone, Debug)]
+pub struct CounterBatteryEntry {
+    pub shooter_id: String,
+    pub team: Team,
+    pub origin: Vec3,
+    pub position: Vec3,
+    pub radius: f64,
+    pub shot_count: u32,
+    pub ttl: f64,
+}
+
+/// İleri gözetleyici (FO) ping noktası (SPG dolaylı ateş desteği için).
+#[derive(Clone, Debug)]
+struct FoPing {
+    team: Team,
+    position: Vec3,
+    ttl: f64,
 }
 
 /// Duman perdesi çalışma zamanı durumu.
@@ -508,6 +530,8 @@ pub struct MatchSim {
     weather: WeatherState,
     smoke_clouds: Vec<SmokeCloud>,
     next_smoke_id: u64,
+    counter_battery: Vec<CounterBatteryEntry>,
+    fo_pings: Vec<FoPing>,
     map: MapDef,
     templates: BTreeMap<String, Vehicle>,
     ammo: BTreeMap<String, Ammunition>,
@@ -564,6 +588,8 @@ impl MatchSim {
             weather: WeatherState::from_preset(WeatherPreset::Clear),
             smoke_clouds: Vec::new(),
             next_smoke_id: 1,
+            counter_battery: Vec::new(),
+            fo_pings: Vec::new(),
             map,
             templates: catalog.vehicles.clone(),
             ammo: catalog.ammunition.clone(),
@@ -694,6 +720,17 @@ impl MatchSim {
                     ttl: s.ttl,
                 })
                 .collect(),
+            counter_battery: self
+                .counter_battery
+                .iter()
+                .filter(|cb| matches!(viewer, Viewer::Team(t) if t == cb.team))
+                .map(|cb| CounterBatteryView {
+                    team: cb.team,
+                    position: cb.position.into(),
+                    radius: cb.radius,
+                    ttl: cb.ttl,
+                })
+                .collect(),
             capture_points,
             vehicles,
             projectiles,
@@ -709,6 +746,8 @@ impl MatchSim {
         self.rng = Lcg::new(self.seed);
         self.projectiles.clear();
         self.smoke_clouds.clear();
+        self.counter_battery.clear();
+        self.fo_pings.clear();
         self.controls.clear();
         self.recent_events.clear();
         self.outcome = Outcome::Active;
@@ -825,10 +864,17 @@ impl MatchSim {
         if !author.alive || !position.is_finite() {
             return false;
         }
+        let author_team = author.team;
+        let author_key = author.id.clone();
+        self.fo_pings.push(FoPing {
+            team: author_team,
+            position,
+            ttl: 15.0,
+        });
         self.recent_events.push(Event::Ping {
             tick: self.tick,
-            author_id: author.id.clone(),
-            team: author.team,
+            author_id: author_key,
+            team: author_team,
             kind: kind.chars().take(32).collect(),
             position: position.into(),
         });
@@ -889,6 +935,14 @@ impl MatchSim {
             cloud.ttl -= dt;
         }
         self.smoke_clouds.retain(|c| c.ttl > 0.0);
+        for cb in &mut self.counter_battery {
+            cb.ttl -= dt;
+        }
+        self.counter_battery.retain(|c| c.ttl > 0.0);
+        for fp in &mut self.fo_pings {
+            fp.ttl -= dt;
+        }
+        self.fo_pings.retain(|f| f.ttl > 0.0);
 
         let ids: Vec<String> = self.vehicles.keys().cloned().collect();
         let allies: Vec<(String, Team, Vec3)> = self
@@ -999,6 +1053,19 @@ impl MatchSim {
             }
         } else {
             v.repair_progress = 0.0;
+        }
+
+        if v.cook_off_timer > 0.0 {
+            v.cook_off_timer -= dt;
+            if v.cook_off_timer <= 0.0 {
+                v.cook_off_timer = 0.0;
+                events.push(Event::CookOffDetonate {
+                    tick,
+                    vehicle_id: id.to_string(),
+                    position: v.position.into(),
+                });
+                return true;
+            }
         }
 
         if v.smoke_cooldown > 0.0 {
@@ -1127,12 +1194,29 @@ impl MatchSim {
                 v.selected_ammo = index;
             }
         }
-        if !mods.weapons_locked && ctrl.fire && v.reload_timer <= 0.0 {
-            if let Some((projectile, event)) = fire_projectile(v, ammo, &mut self.next_projectile_id, mods.reload_factor, tick, &mut self.rng) {
+        let has_fo_spot = v.class == "spg" && self.fo_pings.iter().any(|fp| fp.team == v.team);
+        let fired_caliber = if !mods.weapons_locked && ctrl.fire && v.reload_timer <= 0.0 {
+            let v_pos = v.position;
+            let v_team = v.team;
+            let v_class = v.class.clone();
+            if let Some((projectile, event, caliber)) = fire_projectile(
+                v,
+                ammo,
+                &mut self.next_projectile_id,
+                mods.reload_factor,
+                tick,
+                &mut self.rng,
+                v_class == "spg" && !has_fo_spot,
+            ) {
                 self.projectiles.push(projectile);
                 events.push(event);
+                Some((v_pos, v_team, caliber))
+            } else {
+                None
             }
-        }
+        } else {
+            None
+        };
         if !mods.weapons_locked && ctrl.coax_fire && v.coax_cooldown <= 0.0 {
             v.coax_cooldown = 0.09;
             let (sin_p, cos_p) = v.gun_pitch.sin_cos();
@@ -1162,6 +1246,11 @@ impl MatchSim {
                 shooter_id: v.id.clone(),
                 position: origin.into(),
             });
+        }
+        if let Some((shooter_pos, shooter_team, caliber)) = fired_caliber {
+            if caliber >= 105.0 {
+                self.record_counter_battery(id, shooter_team, shooter_pos, events);
+            }
         }
         false
     }
@@ -1241,6 +1330,53 @@ impl MatchSim {
             }
         }
         self.projectiles = kept;
+    }
+
+    fn record_counter_battery(&mut self, shooter_id: &str, shooter_team: Team, pos: Vec3, events: &mut Vec<Event>) {
+        let enemy_team = match shooter_team {
+            Team::Allies => Team::Axis,
+            Team::Axis => Team::Allies,
+        };
+        let existing_idx = self
+            .counter_battery
+            .iter()
+            .position(|cb| cb.shooter_id == shooter_id && cb.origin.horizontal_distance(pos) < 35.0);
+        let shot_count = if let Some(idx) = existing_idx {
+            self.counter_battery[idx].shot_count.saturating_add(1).min(3)
+        } else {
+            1
+        };
+        let cep_radius = match shot_count {
+            1 => 250.0,
+            2 => 60.0,
+            _ => 15.0,
+        };
+        let angle = self.rng.next_f64() * TAU;
+        let offset = self.rng.next_f64() * cep_radius * 0.5;
+        let est_pos = Vec3::new(pos.x + angle.cos() * offset, 0.0, pos.z + angle.sin() * offset);
+        if let Some(idx) = existing_idx {
+            self.counter_battery[idx].shot_count = shot_count;
+            self.counter_battery[idx].radius = cep_radius;
+            self.counter_battery[idx].position = est_pos;
+            self.counter_battery[idx].ttl = 18.0;
+        } else {
+            self.counter_battery.push(CounterBatteryEntry {
+                shooter_id: shooter_id.to_string(),
+                team: enemy_team,
+                origin: pos,
+                position: est_pos,
+                radius: cep_radius,
+                shot_count,
+                ttl: 18.0,
+            });
+        }
+        events.push(Event::CounterBatteryPing {
+            tick: self.tick,
+            team: enemy_team,
+            shooter_id: shooter_id.to_string(),
+            position: est_pos.into(),
+            cep_radius_m: cep_radius,
+        });
     }
 
     fn try_aps_intercept(&mut self, p: &Projectile, hit: &VehicleHit, events: &mut Vec<Event>) -> bool {
@@ -1329,6 +1465,7 @@ impl MatchSim {
         let impact_angle = (-direction.dot(hit.normal)).clamp(0.0, 1.0).acos().to_degrees();
         let tick = self.tick;
 
+        let mut cook_off_started = false;
         let (result, modules, era_detonated, transition) = {
             let Some(target) = self.vehicles.get_mut(&hit.target_id) else { return };
             if target.spawn_protection > 0.0 {
@@ -1399,9 +1536,25 @@ impl MatchSim {
                 target.stats.armor_blocked += 1;
                 target.score += ARMOR_BLOCK_SCORE;
             }
+            let ammo_destroyed = target
+                .modules
+                .get("ammo_rack")
+                .or_else(|| target.modules.get("ammo"))
+                .map_or(false, |m| m.state == DamageState::Destroyed);
+            if ammo_destroyed && target.cook_off_timer <= 0.0 {
+                target.cook_off_timer = 1.2;
+                cook_off_started = true;
+            }
             let transition = evaluate_recovery(target);
             (result, modules, era_detonated, transition)
         };
+        if cook_off_started {
+            events.push(Event::CookOffStart {
+                tick,
+                vehicle_id: hit.target_id.clone(),
+                position: hit.point.into(),
+            });
+        }
 
         let mission_module = modules
             .iter()
@@ -1657,6 +1810,7 @@ impl MatchSim {
             extinguisher_charges: v.extinguisher_charges,
             smoke_charges: v.smoke_charges,
             aps_ready_charges: v.aps_charges,
+            cook_off_timer: v.cook_off_timer,
             capabilities: v.capabilities.clone(),
             br_tenths: v.br_tenths,
             modules: v
@@ -1805,7 +1959,8 @@ fn fire_projectile(
     reload_factor: f64,
     tick: u64,
     rng: &mut Lcg,
-) -> Option<(Projectile, Event)> {
+    blind_indirect: bool,
+) -> Option<(Projectile, Event, f64)> {
     let ammo_id = v.ammo_loadout.get(v.selected_ammo)?.ammunition_id.clone();
     let remaining = v.ammo_counts.get(&ammo_id).copied().unwrap_or(0);
     if remaining == 0 {
@@ -1824,6 +1979,10 @@ fn fire_projectile(
         launch_yaw += (rng.next_f64() - 0.5) * 0.04;
         launch_pitch += (rng.next_f64() - 0.5) * 0.06;
     }
+    if blind_indirect {
+        launch_yaw += (rng.next_f64() - 0.5) * 0.14;
+        launch_pitch += (rng.next_f64() - 0.5) * 0.08;
+    }
     let (sin_p, cos_p) = launch_pitch.sin_cos();
     let direction = Vec3::new(launch_yaw.cos() * cos_p, sin_p, launch_yaw.sin() * cos_p);
     let muzzle = dims.barrel_length + 0.4;
@@ -1836,6 +1995,7 @@ fn fire_projectile(
     let velocity = direction * shell.muzzle_velocity;
     let id = *next_id;
     *next_id += 1;
+    let caliber = shell.caliber;
     let projectile = Projectile {
         id,
         shooter_id: v.id.clone(),
@@ -1855,7 +2015,7 @@ fn fire_projectile(
         position: origin.into(),
         direction: direction.into(),
     };
-    Some((projectile, event))
+    Some((projectile, event, caliber))
 }
 
 fn apply_penetration(modules: &mut BTreeMap<String, Module>, location: &str, spall: f64, rng: &mut Lcg) -> Vec<ModuleDelta> {
@@ -1979,6 +2139,10 @@ fn event_visible(event: &Event, viewer: Viewer, visible: &BTreeSet<String>) -> b
         | Event::Respawn { vehicle_id, .. } => is_team && visible.contains(vehicle_id),
         Event::ApsIntercept { target_id, .. } => is_team && visible.contains(target_id),
         Event::CoaxFire { shooter_id, .. } => is_team && visible.contains(shooter_id),
+        Event::CookOffStart { vehicle_id, .. } | Event::CookOffDetonate { vehicle_id, .. } => {
+            is_team && visible.contains(vehicle_id)
+        }
+        Event::CounterBatteryPing { team, .. } => matches!(viewer, Viewer::Team(t) if t == *team),
         Event::Ping { team, .. } => matches!(viewer, Viewer::Team(t) if t == *team),
         Event::Kill { .. } | Event::MissionKill { .. } | Event::Capture { .. } | Event::MatchEnd { .. } => true,
     }

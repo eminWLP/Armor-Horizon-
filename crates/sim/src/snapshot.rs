@@ -45,6 +45,7 @@ pub struct VehicleView {
     pub extinguisher_charges: u32,
     pub smoke_charges: u32,
     pub aps_ready_charges: u32,
+    pub cook_off_timer: f64,
     pub capabilities: Vec<String>,
     pub br_tenths: Option<i32>,
     pub modules: BTreeMap<String, ModuleStatus>,
@@ -98,6 +99,16 @@ pub struct WeatherView {
     pub fog_density: f64,
 }
 
+/// Karşı-batarya radar/akustik işaretleme görünümü.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CounterBatteryView {
+    pub team: Team,
+    pub position: Pos,
+    pub radius: f64,
+    pub ttl: f64,
+}
+
 /// Bilet durumu.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TicketsView {
@@ -117,6 +128,7 @@ pub struct Snapshot {
     pub tickets: TicketsView,
     pub weather: WeatherView,
     pub smoke_clouds: Vec<SmokeCloudView>,
+    pub counter_battery: Vec<CounterBatteryView>,
     pub capture_points: Vec<CapturePointView>,
     pub vehicles: Vec<VehicleView>,
     pub projectiles: Vec<ProjectileView>,

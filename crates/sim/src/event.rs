@@ -131,6 +131,23 @@ pub enum Event {
         shooter_id: String,
         position: Pos,
     },
+    CookOffStart {
+        tick: u64,
+        vehicle_id: String,
+        position: Pos,
+    },
+    CookOffDetonate {
+        tick: u64,
+        vehicle_id: String,
+        position: Pos,
+    },
+    CounterBatteryPing {
+        tick: u64,
+        team: Team,
+        shooter_id: String,
+        position: Pos,
+        cep_radius_m: f64,
+    },
     MatchEnd {
         tick: u64,
         winner: Option<Team>,
