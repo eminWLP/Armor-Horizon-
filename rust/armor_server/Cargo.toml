@@ -1,0 +1,8 @@
+[package]
+name = "armor_server"
+version = "0.1.0"
+edition = "2021"
+description = "Armor Horizon yerel Rust HTTP, balistik analiz ve telemetri sunucusu"
+
+[dependencies]
+ballistics_core = { path = "../ballistics_core" }

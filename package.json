@@ -6,7 +6,9 @@
   "description": "Open-source authoritative combined-arms simulation MVP",
   "scripts": {
     "start": "node src/server.js",
+    "start:rust": "cargo run --release --manifest-path rust/armor_server/Cargo.toml",
     "test": "node --test",
+    "test:rust": "cargo test --manifest-path rust/ballistics_core/Cargo.toml && cargo test --manifest-path rust/armor_server/Cargo.toml",
     "validate": "node tools/validate_assets.mjs",
     "replay:verify": "node tools/verify_replay.mjs",
     "qa:fuzz": "node tools/qa_fuzz.mjs",
