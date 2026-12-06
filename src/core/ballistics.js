@@ -1,7 +1,9 @@
 import {
+  wasmComputeDragFactor,
   wasmComputeRicochetProbability,
   wasmComputeSpallFraction,
   wasmDeMarrePenetration,
+  wasmEstimateEffectivePenetration,
   wasmLanzOdermattPenetration
 } from "./ballistics_wasm.js";
 
@@ -110,28 +112,19 @@ export function estimatePenetration({
   const angle = Math.max(0, rawAngle - Math.max(0, normalizationDeg));
   const normalSpeed = impactSpeed * Math.cos(angle * Math.PI / 180);
 
-  let effectivePenetration = 0;
-  if (penetrator_type === "APFSDS" && length_mm > 0 && density_kgm3 > 0) {
-    effectivePenetration = computeLanzOdermattPenetration({
-      length_mm,
-      diameter: projectileDiameter,
-      density_kgm3,
-      impactSpeed,
-      impactAngle: angle,
-      material
-    });
-  } else if (mass_kg > 0) {
-    // De Marre dik delişi, ardından eğim açısına göre cos(angle) izdüşümü
-    const verticalPen = computeDeMarrePenetration({
-      caliber: projectileDiameter,
-      mass_kg,
-      impactSpeed
-    });
-    effectivePenetration = verticalPen * Math.cos(angle * Math.PI / 180);
-  } else {
-    const diameterFactor = Math.max(0.1, projectileDiameter / 75);
-    effectivePenetration = normalizedPenetration * (normalSpeed / 700) / diameterFactor;
-  }
+  const penMode = (penetrator_type === "APFSDS" && length_mm > 0 && density_kgm3 > 0) ? 0 : mass_kg > 0 ? 1 : 2;
+  const matCode = material === "du" ? 1 : material === "steel" ? 2 : 0;
+  const effectivePenetration = wasmEstimateEffectivePenetration(
+    penMode,
+    impactSpeed,
+    projectileDiameter,
+    normalizedPenetration,
+    angle,
+    mass_kg,
+    length_mm,
+    density_kgm3,
+    matCode
+  );
 
   return {
     effectivePenetration,
@@ -198,8 +191,16 @@ export function stepProjectile(projectile, dt, windVector = { x: 0, y: 0, z: 0 }
   const relVx = projectile.velocity.x - (windVector.x ?? 0);
   const relVy = projectile.velocity.y - (windVector.y ?? 0);
   const relVz = projectile.velocity.z - (windVector.z ?? 0);
-  const relSpeed = Math.hypot(relVx, relVy, relVz);
-  const dragFactor = Math.exp(-Math.max(0, projectile.dragCoefficient ?? 0.00018) * relSpeed * dt);
+  const dragFactor = wasmComputeDragFactor(
+    projectile.velocity.x,
+    projectile.velocity.y,
+    projectile.velocity.z,
+    windVector.x ?? 0,
+    windVector.y ?? 0,
+    windVector.z ?? 0,
+    projectile.dragCoefficient ?? 0.00018,
+    dt
+  );
 
   projectile.velocity.x = (windVector.x ?? 0) + relVx * dragFactor;
   projectile.velocity.z = (windVector.z ?? 0) + relVz * dragFactor;

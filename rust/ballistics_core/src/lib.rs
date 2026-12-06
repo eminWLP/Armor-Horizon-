@@ -231,6 +231,51 @@ pub extern "C" fn is_inside_view_cone(
     if dot >= 0.35 { 1 } else { 0 }
 }
 
+/// Birleşik deliş çözücüsü (APFSDS Lanz-Odermatt, tam kalibre De Marre, normalleştirilmiş yedek).
+/// `pen_mode`: 0 = APFSDS, 1 = De Marre, 2 = Normalized fallback.
+#[no_mangle]
+pub extern "C" fn estimate_effective_penetration(
+    pen_mode: i32,
+    impact_speed: f64,
+    diameter: f64,
+    normalized_pen: f64,
+    effective_angle_deg: f64,
+    mass_kg: f64,
+    length_mm: f64,
+    density_kgm3: f64,
+    material_code: i32,
+) -> f64 {
+    if !impact_speed.is_finite() || impact_speed <= 0.0 || !diameter.is_finite() || diameter <= 0.0 {
+        return 0.0;
+    }
+    let angle = effective_angle_deg.clamp(0.0, 89.0);
+    let cos_a = angle.to_radians().cos();
+    match pen_mode {
+        0 => lanz_odermatt_penetration(length_mm, diameter, density_kgm3, impact_speed, angle, material_code),
+        1 => de_marre_penetration(diameter, mass_kg, impact_speed, DE_MARRE_K) * cos_a,
+        _ => {
+            let normal_speed = impact_speed * cos_a;
+            let diam_factor = (diameter / 75.0).max(0.1);
+            normalized_pen * (normal_speed / 700.0) / diam_factor
+        }
+    }
+}
+
+/// Tek adımlı 3B mermi uçuş entegrasyonu (hız bileşenleri için sürükleme ve rüzgâr).
+#[no_mangle]
+pub extern "C" fn compute_drag_factor(
+    vx: f64, vy: f64, vz: f64,
+    wx: f64, wy: f64, wz: f64,
+    drag_coef: f64,
+    dt: f64,
+) -> f64 {
+    let rvx = vx - wx;
+    let rvy = vy - wy;
+    let rvz = vz - wz;
+    let rel_speed = (rvx * rvx + rvy * rvy + rvz * rvz).sqrt();
+    (-drag_coef.max(0.0) * rel_speed * dt.max(0.0)).exp()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,5 +334,15 @@ mod tests {
         assert_eq!(segment_intersects_sphere_xz(0.0, 0.0, 20.0, 0.0, 10.0, 0.0, 3.0), 1);
         assert_eq!(is_inside_view_cone(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 500.0), 0);
         assert_eq!(is_inside_view_cone(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 10.0, 0.0, 0.0, 500.0), 1);
+    }
+
+    #[test]
+    fn test_unified_penetration_and_drag_factor() {
+        let dm53 = estimate_effective_penetration(0, 1750.0, 23.0, 0.0, 0.0, 0.0, 685.0, 17500.0, 0);
+        assert!((dm53 - 652.78).abs() / 652.78 <= 0.001);
+        let kwk43 = estimate_effective_penetration(1, 1000.0, 88.0, 0.0, 0.0, 10.2, 0.0, 0.0, 0);
+        assert!((kwk43 - 223.8).abs() <= 0.15);
+        let df = compute_drag_factor(800.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.00018, 0.033);
+        assert!(df > 0.99 && df < 1.0);
     }
 }
