@@ -77,6 +77,43 @@ pub extern "C" fn resolve_effective_armor(
     armor_thickness * scale
 }
 
+/// Sürükleme ve yönlü bağıl rüzgâr hızıyla uçuş sonu çarpma hızını hesaplar.
+#[no_mangle]
+pub extern "C" fn simulate_flight_impact_speed(
+    speed: f64,
+    range: f64,
+    drag_coef: f64,
+    wind_x: f64,
+    wind_z: f64,
+) -> f64 {
+    if speed <= 0.0 || range <= 0.0 {
+        return speed.max(0.0);
+    }
+    let eff_drag = drag_coef.max(0.0);
+    let mut vx = speed;
+    let mut vy = 0.0_f64;
+    let mut vz = 0.0_f64;
+    let mut x = 0.0_f64;
+    let mut z = 0.0_f64;
+    let dt = 0.01_f64;
+
+    for _ in 0..2000 {
+        if x.hypot(z) >= range {
+            break;
+        }
+        let rvx = vx - wind_x;
+        let rvz = vz - wind_z;
+        let rel_speed = (rvx * rvx + vy * vy + rvz * rvz).sqrt();
+        let drag = (-eff_drag * rel_speed * dt).exp();
+        vx = wind_x + rvx * drag;
+        vy = vy * drag - GRAVITY * dt;
+        vz = wind_z + rvz * drag;
+        x += vx * dt;
+        z += vz * dt;
+    }
+    (vx * vx + vy * vy + vz * vz).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +153,13 @@ mod tests {
             let eff = resolve_effective_armor(100.0, d, ang);
             assert!(p1.is_finite() && p2.is_finite() && eff.is_finite());
         }
+    }
+
+    #[test]
+    fn test_flight_drag_and_wind() {
+        let near = simulate_flight_impact_speed(800.0, 100.0, 0.00018, 0.0, 0.0);
+        let far = simulate_flight_impact_speed(800.0, 1200.0, 0.00018, 0.0, 0.0);
+        let headwind = simulate_flight_impact_speed(800.0, 1200.0, 0.00018, -15.0, 0.0);
+        assert!(far < near && headwind < far);
     }
 }
