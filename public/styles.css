@@ -246,6 +246,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .veh-card .class-tag { font-size: 10px; color: var(--muted); text-transform: uppercase; }
 .veh-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; font-size: 11px; color: var(--muted); }
 .veh-stats strong { display: block; color: var(--text); font-size: 12px; }
+.veh-bars { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.veh-bar-row { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+.veh-bar-track { height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; overflow: hidden; }
+.veh-bar-fill { height: 100%; background: var(--amber); }
 
 .hangar-footer { display: flex; justify-content: flex-end; gap: 10px; }
 .btn-secondary {

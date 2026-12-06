@@ -518,12 +518,20 @@ function renderHangarCatalog() {
     const card = document.createElement("div");
     card.className = `veh-card ${v.id === state.selectedVehicleId ? "selected" : ""}`;
     const mainAmmo = state.catalog.ammunition.find(a => a.id === v.ammoLoadout?.[0]?.ammunitionId);
+    const armorPct = Math.min(100, Math.round(((v.armor["hull-front"] ?? 40) / 450) * 100));
+    const gunPct = Math.min(100, Math.round(((mainAmmo?.normalizedPenetration ?? 60) / 650) * 100));
+    const mobPct = Math.min(100, Math.round(((v.mobility?.maxSpeed ?? 12) / 20) * 100));
     card.innerHTML = `
-      <h3><span>${v.name}</span><span class="class-tag">${v.class ?? "tank"}</span></h3>
+      <h3><span>${v.name}</span><span class="class-tag">BR ${v.br ?? 3.7} · ${v.class ?? "tank"}</span></h3>
       <div class="veh-stats">
         <div>Front Armor<strong>${v.armor["hull-front"] ?? 0} mm</strong></div>
         <div>Main Gun<strong>${mainAmmo?.caliber ?? 75} mm</strong></div>
         <div>Reload<strong>${v.mobility?.reloadSeconds ?? 5} s</strong></div>
+      </div>
+      <div class="veh-bars">
+        <div class="veh-bar-row"><span>ZIRH</span><div class="veh-bar-track"><div class="veh-bar-fill" style="width:${armorPct}%"></div></div></div>
+        <div class="veh-bar-row"><span>ATEŞ</span><div class="veh-bar-track"><div class="veh-bar-fill" style="width:${gunPct}%"></div></div></div>
+        <div class="veh-bar-row"><span>HIZ</span><div class="veh-bar-track"><div class="veh-bar-fill" style="width:${mobPct}%"></div></div></div>
       </div>
     `;
     card.addEventListener("click", () => {
@@ -612,7 +620,8 @@ function deployToBattlefield() {
     vehicleTemplateId: state.selectedVehicleId,
     team: state.selectedTeam,
     playerName: callsign,
-    camoHex: document.getElementById("select-camo")?.value || null
+    camoHex: document.getElementById("select-camo")?.value || null,
+    weather: document.getElementById("select-weather")?.value || "clear"
   }));
   document.getElementById("hangar").classList.add("hidden");
   document.getElementById("hud").classList.remove("hidden");
@@ -930,6 +939,12 @@ setInterval(() => {
 // --- HUD, Mini Harita ve Render Döngüsü ---
 function updateHUD(snap) {
   if (!snap) return;
+
+  if (snap.weather) {
+    scene.fog.density = snap.weather.fogDensity ?? 0.0022;
+    const wEl = document.getElementById("wind-readout");
+    if (wEl) wEl.textContent = `WIND ${snap.weather.windSpeedMps}m/s · ${snap.weather.visibilityM}m`;
+  }
 
   const maxTickets = state.catalog.map?.matchRules?.maxTickets ?? 1000;
   document.getElementById("tickets-allies-val").textContent = snap.tickets.allies;

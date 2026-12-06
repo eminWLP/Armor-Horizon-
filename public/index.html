@@ -52,6 +52,7 @@
     <div class="hud-meta">
       <span id="match-timer">10:00</span>
       <span id="compass-heading">HDG 000° N</span>
+      <span id="wind-readout">WIND 2m/s</span>
       <span id="net-status">30Hz AUTH</span>
     </div>
 
@@ -180,6 +181,14 @@
             <option value="#d8dde3">Kış Beyazı (Winter)</option>
             <option value="#b59b6d">Çöl Kum (Desert)</option>
             <option value="#3f523a">Orman Yeşili (Forest)</option>
+          </select>
+        </div>
+        <div class="field">
+          <span>HAVA DURUMU / RÜZGÂR</span>
+          <select id="select-weather" style="background:#0b0f16;border:1px solid var(--border);color:var(--text);padding:9px;border-radius:6px;">
+            <option value="clear">Açık (2 m/s · 2500m Görüş)</option>
+            <option value="windy_gusts">Rüzgârlı (14 m/s · 1200m)</option>
+            <option value="heavy_fog">Yoğun Sis (260m Görüş)</option>
           </select>
         </div>
       </div>
