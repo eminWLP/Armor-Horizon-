@@ -5,6 +5,7 @@
 pub mod ai;
 pub mod event;
 pub mod matchmaker;
+pub mod progression;
 pub mod replay;
 pub mod snapshot;
 pub mod world;

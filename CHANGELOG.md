@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 11 — B-131, B-133, B-134] — 2026-12-06
+- B-131: `crates/sim/src/progression.rs` (`ProgressionConfig`, `TECH_TREE`, `PlayerProfile`, `paid_items_allowed = false`) eklendi.
+- B-133: `SimConfig::blowout_panels_enabled` ile ventilasyon panelli araçlarda mühimmat yangını dışa yönlendirilip araç hayatta tutulur (`8.0s` yükleme cezası).
+- B-134: `SimConfig::camo_detection_enabled` ve `camo_visibility_multiplier = 0.80` ile kamuflajlı araçların tespit menzili ölçeklenir.
+
 ## [Döngü 10 — B-139, B-140, B-142 + Tam Denetim] — 2026-12-06
 - B-139: `CONTRIBUTING.md` ve `docs/PLAYER_GUIDE.md` (TR/EN oyuncu kılavuzu) eklendi.
 - B-140: `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1, CC BY 4.0) eklendi.

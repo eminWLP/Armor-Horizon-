@@ -17,6 +17,9 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-111 (Max 2 SPG) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `MAX_SPG_PER_TEAM = 2` | `Matchmaker::enqueue_with_class` + `form_match` SPG sınırı | Kullanıcı isterse sınırı değiştirir |
 | B-112 (Spall Cone & Fuse) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `spall_cone_enabled = true`, `fuse_delay_m_override = None` | APFSDS/APCR 18°/0m, APHE/APCBC 36°/0.9m, AP 24°/0m, HEAT/ATGM 14°/0.1m, HE 75°/0.4m | Kullanıcı isterse bayrağı/açıları değiştirir |
 | B-122 (Bot Backfill) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `QueueMode::Public` kapalı, `QueueMode::Training` açık | `fill_empty_slots_with_bots` | Kullanıcı isterse modu değiştirir |
+| B-131 (Earn-Only Progression) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `credit_per_damage = 2`, `xp_per_kill = 250`, `paid_items_allowed = false` | `PlayerProfile` + `TECH_TREE` | Kullanıcı isterse oranları değiştirir |
+| B-133 (Blowout Panels) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `blowout_panels_enabled = true` | Cook-off dışa yönlendirme + `8.0s` yükleme cezası | Kullanıcı isterse bayrağı değiştirir |
+| B-134 (Camo Detection) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `camo_detection_enabled = true`, `camo_visibility_multiplier = 0.80` | `camo_hex` olan araçta tespit menzili `%80` | Kullanıcı isterse çarpanı değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

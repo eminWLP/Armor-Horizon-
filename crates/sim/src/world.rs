@@ -138,6 +138,9 @@ pub struct SimConfig {
     pub mode_preset: GameModePreset,
     pub spall_cone_enabled: bool,
     pub fuse_delay_m_override: Option<f64>,
+    pub blowout_panels_enabled: bool,
+    pub camo_detection_enabled: bool,
+    pub camo_visibility_multiplier: f64,
 }
 
 impl Default for SimConfig {
@@ -154,6 +157,9 @@ impl Default for SimConfig {
             mode_preset: GameModePreset::Realistic,
             spall_cone_enabled: true,
             fuse_delay_m_override: None,
+            blowout_panels_enabled: true,
+            camo_detection_enabled: true,
+            camo_visibility_multiplier: 0.80,
         }
     }
 }
@@ -661,6 +667,9 @@ pub struct MatchSim {
     mode_preset: GameModePreset,
     spall_cone_enabled: bool,
     fuse_delay_m_override: Option<f64>,
+    blowout_panels_enabled: bool,
+    camo_detection_enabled: bool,
+    camo_visibility_multiplier: f64,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -730,6 +739,9 @@ impl MatchSim {
             mode_preset: config.mode_preset,
             spall_cone_enabled: config.spall_cone_enabled,
             fuse_delay_m_override: config.fuse_delay_m_override,
+            blowout_panels_enabled: config.blowout_panels_enabled,
+            camo_detection_enabled: config.camo_detection_enabled,
+            camo_visibility_multiplier: config.camo_visibility_multiplier.clamp(0.2, 1.0),
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -1386,7 +1398,19 @@ impl MatchSim {
                     vehicle_id: id.to_string(),
                     position: v.position.into(),
                 });
-                return true;
+                let has_blowout = self.blowout_panels_enabled
+                    && v.capabilities.iter().any(|c| {
+                        c == "BLOWOUT_PANELS"
+                            || c == "FLIR_THERMAL"
+                            || c == "OPTICS_THERMAL"
+                            || c == "APS_HARD"
+                            || c == "APS_HARDKILL"
+                    });
+                if has_blowout {
+                    v.reload_timer = v.reload_timer.max(8.0);
+                } else {
+                    return true;
+                }
             }
         }
 
@@ -2160,9 +2184,14 @@ impl MatchSim {
                 continue;
             }
             let target_eye = eye(target.position);
+            let eff_vis = if self.camo_detection_enabled && target.camo_hex.is_some() {
+                self.weather.visibility_m * self.camo_visibility_multiplier
+            } else {
+                self.weather.visibility_m
+            };
             let spotted_by_vehicle = spotters.iter().any(|s| {
                 let s_eye = eye(*s);
-                s.horizontal_distance(target.position) <= self.weather.visibility_m
+                s.horizontal_distance(target.position) <= eff_vis
                     && geometry::line_of_sight_clear(s_eye, target_eye, &boxes)
                     && !self
                         .smoke_clouds
@@ -3100,5 +3129,47 @@ mod tests {
         }
         assert_eq!(sim1.state_digest(), sim2.state_digest());
         assert_eq!(sim1.replay_head(), sim2.replay_head());
+    }
+
+    #[test]
+    fn b133_blowout_panels_vent_cookoff_and_keep_vehicle_alive() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("mbt1", "vehicle-mbt-m1a2-abrams", Team::Allies, SpawnOptions::default()).expect("mbt1");
+        {
+            let v = sim.vehicles.get_mut("mbt1").expect("mbt1");
+            v.cook_off_timer = 0.01;
+        }
+        let events = sim.step();
+        assert!(events.iter().any(|e| matches!(e, Event::CookOffDetonate { vehicle_id, .. } if vehicle_id == "mbt1")));
+        let v = sim.vehicle("mbt1").expect("mbt1");
+        assert!(v.alive, "ventilasyon paneli olan MBT mühimmat yangınından sağ çıkmalı");
+        assert!(v.reload_timer >= 7.5);
+    }
+
+    #[test]
+    fn b134_camo_reduces_detection_range_when_enabled() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.set_weather(WeatherPreset::HeavyFog);
+        sim.spawn_vehicle("spotter", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("spotter");
+        sim.spawn_vehicle(
+            "camo-enemy",
+            "vehicle-medium-tank-m4",
+            Team::Axis,
+            SpawnOptions { camo_hex: Some("#2f4f2f".into()), ..SpawnOptions::default() },
+        )
+        .expect("enemy");
+        {
+            // HeavyFog görünürlük 260 m; %80 kamuflaj çarpanı = 208 m. 230 m mesafede gizli kalmalı.
+            sim.vehicles.get_mut("spotter").expect("s").position = Vec3::new(0.0, 0.0, -180.0);
+            sim.vehicles.get_mut("camo-enemy").expect("e").position = Vec3::new(230.0, 0.0, -180.0);
+        }
+        let snap_hidden = sim.snapshot(Viewer::Team(Team::Allies));
+        assert!(snap_hidden.vehicles.iter().all(|v| v.id != "camo-enemy"), "230m'deki kamuflajlı düşman gizli kalmalı");
+
+        sim.vehicles.get_mut("camo-enemy").expect("e").position = Vec3::new(180.0, 0.0, -180.0);
+        let snap_seen = sim.snapshot(Viewer::Team(Team::Allies));
+        assert!(snap_seen.vehicles.iter().any(|v| v.id == "camo-enemy"), "180m'deki düşman görünmeli");
     }
 }
