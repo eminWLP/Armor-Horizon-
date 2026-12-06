@@ -151,6 +151,7 @@ export class MatchSimulation {
       fireTicks: 0,
       extinguisherCharges: 2,
       smokeCharges: 2,
+      smokeBarrageCharges: v.class === "spg" ? 2 : 0,
       smokeCooldown: 0,
       droneCharges: 2,
       droneCooldown: 0,
@@ -375,6 +376,7 @@ export class MatchSimulation {
       extinguish: Boolean(input.extinguish),
       recover: Boolean(input.recover),
       smoke: Boolean(input.smoke),
+      smokeBarrage: Boolean(input.smokeBarrage),
       coaxFire: Boolean(input.coaxFire),
       launchDrone: Boolean(input.launchDrone)
     };
@@ -682,6 +684,11 @@ export class MatchSimulation {
         const shotEvent = this.#spawnProjectile(v, mods);
         if (shotEvent) events.push(shotEvent);
       }
+      if (!mods.weaponsLocked && ctrl.smokeBarrage && v.smokeBarrageCharges > 0 && v.reloadTimer <= 0) {
+        v.smokeBarrageCharges -= 1;
+        const smokeShotEvent = this.#spawnProjectile(v, mods, { smokeShell: true });
+        if (smokeShotEvent) events.push(smokeShotEvent);
+      }
       if (!mods.weaponsLocked && ctrl.coaxFire && v.coaxCooldown <= 0) {
         v.coaxCooldown = 0.09;
         const coaxEvent = this.#spawnCoaxTracer(v);
@@ -797,19 +804,31 @@ export class MatchSimulation {
         }
 
         if (bestHit) {
-          this.#resolveProjectileVehicleHit(proj, bestHit, events);
+          if (proj.smokeShell) {
+            const cloud = { id: `smoke-${this.nextSmokeId++}`, position: { x: bestHit.point.x, y: 0, z: bestHit.point.z }, radius: 22, ttl: 18.0 };
+            this.smokeClouds.push(cloud);
+            events.push({ type: "smoke_barrage_deployed", tick: this.tick, shooterId: proj.shooterId, position: cloud.position });
+          } else {
+            this.#resolveProjectileVehicleHit(proj, bestHit, events);
+          }
           hit = true;
         }
       }
 
       if (!hit && next.y <= 0) {
-        recordCrater({ x: next.x, y: 0, z: next.z }, proj.caliber ?? 75);
-        events.push({
-          type: "terrain_hit",
-          tick: this.tick,
-          projectileId: proj.id,
-          position: { x: next.x, y: 0, z: next.z }
-        });
+        if (proj.smokeShell) {
+          const cloud = { id: `smoke-${this.nextSmokeId++}`, position: { x: next.x, y: 0, z: next.z }, radius: 22, ttl: 18.0 };
+          this.smokeClouds.push(cloud);
+          events.push({ type: "smoke_barrage_deployed", tick: this.tick, shooterId: proj.shooterId, position: cloud.position });
+        } else {
+          recordCrater({ x: next.x, y: 0, z: next.z }, proj.caliber ?? 75);
+          events.push({
+            type: "terrain_hit",
+            tick: this.tick,
+            projectileId: proj.id,
+            position: { x: next.x, y: 0, z: next.z }
+          });
+        }
         hit = true;
       }
 
@@ -824,15 +843,17 @@ export class MatchSimulation {
     return events;
   }
 
-  #spawnProjectile(vehicle, mods) {
+  #spawnProjectile(vehicle, mods, opts = {}) {
     const loadoutEntry = vehicle.ammoLoadout[vehicle.selectedAmmoIndex] ?? vehicle.ammoLoadout[0];
     if (!loadoutEntry) return null;
     const ammoId = loadoutEntry.ammunitionId;
-    if ((vehicle.ammoCounts[ammoId] ?? 0) <= 0) return null;
+    if (!opts.smokeShell && (vehicle.ammoCounts[ammoId] ?? 0) <= 0) return null;
     const ammo = this.ammunition.get(ammoId);
     if (!ammo) return null;
 
-    vehicle.ammoCounts[ammoId] -= 1;
+    if (!opts.smokeShell) {
+      vehicle.ammoCounts[ammoId] -= 1;
+    }
     vehicle.reloadTimer = vehicle.mobility.reloadSeconds * mods.reloadFactor;
     vehicle.spawnProtectionTimer = 0;
 
@@ -914,7 +935,8 @@ export class MatchSimulation {
       shooterId: vehicle.id,
       team: vehicle.team,
       ammunitionId: ammo.id,
-      tracerColor: ammo.tracerColor ?? "#ffaa33",
+      smokeShell: Boolean(opts.smokeShell),
+      tracerColor: opts.smokeShell ? "#d8e1ec" : (ammo.tracerColor ?? "#ffaa33"),
       caliber: ammo.caliber,
       dragCoefficient: ammo.dragCoefficient,
       blindIndirect,
@@ -1420,6 +1442,7 @@ export class MatchSimulation {
         hullDown: (v.hullDownTicks ?? 0) > 0,
         extinguisherCharges: v.extinguisherCharges,
         smokeCharges: v.smokeCharges,
+        smokeBarrageCharges: v.smokeBarrageCharges ?? 0,
         droneCharges: v.droneCharges,
         lwrWarning: v.lwrWarning,
         apsReadyCharges: v.apsReadyCharges,

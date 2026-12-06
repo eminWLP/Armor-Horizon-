@@ -141,6 +141,7 @@ const state = {
   binocularsActive: false,
   droneCamActive: false,
   launchDroneQueued: false,
+  smokeBarrageQueued: false,
   binoYaw: 0,
   binoPitch: 0.02,
   flirActive: false,
@@ -809,6 +810,9 @@ window.addEventListener("keydown", ev => {
   if (ev.code === "KeyU" && state.playerId) {
     state.launchDroneQueued = true;
   }
+  if (ev.code === "KeyB" && state.playerId) {
+    state.smokeBarrageQueued = true;
+  }
   if (ev.code === "KeyY" && state.playerId) {
     state.droneCamActive = !state.droneCamActive;
     if (state.droneCamActive) {
@@ -965,10 +969,12 @@ setInterval(() => {
     extinguish: state.keys.has("KeyF"),
     recover: state.keys.has("KeyR"),
     smoke: state.keys.has("KeyG"),
+    smokeBarrage: state.smokeBarrageQueued,
     coaxFire: state.keys.has("KeyE"),
     launchDrone: state.launchDroneQueued
   }));
   state.launchDroneQueued = false;
+  state.smokeBarrageQueued = false;
 }, 33);
 
 // --- HUD, Mini Harita ve Render Döngüsü ---
@@ -1124,6 +1130,9 @@ function updateHUD(snap) {
     }
     if (me.hullDown) {
       alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--ok);color:#a7f3d0">GÖVDE SİPERİ (+%20 KULE)</div>`;
+    }
+    if (me.class === "spg" && (me.smokeBarrageCharges ?? 0) > 0) {
+      alerts.innerHTML += `<div class="alert-pill" style="border-color:#56B4E9;color:#d4ebff">[B] SİS TOPÇUSU (${me.smokeBarrageCharges})</div>`;
     }
     if (me.spawnProtectionTimer > 0) {
       alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--allies);color:#d4ebff">DOĞUŞ KORUMASI (${me.spawnProtectionTimer}s)</div>`;
@@ -1463,6 +1472,38 @@ function animate(now) {
         scene.remove(mesh);
         state.smokeMeshes.delete(id);
       }
+    }
+
+    // KMT/SPG 3B balistik atış yayı önizlemesi
+    if (!state.spgArcLine) {
+      const arcGeo = new THREE.BufferGeometry();
+      arcGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
+      state.spgArcLine = new THREE.Line(
+        arcGeo,
+        new THREE.LineBasicMaterial({ color: 0x56b4e9, transparent: true, opacity: 0.72 })
+      );
+      state.spgArcLine.frustumCulled = false;
+      scene.add(state.spgArcLine);
+    }
+    if (me?.alive && me.class === "spg") {
+      const slot = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0];
+      const ammo = state.catalog.ammunition.find(a => a.id === slot?.ammunitionId);
+      const v0 = ammo?.muzzleVelocity ?? 420;
+      const cosP = Math.cos(me.gunPitch ?? 0.2);
+      const sinP = Math.sin(me.gunPitch ?? 0.2);
+      const vx = Math.cos(me.turretYaw ?? 0) * cosP * v0;
+      const vy = sinP * v0;
+      const vz = Math.sin(me.turretYaw ?? 0) * cosP * v0;
+      const posAttr = state.spgArcLine.geometry.getAttribute("position");
+      const totalT = Math.max(0.6, Math.min(5.0, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * 9.81 * 2.2))) / 9.81));
+      for (let i = 0; i < 24; i++) {
+        const t = (i / 23) * totalT;
+        posAttr.setXYZ(i, me.position.x + vx * t, Math.max(0.1, 2.2 + vy * t - 0.5 * 9.81 * t * t), me.position.z + vz * t);
+      }
+      posAttr.needsUpdate = true;
+      state.spgArcLine.visible = true;
+    } else {
+      state.spgArcLine.visible = false;
     }
 
     const activePings = new Set();

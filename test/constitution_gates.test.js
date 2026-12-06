@@ -528,6 +528,44 @@ test("PE §1: Hull-down cover behind low obstacle redirects hull hit to turret w
   assert.ok(hit.hitLocation.startsWith("turret-"), "Hull hit must redirect to turret");
 });
 
+test("Anayasa §4.1: SPG smoke barrage shell deploys 22m smoke screen that blocks enemy LoS", async () => {
+  const { vehicles, ammunition } = await loadGameData();
+  const spgTpl = vehicles.find(v => v.class === "spg");
+  const enemyTpl = vehicles.find(v => v.class !== "spg");
+  assert.ok(spgTpl && enemyTpl);
+  const sim = new MatchSimulation({
+    vehicles: [spgTpl, enemyTpl],
+    ammunition,
+    map: { id: "spg-smoke-test", size: { width: 800, height: 800 }, obstacles: [], capturePoints: [] },
+    seed: 99
+  });
+  const list = [...sim.vehicles.values()];
+  const spg = list[0];
+  const enemy = list[1];
+  spg.team = "allies";
+  enemy.team = "axis";
+  spg.position = { x: 0, y: 0, z: 0 };
+  enemy.position = { x: 260, y: 0, z: 0 };
+  spg.spawnProtectionTimer = 0;
+  enemy.spawnProtectionTimer = 0;
+
+  assert.equal(spg.smokeBarrageCharges, 2);
+  sim.setControl(spg.id, { smokeBarrage: true, aimYaw: 0, aimPitch: -0.03 });
+  const events = [];
+  for (let i = 0; i < 90; i++) events.push(...sim.step());
+  const deployed = events.find(e => e.type === "smoke_barrage_deployed");
+  assert.ok(deployed, "SPG smoke barrage shell must deploy a smoke cloud on impact");
+  assert.equal(spg.smokeBarrageCharges, 1);
+  assert.ok(sim.smokeClouds.some(c => c.radius >= 22), "Deployed smoke cloud must have >= 22m radius");
+  const losBlocked = !hasLineOfSight(
+    { x: deployed.position.x - 40, y: 1.5, z: deployed.position.z },
+    { x: deployed.position.x + 40, y: 1.5, z: deployed.position.z },
+    [],
+    sim.smokeClouds
+  );
+  assert.equal(losBlocked, true, "Deployed SPG smoke screen must block LoS");
+});
+
 
 
 
