@@ -87,6 +87,7 @@ export class MatchSimulation {
     this.projectiles = [];
     this.smokeClouds = [];
     this.craters = [];
+    this.drones = [];
     this.pings = [];
     this.counterBattery = [];
     this.recentEvents = [];
@@ -94,6 +95,7 @@ export class MatchSimulation {
     this.controls = new Map();
     this.nextProjectileId = 1;
     this.nextSmokeId = 1;
+    this.nextDroneId = 1;
     this.nextPingId = 1;
     this.windVector = { ...windVector };
 
@@ -141,6 +143,9 @@ export class MatchSimulation {
       extinguisherCharges: 2,
       smokeCharges: 2,
       smokeCooldown: 0,
+      droneCharges: 2,
+      droneCooldown: 0,
+      lwrWarning: false,
       coaxCooldown: 0,
       aps: v.aps ? { ...v.aps } : null,
       apsReadyCharges: v.aps?.charges ?? 0,
@@ -285,6 +290,7 @@ export class MatchSimulation {
     this.projectiles = [];
     this.smokeClouds = [];
     this.craters = [];
+    this.drones = [];
     this.pings = [];
     this.counterBattery = [];
     this.recentEvents = [];
@@ -343,7 +349,8 @@ export class MatchSimulation {
       extinguish: Boolean(input.extinguish),
       recover: Boolean(input.recover),
       smoke: Boolean(input.smoke),
-      coaxFire: Boolean(input.coaxFire)
+      coaxFire: Boolean(input.coaxFire),
+      launchDrone: Boolean(input.launchDrone)
     };
     this.controls.set(vehicleId, clamped);
     return true;
@@ -419,6 +426,33 @@ export class MatchSimulation {
     this.pings = this.pings.filter(p => { p.ttl -= dt; return p.ttl > 0; });
     this.counterBattery = this.counterBattery.filter(cb => { cb.ttl -= dt; return cb.ttl > 0; });
 
+    // İHA / Keşif Dronları güncellemesi ve ECM Elektronik Harp (Anayasa §4.3)
+    const activeDrones = [];
+    for (const d of this.drones) {
+      d.ttl -= dt;
+      if (d.ttl <= 0 || d.hp <= 0) continue;
+
+      let jammed = false;
+      for (const v of this.vehicles.values()) {
+        if (!v.alive || v.team === d.team) continue;
+        if (v.capabilities?.includes("ECM_JAMMER")) {
+          const dist = Math.hypot(v.position.x - d.position.x, v.position.z - d.position.z);
+          if (dist <= 48) {
+            jammed = true;
+            break;
+          }
+        }
+      }
+      d.jammed = jammed;
+      // ECM karıştırması altındaki İHA sürüklenir
+      const yawDrift = jammed ? 1.8 * dt : 0.22 * dt;
+      d.yaw = normalizeAngle(d.yaw + yawDrift);
+      d.position.x = clamp(d.position.x + Math.cos(d.yaw) * d.speed * dt, -halfW, halfW);
+      d.position.z = clamp(d.position.z + Math.sin(d.yaw) * d.speed * dt, -halfD, halfD);
+      activeDrones.push(d);
+    }
+    this.drones = activeDrones;
+
     for (const v of this.vehicles.values()) {
       if (!v.alive) {
         v.respawnTimer -= dt;
@@ -489,7 +523,31 @@ export class MatchSimulation {
       }
 
       if (v.smokeCooldown > 0) v.smokeCooldown = Math.max(0, v.smokeCooldown - dt);
+      if (v.droneCooldown > 0) v.droneCooldown = Math.max(0, v.droneCooldown - dt);
       if (v.apsCooldown > 0) v.apsCooldown = Math.max(0, v.apsCooldown - dt);
+
+      // LWR İkazı: Etkin düşman İHA tarafından işaretleniyor mu?
+      v.lwrWarning = this.drones.some(
+        d => !d.jammed && d.team !== v.team && Math.hypot(d.position.x - v.position.x, d.position.z - v.position.z) <= 120
+      );
+
+      if (ctrl.launchDrone && v.droneCharges > 0 && v.droneCooldown <= 0) {
+        v.droneCharges -= 1;
+        v.droneCooldown = 8.0;
+        const drone = {
+          id: `drone-${this.nextDroneId++}`,
+          ownerId: v.id,
+          team: v.team,
+          position: { x: v.position.x, y: 28, z: v.position.z },
+          yaw: v.turretYaw,
+          speed: 22,
+          ttl: 25.0,
+          hp: 30,
+          jammed: false
+        };
+        this.drones.push(drone);
+        events.push({ type: "drone_launched", tick: this.tick, ownerId: v.id, droneId: drone.id, team: v.team });
+      }
       if (ctrl.smoke && v.smokeCharges > 0 && v.smokeCooldown <= 0) {
         v.smokeCharges -= 1;
         v.smokeCooldown = 6.0;
@@ -651,6 +709,22 @@ export class MatchSimulation {
               apsClass: target.aps.class,
               position: { ...next }
             });
+            hit = true;
+            break;
+          }
+        }
+      }
+
+      // Mermi vs İHA hava önleme kontrolü
+      if (!hit) {
+        for (const d of this.drones) {
+          if (d.team === proj.team || d.hp <= 0) continue;
+          const dist3d = Math.hypot(next.x - d.position.x, next.y - d.position.y, next.z - d.position.z);
+          if (dist3d <= 5.0) {
+            d.hp = 0;
+            const shooter = this.vehicles.get(proj.shooterId);
+            if (shooter) shooter.score += 50;
+            events.push({ type: "drone_destroyed", tick: this.tick, shooterId: proj.shooterId, droneId: d.id, position: { ...d.position } });
             hit = true;
             break;
           }
@@ -1176,8 +1250,13 @@ export class MatchSimulation {
     const visibleVehicles = viewerTeam
       ? allVehicles.filter(v => {
           if (v.team === viewerTeam) return true;
-          return allVehicles.some(
+          const spottedByAlly = allVehicles.some(
             ally => ally.alive && ally.team === viewerTeam && hasLineOfSight(ally.position, v.position, obstacles, this.smokeClouds)
+          );
+          if (spottedByAlly) return true;
+          // Etkin (jammed olmayan) dost İHA 120m içindeki hedefleri görür
+          return this.drones.some(
+            d => !d.jammed && d.team === viewerTeam && Math.hypot(d.position.x - v.position.x, d.position.z - v.position.z) <= 120
           );
         })
       : allVehicles;
@@ -1215,6 +1294,8 @@ export class MatchSimulation {
         fireTicks: v.fireTicks,
         extinguisherCharges: v.extinguisherCharges,
         smokeCharges: v.smokeCharges,
+        droneCharges: v.droneCharges,
+        lwrWarning: v.lwrWarning,
         apsReadyCharges: v.apsReadyCharges,
         capabilities: v.capabilities,
         br: v.br,
@@ -1241,6 +1322,7 @@ export class MatchSimulation {
       })),
       smokeClouds: this.smokeClouds,
       craters: this.craters,
+      drones: this.drones,
       pings: viewerTeam ? this.pings.filter(p => p.team === viewerTeam) : this.pings,
       counterBattery: viewerTeam ? this.counterBattery.filter(cb => cb.team === viewerTeam) : this.counterBattery,
       events: this.recentEvents,

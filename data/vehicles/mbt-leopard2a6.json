@@ -6,7 +6,7 @@
   "br": 11.7,
   "class": "mbt",
   "team": "axis",
-  "capabilities": ["STAB_2AXIS", "LRF", "BALLISTIC_COMP_LEAD", "FLIR_THERMAL", "APS_HARD", "LWR"],
+  "capabilities": ["STAB_2AXIS", "LRF", "BALLISTIC_COMP_LEAD", "FLIR_THERMAL", "APS_HARD", "LWR", "ECM_JAMMER"],
   "aps": {
     "class": "trophy",
     "maxSpeedMps": 1200,

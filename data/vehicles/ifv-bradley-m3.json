@@ -6,7 +6,7 @@
   "br": 10.0,
   "class": "ifv",
   "team": "allies",
-  "capabilities": ["STAB_2AXIS", "LRF", "FLIR_THERMAL", "SACLOS", "LWR"],
+  "capabilities": ["STAB_2AXIS", "LRF", "FLIR_THERMAL", "SACLOS", "LWR", "ECM_JAMMER"],
   "position": { "x": -150, "y": 0, "z": 25 },
   "forward": { "x": 1, "y": 0, "z": 0 },
   "dimensions": {
