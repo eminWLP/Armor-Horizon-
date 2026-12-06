@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 12 — B-132, B-135, B-136] — 2026-12-06
+- B-132: `CrewSkills` (`loader`, `driver`, `repair`, `keen_vision` 0..=5 seviyeleri ve deterministik çarpanlar) eklendi.
+- B-135: `MatchSim::measure_range_m` ve `SimConfig::rangefinder_enabled` (LRF `3000 m`, optik `800 m`) eklendi.
+- B-136: `SimConfig::crew_replacement_enabled` ve `CREW_REPLACEMENT_DELAY_S = 20.0` ile duran araçta yedek mürettebat değişimi eklendi.
+
 ## [Döngü 11 — B-131, B-133, B-134] — 2026-12-06
 - B-131: `crates/sim/src/progression.rs` (`ProgressionConfig`, `TECH_TREE`, `PlayerProfile`, `paid_items_allowed = false`) eklendi.
 - B-133: `SimConfig::blowout_panels_enabled` ile ventilasyon panelli araçlarda mühimmat yangını dışa yönlendirilip araç hayatta tutulur (`8.0s` yükleme cezası).

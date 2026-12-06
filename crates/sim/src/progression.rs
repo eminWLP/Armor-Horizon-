@@ -122,6 +122,33 @@ impl PlayerProfile {
     }
 }
 
+/// Mürettebat beceri ve perk seviyeleri (0..=5) (B-132).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CrewSkills {
+    pub loader_level: u8,
+    pub driver_level: u8,
+    pub repair_level: u8,
+    pub keen_vision_level: u8,
+}
+
+impl CrewSkills {
+    pub fn reload_multiplier(&self) -> f64 {
+        1.0 - f64::from(self.loader_level.min(5)) * 0.03
+    }
+
+    pub fn mobility_multiplier(&self) -> f64 {
+        1.0 + f64::from(self.driver_level.min(5)) * 0.025
+    }
+
+    pub fn repair_speed_multiplier(&self) -> f64 {
+        1.0 + f64::from(self.repair_level.min(5)) * 0.05
+    }
+
+    pub fn spotting_multiplier(&self) -> f64 {
+        1.0 + f64::from(self.keen_vision_level.min(5)) * 0.03
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,5 +164,23 @@ mod tests {
         assert_eq!((c, x), (1400, 500));
         profile.unlock_node("vehicle-heavy-tank-tiger").expect("tiger açılmalı");
         assert!(profile.unlocked.contains("vehicle-heavy-tank-tiger"));
+    }
+
+    #[test]
+    fn b132_crew_skills_apply_deterministic_multipliers() {
+        let base = CrewSkills::default();
+        assert_eq!(base.reload_multiplier(), 1.0);
+        assert_eq!(base.mobility_multiplier(), 1.0);
+
+        let maxed = CrewSkills {
+            loader_level: 5,
+            driver_level: 5,
+            repair_level: 5,
+            keen_vision_level: 5,
+        };
+        assert!((maxed.reload_multiplier() - 0.85).abs() < 1e-9);
+        assert!((maxed.mobility_multiplier() - 1.125).abs() < 1e-9);
+        assert!((maxed.repair_speed_multiplier() - 1.25).abs() < 1e-9);
+        assert!((maxed.spotting_multiplier() - 1.15).abs() < 1e-9);
     }
 }

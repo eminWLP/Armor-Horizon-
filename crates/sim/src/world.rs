@@ -49,6 +49,8 @@ pub const REPAIR_COOLDOWN_AFTER_HIT_S: f64 = 5.0;
 pub const MAX_REPAIR_KITS: u32 = 3;
 /// B-108: Mürettebat otomatik iyileşme bekleme süresi (s).
 pub const CREW_HEAL_DELAY_S: f64 = 45.0;
+/// B-136: Yedek mürettebat değişim süresi (s).
+pub const CREW_REPLACEMENT_DELAY_S: f64 = 20.0;
 /// B-109: Takım isabet işaretleyici görünürlük süresi (s).
 pub const HIT_MARKER_TTL_S: f64 = 8.0;
 /// Her onarım aralığında modül başına onarılan oran.
@@ -141,6 +143,8 @@ pub struct SimConfig {
     pub blowout_panels_enabled: bool,
     pub camo_detection_enabled: bool,
     pub camo_visibility_multiplier: f64,
+    pub rangefinder_enabled: bool,
+    pub crew_replacement_enabled: bool,
 }
 
 impl Default for SimConfig {
@@ -160,6 +164,8 @@ impl Default for SimConfig {
             blowout_panels_enabled: true,
             camo_detection_enabled: true,
             camo_visibility_multiplier: 0.80,
+            rangefinder_enabled: true,
+            crew_replacement_enabled: true,
         }
     }
 }
@@ -371,6 +377,8 @@ pub struct VehicleState {
     pub drone_charges: u32,
     pub drone_cooldown: f64,
     pub lwr_warning: bool,
+    pub crew_replacement_charges: u32,
+    pub crew_replacement_timer: f64,
     pub last_aim_yaw: Option<f64>,
     pub aim_snap_count: u32,
     pub flagged_for_audit: bool,
@@ -466,6 +474,8 @@ impl VehicleState {
             },
             drone_cooldown: 0.0,
             lwr_warning: false,
+            crew_replacement_charges: 1,
+            crew_replacement_timer: 0.0,
             last_aim_yaw: None,
             aim_snap_count: 0,
             flagged_for_audit: false,
@@ -670,6 +680,8 @@ pub struct MatchSim {
     blowout_panels_enabled: bool,
     camo_detection_enabled: bool,
     camo_visibility_multiplier: f64,
+    rangefinder_enabled: bool,
+    crew_replacement_enabled: bool,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -742,6 +754,8 @@ impl MatchSim {
             blowout_panels_enabled: config.blowout_panels_enabled,
             camo_detection_enabled: config.camo_detection_enabled,
             camo_visibility_multiplier: config.camo_visibility_multiplier.clamp(0.2, 1.0),
+            rangefinder_enabled: config.rangefinder_enabled,
+            crew_replacement_enabled: config.crew_replacement_enabled,
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -1056,6 +1070,26 @@ impl MatchSim {
         self.replay.export_archive(self.seed, &self.map.id, self.state_digest())
     }
 
+    /// Menzil bulucu modülü ile hedef mesafesini ölçer (B-135).
+    pub fn measure_range_m(&self, shooter_id: &str, target_pos: Vec3) -> Option<f64> {
+        let shooter = self.vehicles.get(shooter_id)?;
+        let dist = shooter.position.horizontal_distance(target_pos);
+        if !dist.is_finite() {
+            return None;
+        }
+        let has_lrf = self.rangefinder_enabled
+            && shooter
+                .capabilities
+                .iter()
+                .any(|c| c == "LRF" || c == "RANGEFINDER");
+        let max_range = if has_lrf { 3000.0 } else { 800.0 };
+        if dist <= max_range {
+            Some(dist)
+        } else {
+            None
+        }
+    }
+
     pub fn tick(&self) -> u64 {
         self.tick
     }
@@ -1290,6 +1324,7 @@ impl MatchSim {
         let obstacles = &self.map.obstacles;
         let ammo = &self.ammo;
         let crew_heal_enabled = self.crew_heal_enabled;
+        let crew_replacement_enabled = self.crew_replacement_enabled;
         let mode_speed_mult = self.mode_preset.speed_multiplier();
         let mode_reload_mult = self.mode_preset.reload_multiplier();
         let Some(v) = self.vehicles.get_mut(id) else { return false };
@@ -1363,6 +1398,31 @@ impl MatchSim {
                         m.refresh();
                     }
                 }
+            }
+        }
+        if crew_replacement_enabled && v.crew_replacement_charges > 0 && v.speed.abs() < 0.5 {
+            let needs_replace = ["crew", "driver", "gunner"].iter().any(|role| {
+                v.modules
+                    .get(*role)
+                    .map_or(false, |m| m.state == DamageState::Destroyed)
+            });
+            if needs_replace {
+                v.crew_replacement_timer += dt;
+                if v.crew_replacement_timer >= CREW_REPLACEMENT_DELAY_S {
+                    for role in ["crew", "driver", "gunner"] {
+                        if let Some(m) = v.modules.get_mut(role) {
+                            if m.state == DamageState::Destroyed {
+                                m.health = (m.max_health * 0.50).max(1.0);
+                                m.refresh();
+                                break;
+                            }
+                        }
+                    }
+                    v.crew_replacement_charges -= 1;
+                    v.crew_replacement_timer = 0.0;
+                }
+            } else {
+                v.crew_replacement_timer = 0.0;
             }
         }
         if ctrl.repair
@@ -3171,5 +3231,39 @@ mod tests {
         sim.vehicles.get_mut("camo-enemy").expect("e").position = Vec3::new(180.0, 0.0, -180.0);
         let snap_seen = sim.snapshot(Viewer::Team(Team::Allies));
         assert!(snap_seen.vehicles.iter().any(|v| v.id == "camo-enemy"), "180m'deki düşman görünmeli");
+    }
+
+    #[test]
+    fn b135_rangefinder_module_extends_measurement_range_for_lrf_vehicles() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("mbt", "vehicle-mbt-m1a2-abrams", Team::Allies, SpawnOptions::default()).expect("mbt");
+        sim.spawn_vehicle("wwii", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("wwii");
+        sim.vehicles.get_mut("mbt").expect("mbt").position = Vec3::new(0.0, 0.0, 0.0);
+        sim.vehicles.get_mut("wwii").expect("wwii").position = Vec3::new(0.0, 0.0, 0.0);
+
+        let far_target = Vec3::new(1500.0, 0.0, 0.0);
+        assert!(sim.measure_range_m("mbt", far_target).is_some(), "LRF 1500m ölçebilmeli");
+        assert!(sim.measure_range_m("wwii", far_target).is_none(), "optik menzil bulucu 800m üzerini ölçememeli");
+    }
+
+    #[test]
+    fn b136_crew_replacement_restores_critical_crew_after_delay() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        {
+            let v = sim.vehicles.get_mut("a1").expect("a1");
+            if let Some(d) = v.modules.get_mut("crew") {
+                d.damage("crew", d.max_health + 50.0);
+            }
+            assert_eq!(v.modules.get("crew").map(|m| m.state), Some(DamageState::Destroyed));
+        }
+        for _ in 0..(21 * 30) {
+            sim.step();
+        }
+        let v = sim.vehicle("a1").expect("a1");
+        assert_ne!(v.modules.get("crew").map(|m| m.state), Some(DamageState::Destroyed));
+        assert_eq!(v.crew_replacement_charges, 0);
     }
 }

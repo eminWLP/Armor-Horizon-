@@ -20,6 +20,9 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-131 (Earn-Only Progression) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `credit_per_damage = 2`, `xp_per_kill = 250`, `paid_items_allowed = false` | `PlayerProfile` + `TECH_TREE` | Kullanıcı isterse oranları değiştirir |
 | B-133 (Blowout Panels) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `blowout_panels_enabled = true` | Cook-off dışa yönlendirme + `8.0s` yükleme cezası | Kullanıcı isterse bayrağı değiştirir |
 | B-134 (Camo Detection) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `camo_detection_enabled = true`, `camo_visibility_multiplier = 0.80` | `camo_hex` olan araçta tespit menzili `%80` | Kullanıcı isterse çarpanı değiştirir |
+| B-132 (Crew Skills) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `CrewSkills` (0..=5), +%3/-%3 kademeli | `reload/mobility/repair/spotting` çarpanları | Kullanıcı isterse oranları değiştirir |
+| B-135 (Rangefinder) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `rangefinder_enabled = true` | LRF `3000 m`, optik `800 m` menzil | Kullanıcı isterse sınırları değiştirir |
+| B-136 (Crew Replacement) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `crew_replacement_enabled = true`, `CREW_REPLACEMENT_DELAY_S = 20.0` | Yedek mürettebat 20 sn sonra `%50` can | Kullanıcı isterse süreyi değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______
