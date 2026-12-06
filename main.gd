@@ -103,14 +103,33 @@ func _build_world() -> void:
 	add_child(enemy_tank)
 
 	# Taktik siperler (Bunker)
-	for pos in [Vector3(-28.0, 2.0, -18.0), Vector3(28.0, 2.0, 18.0), Vector3(0.0, 2.0, -52.0)]:
-		var bunker := MeshInstance3D.new()
-		var b_mesh := BoxMesh.new()
-		b_mesh.size = Vector3(12.0, 4.0, 10.0)
-		bunker.mesh = b_mesh
-		bunker.material_override = shared_bunker_mat
-		bunker.position = pos
-		add_child(bunker)
+	# Harita engelleri JSON veri sözleşmesinden yüklenir (CONTRIBUTING.md)
+	var map_loaded := false
+	if FileAccess.file_exists("res://data/maps/wwii-test-range.json"):
+		var f := FileAccess.open("res://data/maps/wwii-test-range.json", FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY and parsed.has("obstacles"):
+				for obs in parsed.obstacles:
+					var pos: Dictionary = obs.position
+					var sz: Dictionary = obs.size
+					var obs_inst := MeshInstance3D.new()
+					var obs_mesh := BoxMesh.new()
+					obs_mesh.size = Vector3(float(sz.x), float(sz.y), float(sz.z))
+					obs_inst.mesh = obs_mesh
+					obs_inst.material_override = shared_bunker_mat
+					obs_inst.position = Vector3(float(pos.x), float(pos.y) + float(sz.y) * 0.5, float(pos.z))
+					add_child(obs_inst)
+				map_loaded = true
+	if not map_loaded:
+		for pos in [Vector3(-28.0, 2.0, -18.0), Vector3(28.0, 2.0, 18.0), Vector3(0.0, 2.0, -52.0)]:
+			var bunker := MeshInstance3D.new()
+			var b_mesh := BoxMesh.new()
+			b_mesh.size = Vector3(12.0, 4.0, 10.0)
+			bunker.mesh = b_mesh
+			bunker.material_override = shared_bunker_mat
+			bunker.position = pos
+			add_child(bunker)
 
 	# Merkez Ele Geçirme Bölgesi (B)
 	capture_ring = MeshInstance3D.new()

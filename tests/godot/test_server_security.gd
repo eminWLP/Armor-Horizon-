@@ -39,6 +39,9 @@ func _init() -> void:
 	}
 	assert(not server.validate_and_apply_input(101, zero_fwd, 1100), "Sıfır ileri vektörü reddedilmeli")
 
-	print("Godot headless security tests PASSED (4/4)")
+	# 5. Tüm harita ve varlık doğrulaması sunucu başlangıcında geçmiş olmalı
+	assert(server.loaded_assets >= 13, "Tüm harici veri dosyaları yüklenmiş olmalı")
+
+	print("Godot headless security tests PASSED (5/5)")
 	server.free()
 	quit(0)
