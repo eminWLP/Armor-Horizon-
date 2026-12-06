@@ -273,22 +273,41 @@ function createTankMesh(v) {
   const turretPivot = new THREE.Group();
   turretPivot.position.y = dim.hullHeight * 0.95;
 
-  const turret = new THREE.Mesh(
-    new THREE.CylinderGeometry(dim.turretRadius * 0.88, dim.turretRadius, dim.turretHeight, 12),
-    hullMat
-  );
+  const turretGeo = (v.class === "mbt" || v.class === "heavy-tank" || v.class === "spg")
+    ? new THREE.BoxGeometry(dim.turretRadius * 1.9, dim.turretHeight, dim.turretRadius * 1.75)
+    : new THREE.CylinderGeometry(dim.turretRadius * 0.88, dim.turretRadius, dim.turretHeight, 12);
+  const turret = new THREE.Mesh(turretGeo, hullMat);
   turret.position.y = dim.turretHeight * 0.45;
   turret.castShadow = true;
   turretPivot.add(turret);
 
+  // Komutan kupolası / Sınıf detayı
+  const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.25, 8), hullMat);
+  cupola.position.set(-0.3, dim.turretHeight + 0.1, -0.35);
+  turretPivot.add(cupola);
+
+  if (v.class === "ifv") {
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.38), trackMat);
+    pod.position.set(0, dim.turretHeight * 0.55, dim.turretRadius * 0.95);
+    turretPivot.add(pod);
+  }
+
   const gunPivot = new THREE.Group();
   gunPivot.position.set(dim.turretRadius * 0.7, dim.turretHeight * 0.45, 0);
 
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, dim.barrelLength, 8), hullMat);
+  const barrelRadius = v.class === "spaag" ? 0.06 : v.class === "spg" ? 0.18 : 0.11;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius * 1.25, dim.barrelLength, 8), hullMat);
   barrel.rotation.z = -Math.PI / 2;
   barrel.position.x = dim.barrelLength * 0.5;
   barrel.castShadow = true;
   gunPivot.add(barrel);
+
+  if (v.class === "spaag") {
+    const barrel2 = new THREE.Mesh(new THREE.CylinderGeometry(barrelRadius, barrelRadius * 1.25, dim.barrelLength, 8), hullMat);
+    barrel2.rotation.z = -Math.PI / 2;
+    barrel2.position.set(dim.barrelLength * 0.5, 0, 0.28);
+    gunPivot.add(barrel2);
+  }
 
   turretPivot.add(gunPivot);
   root.add(turretPivot);
@@ -385,7 +404,15 @@ function handleServerEvents(events) {
         if (ev.ricochet) showHitBanner("RICOCHET", "warn");
         else if (ev.penetrated) showHitBanner(`PENETRATION (${ev.hitLocation}) +25`, "ok");
         else showHitBanner("NON-PENETRATION", "warn");
+      } else if (ev.targetId === state.playerId && ev.shooterPosition) {
+        showIncomingHitDirection(myPos, state.aimYaw, ev.shooterPosition);
       }
+    } else if (ev.type === "mission_kill" && ev.shooterId === state.playerId) {
+      showHitBanner(`MODÜL FELCİ (${ev.module.toUpperCase()}) +35`, "ok");
+    } else if (ev.type === "armor_blocked" && ev.targetId === state.playerId) {
+      showHitBanner("ZIRH DUVARI (BLOCKED) +15", "ok");
+    } else if (ev.type === "capture_assist" && ev.vehicleId === state.playerId) {
+      showHitBanner("BÖLGE ELE GEÇİRİLDİ +100", "ok");
     } else if (ev.type === "terrain_hit") {
       spawnBurst(ev.position, 0x8b7d6b, 8, 9);
     } else if (ev.type === "cookoff_start") {
@@ -417,6 +444,18 @@ function showHitBanner(text, tone) {
   el.className = `hit-banner ${tone}`;
   clearTimeout(hitBannerTimer);
   hitBannerTimer = setTimeout(() => el.classList.add("hidden"), 1800);
+}
+
+let hitArcTimer = null;
+function showIncomingHitDirection(myPos, viewYaw, shooterPos) {
+  const el = document.getElementById("hit-dir-arc");
+  if (!el) return;
+  const bearing = Math.atan2(shooterPos.z - myPos.z, shooterPos.x - myPos.x);
+  const relDeg = ((bearing - viewYaw) * 180) / Math.PI;
+  el.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+  el.classList.remove("hidden");
+  clearTimeout(hitArcTimer);
+  hitArcTimer = setTimeout(() => el.classList.add("hidden"), 1100);
 }
 
 // --- Hangar ve Zırh Koruma Analizörü ---
@@ -844,8 +883,29 @@ function updateHUD(snap) {
       angleEl.textContent = `AÇI: ${Math.round(relAngle)}° · ÖN ZIRH: ~${effFront} mm${optimal ? " [OPTİMAL]" : ""}`;
       angleEl.className = `angle-gauge ${optimal ? "optimal" : ""}`;
     }
+    const wasHidden = document.getElementById("respawn-overlay").classList.contains("hidden");
     document.getElementById("respawn-overlay").classList.toggle("hidden", me.alive);
     document.getElementById("respawn-timer").textContent = me.respawnTimer.toFixed(1);
+    if (!me.alive && wasHidden) {
+      document.exitPointerLock?.();
+      const lineupEl = document.getElementById("respawn-lineup");
+      if (lineupEl) {
+        const eraVehicles = state.catalog.vehicles.filter(v => (v.period ?? "WWII") === state.selectedEra);
+        lineupEl.innerHTML = "";
+        for (const v of eraVehicles) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `lineup-btn ${v.name === me.name ? "selected" : ""}`;
+          btn.textContent = v.name;
+          btn.addEventListener("click", () => {
+            lineupEl.querySelectorAll(".lineup-btn").forEach(b => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            state.ws?.send(JSON.stringify({ type: "select_respawn", vehicleTemplateId: v.id }));
+          });
+          lineupEl.appendChild(btn);
+        }
+      }
+    }
     const aarEl = document.getElementById("aar-xray");
     if (!me.alive && aarEl) {
       aarEl.innerHTML = (me.hitHistory ?? []).map(h =>
