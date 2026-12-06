@@ -23,6 +23,63 @@ use sim::{Control, MatchSim, SimConfig, SpawnOptions, Viewer, WeatherPreset};
 
 /// IP başına azami eşzamanlı bağlantı.
 pub const MAX_CONNECTIONS_PER_IP: usize = 8;
+/// `/api/client-error` azami gövde boyutu (bayt).
+pub const MAX_CLIENT_ERROR_BYTES: usize = 1024;
+/// `/api/client-error` IP başına dakikalık azami istek sayısı.
+pub const CLIENT_ERROR_RATE_LIMIT_PER_MIN: usize = 10;
+
+/// Bağlanılan port ve `ALLOWED_ORIGINS` ortam değişkeninden izinli origin listesini üretir.
+pub fn allowed_origins_for_port(port: u16) -> Vec<String> {
+    if let Ok(raw) = std::env::var("ALLOWED_ORIGINS") {
+        let parsed: Vec<String> = raw
+            .split(',')
+            .map(|s| s.trim().trim_end_matches('/').to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !parsed.is_empty() {
+            return parsed;
+        }
+    }
+    vec![
+        format!("http://127.0.0.1:{port}"),
+        format!("http://localhost:{port}"),
+    ]
+}
+
+/// Ham HTTP başlıklarından belirtilen başlık değerini (büyük/küçük harf duyarsız) okur.
+pub fn extract_header<'a>(raw_http: &'a str, name: &str) -> Option<&'a str> {
+    for line in raw_http.lines().skip(1) {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some((k, v)) = trimmed.split_once(':') {
+            if k.trim().eq_ignore_ascii_case(name) {
+                return Some(v.trim());
+            }
+        }
+    }
+    None
+}
+
+/// Origin başlığının izinli listede olup olmadığını denetler (`None` başlığı olmayan araçlar için `true`).
+pub fn is_origin_allowed(origin: Option<&str>, allowed: &[String]) -> bool {
+    match origin {
+        None => true,
+        Some(o) => {
+            let norm = o.trim().trim_end_matches('/').to_ascii_lowercase();
+            !norm.is_empty() && allowed.iter().any(|a| a == &norm)
+        }
+    }
+}
+
+/// İstemci hata metnindeki satır sonu ve kontrol karakterlerini temizler.
+pub fn sanitize_client_error(raw: &str) -> String {
+    raw.chars()
+        .map(|c| if c == '\r' || c == '\n' || c.is_control() { ' ' } else { c })
+        .take(256)
+        .collect()
+}
 
 /// İstemciden gelen WebSocket JSON mesajları (legacy `src/server.js` protokolüyle uyumlu).
 #[derive(Debug, Deserialize)]
@@ -130,6 +187,7 @@ pub struct ServerState {
     clients: BTreeMap<u64, ClientHandle>,
     next_client_id: u64,
     client_errors: Vec<String>,
+    client_error_rates: BTreeMap<IpAddr, (Instant, usize)>,
 }
 
 impl ServerState {
@@ -147,6 +205,7 @@ impl ServerState {
             clients: BTreeMap::new(),
             next_client_id: 1,
             client_errors: Vec::new(),
+            client_error_rates: BTreeMap::new(),
         })
     }
 
@@ -254,16 +313,28 @@ fn era_label(era: Era) -> &'static str {
     }
 }
 
+fn csrf_ok(origin: Option<&str>, x_armor_client: Option<&str>, allowed_origins: &[String]) -> bool {
+    let has_header = x_armor_client.map_or(false, |v| !v.trim().is_empty());
+    has_header && is_origin_allowed(origin, allowed_origins)
+}
+
 fn handle_http_request(
     method: &str,
     full_path: &str,
     req_body: &str,
+    ip: IpAddr,
+    origin: Option<&str>,
+    x_armor_client: Option<&str>,
+    allowed_origins: &[String],
     repo_root: &Path,
     state: &Arc<Mutex<ServerState>>,
 ) -> (u16, &'static str, Vec<u8>) {
     let (path, query) = full_path.split_once('?').unwrap_or((full_path, ""));
 
     if method == "POST" && path == "/api/reset" {
+        if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
+        }
         let requested_map = query
             .split('&')
             .find_map(|kv| kv.strip_prefix("map="))
@@ -297,6 +368,9 @@ fn handle_http_request(
     }
 
     if method == "POST" && path == "/api/matchmaker/enqueue" {
+        if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
+        }
         let Ok(body) = serde_json::from_str::<EnqueueBody>(req_body.trim()) else {
             return (400, "application/json", b"{\"ok\":false,\"error\":\"invalid_json\"}".to_vec());
         };
@@ -327,6 +401,9 @@ fn handle_http_request(
     }
 
     if method == "POST" && path == "/api/matchmaker/form" {
+        if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
+        }
         if let Ok(mut guard) = state.lock() {
             let now_ms = now_epoch_ms();
             let plan = guard
@@ -354,8 +431,21 @@ fn handle_http_request(
     }
 
     if method == "POST" && path == "/api/client-error" {
+        if req_body.len() > MAX_CLIENT_ERROR_BYTES {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"payload too large\"}".to_vec());
+        }
         if let Ok(mut guard) = state.lock() {
-            let entry: String = req_body.chars().take(256).collect();
+            let now = Instant::now();
+            let entry_rate = guard.client_error_rates.entry(ip).or_insert((now, 0));
+            if now.duration_since(entry_rate.0) >= Duration::from_secs(60) {
+                *entry_rate = (now, 0);
+            }
+            if entry_rate.1 >= CLIENT_ERROR_RATE_LIMIT_PER_MIN {
+                return (429, "application/json", b"{\"ok\":false,\"error\":\"rate limit exceeded\"}".to_vec());
+            }
+            entry_rate.1 += 1;
+
+            let entry = sanitize_client_error(req_body);
             if guard.client_errors.len() >= 64 {
                 guard.client_errors.remove(0);
             }
@@ -684,7 +774,15 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
     }
 }
 
-fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, state: Arc<Mutex<ServerState>>) {
+fn handle_connection(
+    mut stream: TcpStream,
+    ip: IpAddr,
+    allowed_origins: Vec<String>,
+    repo_root: PathBuf,
+    state: Arc<Mutex<ServerState>>,
+) {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let mut header_buf = Vec::with_capacity(1024);
     let mut tmp = [0u8; 2048];
     let mut initial_rest: Vec<u8>;
@@ -720,7 +818,18 @@ fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, stat
     }
 
     let req_str = String::from_utf8_lossy(&header_buf);
+    let origin = extract_header(&req_str, "Origin");
+    let x_armor_client = extract_header(&req_str, "X-Armor-Client");
     if let Some(ws_key) = extract_websocket_key(&req_str) {
+        if !is_origin_allowed(origin, &allowed_origins) {
+            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+            let _ = stream.flush();
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+            if let Ok(mut guard) = state.lock() {
+                guard.release_ip(ip);
+            }
+            return;
+        }
         let resp = format_upgrade_response(&ws_key);
         if stream.write_all(resp.as_bytes()).is_err() {
             if let Ok(mut guard) = state.lock() {
@@ -817,7 +926,17 @@ fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, stat
         &initial_rest[..]
     };
     let req_body = String::from_utf8_lossy(body_slice);
-    let (status, ctype, body) = handle_http_request(method, path, &req_body, &repo_root, &state);
+    let (status, ctype, body) = handle_http_request(
+        method,
+        path,
+        &req_body,
+        ip,
+        origin,
+        x_armor_client,
+        &allowed_origins,
+        &repo_root,
+        &state,
+    );
     let reason = match status {
         200 => "OK",
         400 => "Bad Request",
@@ -825,6 +944,7 @@ fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, stat
         404 => "Not Found",
         405 => "Method Not Allowed",
         409 => "Conflict",
+        429 => "Too Many Requests",
         _ => "Error",
     };
     let header = format!(
@@ -888,6 +1008,7 @@ pub fn start_server(
         }
     });
 
+    let allowed_origins = allowed_origins_for_port(local_addr.port());
     thread::spawn(move || {
         while !stop_flag.load(Ordering::Relaxed) {
             match listener.accept() {
@@ -898,8 +1019,9 @@ pub fn start_server(
                         continue;
                     }
                     let root = repo_root.clone();
+                    let origins = allowed_origins.clone();
                     let st = Arc::clone(&state);
-                    thread::spawn(move || handle_connection(stream, ip, root, st));
+                    thread::spawn(move || handle_connection(stream, ip, origins, root, st));
                 }
                 Err(ref e) if e.kind() == ErrorKind::WouldBlock => {
                     thread::sleep(Duration::from_millis(5));

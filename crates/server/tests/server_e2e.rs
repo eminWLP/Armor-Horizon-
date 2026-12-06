@@ -183,7 +183,7 @@ fn pvs_weather_hides_distant_enemy_and_http_reset_federation_e2e() {
     // POST /api/reset
     {
         let mut rst = TcpStream::connect(addr).expect("reset bağlantısı kurulmalı");
-        rst.write_all(b"POST /api/reset HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        rst.write_all(b"POST /api/reset HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: rust-e2e\r\nContent-Length: 0\r\n\r\n")
             .expect("reset isteği yazılmalı");
         let mut raw = String::new();
         let _ = rst.read_to_string(&mut raw);
@@ -207,7 +207,7 @@ fn matchmaker_and_telemetry_http_e2e() {
     for (pid, br) in [("p-alpha", 11.7), ("p-bravo", 11.7)] {
         let body = format!(r#"{{"playerId":"{pid}","br":{br}}}"#);
         let req = format!(
-            "POST /api/matchmaker/enqueue HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            "POST /api/matchmaker/enqueue HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: rust-e2e\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
             body.len(),
             body
         );
@@ -240,7 +240,7 @@ fn matchmaker_and_telemetry_http_e2e() {
 
     {
         let mut fm = TcpStream::connect(addr).expect("form bağlantısı");
-        fm.write_all(b"POST /api/matchmaker/form HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        fm.write_all(b"POST /api/matchmaker/form HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: rust-e2e\r\nContent-Length: 0\r\n\r\n")
             .expect("form yazılmalı");
         let mut raw = String::new();
         let _ = fm.read_to_string(&mut raw);
@@ -275,7 +275,7 @@ fn leaderboard_and_map_switch_http_e2e() {
 
     {
         let mut rst = TcpStream::connect(addr).expect("harita değişim bağlantısı");
-        rst.write_all(b"POST /api/reset?map=map-fulda-frontline HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        rst.write_all(b"POST /api/reset?map=map-fulda-frontline HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: rust-e2e\r\nContent-Length: 0\r\n\r\n")
             .expect("reset map isteği");
         let mut raw = String::new();
         let _ = rst.read_to_string(&mut raw);
@@ -285,7 +285,7 @@ fn leaderboard_and_map_switch_http_e2e() {
 
     {
         let mut bad = TcpStream::connect(addr).expect("geçersiz harita bağlantısı");
-        bad.write_all(b"POST /api/reset?map=no-such-map HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        bad.write_all(b"POST /api/reset?map=no-such-map HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: rust-e2e\r\nContent-Length: 0\r\n\r\n")
             .expect("geçersiz harita isteği");
         let mut raw = String::new();
         let _ = bad.read_to_string(&mut raw);
@@ -347,6 +347,139 @@ fn websocket_select_respawn_and_ping_target_id_e2e() {
         std::thread::sleep(Duration::from_millis(25));
     }
     assert!(found_pending, "select_respawn sonrası pending_respawn_template atanmalı");
+
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn s1_websocket_rejects_foreign_origin_and_accepts_localhost_origin() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. Yabancı Origin -> 403 Forbidden
+    {
+        let mut ws = TcpStream::connect(addr).expect("tcp bağlantısı");
+        let req = "GET / HTTP/1.1\r\nHost: localhost\r\nOrigin: http://evil.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+        ws.write_all(req.as_bytes()).expect("upgrade yazılmalı");
+        let mut raw = String::new();
+        let _ = ws.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"), "yabancı Origin 403 dönmeli: {raw}");
+    }
+
+    // 2. İzinli localhost:<port> Origin -> 101 Switching Protocols
+    {
+        let mut ws = TcpStream::connect(addr).expect("tcp bağlantısı");
+        let req = format!(
+            "GET / HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost:{}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+            addr.port()
+        );
+        ws.write_all(req.as_bytes()).expect("upgrade yazılmalı");
+        let headers = read_until_double_crlf(&mut ws);
+        assert!(headers.starts_with("HTTP/1.1 101 Switching Protocols"), "izinli Origin 101 dönmeli: {headers}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn s2_csrf_blocks_simple_post_and_foreign_origin_on_reset_and_matchmaker() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. X-Armor-Client olmadan POST /api/reset -> 403
+    {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        s.write_all(b"POST /api/reset HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+            .expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"), "başlıksız reset 403 dönmeli: {raw}");
+    }
+
+    // 2. X-Armor-Client olmadan POST /api/matchmaker/enqueue -> 403
+    {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = r#"{"playerId":"p1","br":8.0}"#;
+        let req = format!(
+            "POST /api/matchmaker/enqueue HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"), "başlıksız enqueue 403 dönmeli: {raw}");
+    }
+
+    // 3. Yabancı Origin + X-Armor-Client -> 403
+    {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        s.write_all(b"POST /api/reset HTTP/1.1\r\nHost: localhost\r\nOrigin: http://evil.example\r\nX-Armor-Client: fake\r\nContent-Length: 0\r\n\r\n")
+            .expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"), "yabancı Origin 403 dönmeli: {raw}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn s3_client_error_enforces_size_rate_limit_and_sanitizes_newlines() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. Boyut sınırı (> 1024 bayt) -> 400
+    {
+        let big = "a".repeat(1200);
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let req = format!(
+            "POST /api/client-error HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{}",
+            big.len(),
+            big
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 400 Bad Request"), "büyük gövde 400 dönmeli: {raw}");
+    }
+
+    // 2. Satır sonu temizliği + hız sınırı (10/dk sonrası 11. istek 429)
+    for i in 0..11 {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = format!("err-{i}\r\nINJECTED");
+        let req = format!(
+            "POST /api/client-error HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        if i < 10 {
+            assert!(raw.starts_with("HTTP/1.1 200 OK"), "ilk 10 istek 200 dönmeli ({i}): {raw}");
+        } else {
+            assert!(raw.starts_with("HTTP/1.1 429 Too Many Requests"), "11. istek 429 dönmeli: {raw}");
+        }
+    }
+
+    let sanitized = server::sanitize_client_error("line1\r\nline2\x07");
+    assert!(!sanitized.contains('\r') && !sanitized.contains('\n') && !sanitized.contains('\x07'));
 
     stop.store(true, Ordering::Relaxed);
 }

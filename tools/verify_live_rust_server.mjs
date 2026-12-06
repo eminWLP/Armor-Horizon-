@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import http from "node:http";
 import path from "node:path";
+
+function httpRequest(url, { method = "GET", headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(url, { method, headers, agent: false }, res => {
+      const chunks = [];
+      res.on("data", c => chunks.push(c));
+      res.on("end", () => {
+        resolve({
+          status: res.statusCode ?? 0,
+          headers: res.headers,
+          buffer: Buffer.concat(chunks),
+          text() {
+            return this.buffer.toString("utf8");
+          },
+          json() {
+            return JSON.parse(this.text());
+          }
+        });
+      });
+    });
+    req.on("error", reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+}
 
 // Silme Kapısı #2: Canlı Rust sunucusu + public/ istemci protokol akışı E2E doğrulaması.
 execFileSync("cargo", ["build", "-p", "server", "--locked"], { stdio: "inherit" });
@@ -29,35 +55,32 @@ try {
 
   // 1. Statik dosyalar ve HTTP API doğrulaması
   const base = `http://127.0.0.1:${port}`;
-  const closeHdr = { headers: { connection: "close" } };
-  const health = await fetch(`${base}/health`, closeHdr).then(r => r.json());
+  const health = (await httpRequest(`${base}/health`)).json();
   assert.equal(health.status, "ok");
   assert.equal(health.engine, "rust-server");
 
-  const indexHtml = await fetch(`${base}/`, closeHdr).then(r => r.text());
+  const indexHtml = (await httpRequest(`${base}/`)).text();
   assert.ok(indexHtml.includes("Armor Horizon"), "index.html yüklenmeli");
 
-  const gameJs = await fetch(`${base}/game.js`, closeHdr).then(r => r.text());
+  const gameJs = (await httpRequest(`${base}/game.js`)).text();
   assert.ok(gameJs.includes("select_respawn"), "public/game.js sunulmalı");
 
-  const wasmRes = await fetch(`${base}/wasm/ballistics.wasm`, closeHdr);
+  const wasmRes = await httpRequest(`${base}/wasm/ballistics.wasm`);
   assert.equal(wasmRes.status, 200);
-  assert.ok(wasmRes.headers.get("content-type")?.includes("application/wasm"));
-  const wasmBytes = await wasmRes.arrayBuffer();
-  assert.ok(wasmBytes.byteLength > 1000);
+  assert.ok(String(wasmRes.headers["content-type"]).includes("application/wasm"));
+  assert.ok(wasmRes.buffer.byteLength > 1000);
 
-  const clientErrRes = await fetch(`${base}/api/client-error`, {
+  const clientErrRes = await httpRequest(`${base}/api/client-error`, {
     method: "POST",
-    headers: { "content-type": "application/json", connection: "close" },
+    headers: { "content-type": "application/json", "X-Armor-Client": "live-gate" },
     body: JSON.stringify({ message: "live-gate-probe", source: "verify_live_rust_server" })
   });
   assert.equal(clientErrRes.status, 200);
-  await clientErrRes.text();
 
-  const catalog = await fetch(`${base}/api/catalog`, closeHdr).then(r => r.json());
+  const catalog = (await httpRequest(`${base}/api/catalog`)).json();
   assert.ok(Array.isArray(catalog.vehicles) && catalog.vehicles.length >= 9);
 
-  const federation = await fetch(`${base}/api/federation`, closeHdr).then(r => r.json());
+  const federation = (await httpRequest(`${base}/api/federation`)).json();
   assert.equal(federation.mode, "authoritative-rust-shard");
 
   // 2. WebSocket canlı maç protokolü: join -> welcome -> state -> control -> ping -> select_respawn -> radio -> set_weather -> reset
@@ -124,7 +147,7 @@ try {
 
     ws.addEventListener("error", err => {
       clearTimeout(timer);
-      reject(err);
+      reject(new Error(`WS error: ${err?.message ?? err?.error?.message ?? "unknown"}`));
     });
   });
 

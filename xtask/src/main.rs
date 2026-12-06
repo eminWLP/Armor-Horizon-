@@ -24,7 +24,7 @@ const FORBIDDEN_PATTERNS: [&str; 8] = [
 const FORBIDDEN_WORDS: [&str; 4] = ["TODO", "FIXME", "stub", "mock"];
 
 /// Her zaman güncel tutulması gereken belgeler ve kapı betikleri.
-const REQUIRED_DOCS: [&str; 15] = [
+const REQUIRED_DOCS: [&str; 16] = [
     "AGENTS.md",
     "ARCHITECTURE.md",
     "HANDOFF.md",
@@ -35,6 +35,7 @@ const REQUIRED_DOCS: [&str; 15] = [
     "docs/PLAN_SONSUZ_GELISTIRME.md",
     "docs/BACKLOG.md",
     "docs/ONAY_KAYITLARI.md",
+    "docs/SECURITY.md",
     "rfc/ADR-002.md",
     "tests/godot/run_godot_gates.ps1",
     "tests/godot/test_rust_server_match.gd",

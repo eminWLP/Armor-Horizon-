@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [Faz 1 — Güvenlik Sertleştirme] — 2026-12-06
+- S1: WebSocket el sıkışmasında `Origin` doğrulaması (`ALLOWED_ORIGINS` veya bağlanılan portla `127.0.0.1`/`localhost`; izinsiz Origin → `403`).
+- S2: `POST /api/reset` ve `/api/matchmaker/*` için `X-Armor-Client` + `Origin` CSRF koruması (`403`); `public/game.js` başlık eklendi.
+- S3: `/api/client-error` için `1024` bayt boyut sınırı (`400`), IP başına `10/dk` hız sınırı (`429`) ve `\r`/`\n`/kontrol karakteri temizliği.
+- S4: `docs/SECURITY.md` oluşturuldu ve `xtask verify` zorunlu belge listesine eklendi.
+- S5: HTTP ve WebSocket ayrıştırıcıları için `100.000` rastgele girdili std-only fuzz testleri (`fuzz_parsers.rs`, `fuzz_http.rs`) eklendi.
+
 ## [Faz 0 — Dürüstlük ve Kapı Sağlığı] — 2026-12-06
 - F0.1: `HANDOFF.md` içindeki kanıtlanamayan iddialar (`tools/verify_rust_parity.mjs`, `tests/godot/test_server_security.gd`) `DOĞRULANAMADI` olarak düzeltildi; Rust test sayısı gerçek çıktıyla (`80`) eşlendi.
 - F0.2: `docs/ONAY_KAYITLARI.md` oluşturuldu; `RFC-2026-003..007` için durum `ONAY_BEKLİYOR (uygulandı, onay bekleniyor)` olarak işaretlendi.

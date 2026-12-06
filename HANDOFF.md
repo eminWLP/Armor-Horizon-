@@ -51,12 +51,25 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **80 geçti** (`armor-server` 1, `ballistics` 12, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13, `server` 5 E2E, `sim` 14 birim + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 39, `xtask` 3).
+- Rust testleri: **85 geçti** (`armor-server` 1, `ballistics` 12, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 8 E2E + 1 `fuzz_http` = 9, `sim` 14 birim + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 39, `xtask` 3).
 - Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
 - Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
 - `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü Raporu (Faz 1 — Güvenlik Sertleştirme S1–S5)
+- **Tarih:** 2026-12-06 · **Baz commit:** `06d0799`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (85 test, 0 uyarı, 0 ihlal)
+  - `cargo test --workspace --locked` → `85 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `crates/server/src/lib.rs`, `crates/server/tests/server_e2e.rs`, `crates/server/tests/fuzz_http.rs`, `crates/net/tests/fuzz_parsers.rs`, `public/game.js`, `docs/SECURITY.md`, `xtask/src/main.rs`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** Rust test sayısı `85` (önceki `80`, +3 S1/S2/S3 E2E testi, +2 100.000 girdili std-only fuzz testi).
+- **Riskler:** `RFC-2026-003..007` insan onayı bekliyor (`docs/ONAY_KAYITLARI.md`). Bağlama adresi `127.0.0.1` olarak korundu (`0.0.0.0` için ADR gerekir).
+- **Onay bekleyen RFC'ler:** `RFC-2026-003`, `RFC-2026-004`, `RFC-2026-005`, `RFC-2026-006`, `RFC-2026-007`.
+- **Sonraki üç iş:** `B-009` (`xtask bench` tick süresi & snapshot boyutu ölçümü), `B-011` (Anayasa maddesi ↔ test eşleme tablosu), `B-012` (`cargo fmt --check` & `clippy`).
 
 ## Döngü Raporu (Faz 0)
 - **Tarih:** 2026-12-06 · **Baz commit:** `6288037` (Faz 0 commit'i aşağıda)

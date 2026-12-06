@@ -13,7 +13,7 @@ function reportClientError(message, source = "browser", line = 0) {
   clientErrorReports += 1;
   fetch("/api/client-error", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "X-Armor-Client": "armor-horizon-web" },
     body: JSON.stringify({ message: String(message).slice(0, 250), source: String(source).slice(0, 120), line }),
     keepalive: true
   }).catch(err => console.warn("[CLIENT_ERR_REPORT]", err?.message ?? err));
