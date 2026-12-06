@@ -284,6 +284,9 @@ pub struct VehicleState {
     pub drone_charges: u32,
     pub drone_cooldown: f64,
     pub lwr_warning: bool,
+    pub last_aim_yaw: Option<f64>,
+    pub aim_snap_count: u32,
+    pub flagged_for_audit: bool,
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
@@ -370,6 +373,9 @@ impl VehicleState {
             },
             drone_cooldown: 0.0,
             lwr_warning: false,
+            last_aim_yaw: None,
+            aim_snap_count: 0,
+            flagged_for_audit: false,
             kills: 0,
             deaths: 0,
             score: 0,
@@ -933,6 +939,11 @@ impl MatchSim {
         self.vehicles.len()
     }
 
+    /// Anayasa §5.2 aim-snap denetimi için işaretlenen araç sayısı.
+    pub fn flagged_vehicle_count(&self) -> usize {
+        self.vehicles.values().filter(|v| v.flagged_for_audit).count()
+    }
+
     pub fn projectiles_len(&self) -> usize {
         self.projectiles.len()
     }
@@ -992,6 +1003,32 @@ impl MatchSim {
             d.ttl -= dt;
         }
         self.drones.retain(|d| d.ttl > 0.0);
+        let jammers: Vec<(String, Team, Vec3)> = self
+            .vehicles
+            .values()
+            .filter(|v| {
+                v.alive
+                    && v.capabilities
+                        .iter()
+                        .any(|c| c == "ECM" || c == "ECM_JAMMER" || c == "APS_HARDKILL")
+            })
+            .map(|v| (v.id.clone(), v.team, v.position))
+            .collect();
+        for d in &mut self.drones {
+            if !d.jammed {
+                if let Some((jid, _, _)) = jammers
+                    .iter()
+                    .find(|(_, jteam, jpos)| *jteam != d.team && jpos.horizontal_distance(d.position) <= 90.0)
+                {
+                    d.jammed = true;
+                    events.push(Event::DroneJammed {
+                        tick: self.tick,
+                        drone_id: d.id.clone(),
+                        jammer_id: jid.clone(),
+                    });
+                }
+            }
+        }
         for v in self.vehicles.values_mut() {
             v.lwr_warning = v.alive
                 && self
@@ -1225,6 +1262,16 @@ impl MatchSim {
 
         if !mods.weapons_locked {
             if let Some(yaw) = ctrl.aim_yaw {
+                if let Some(prev) = v.last_aim_yaw {
+                    let delta = normalize_angle(yaw - prev).abs();
+                    if delta > PI * 0.5 {
+                        v.aim_snap_count += 1;
+                        if v.aim_snap_count >= 5 {
+                            v.flagged_for_audit = true;
+                        }
+                    }
+                }
+                v.last_aim_yaw = Some(yaw);
                 let max_delta = v.mobility.turret_traverse_deg.to_radians() * mods.traverse_factor * dt;
                 v.turret_yaw = move_angle_toward(v.turret_yaw, yaw, max_delta);
             }
@@ -1282,7 +1329,11 @@ impl MatchSim {
                 v.selected_ammo = index;
             }
         }
-        let has_fo_spot = v.class == "spg" && self.fo_pings.iter().any(|fp| fp.team == v.team);
+        let has_fo_spot = v.class == "spg"
+            && self
+                .fo_pings
+                .iter()
+                .any(|fp| fp.team == v.team && fp.position.is_finite() && v.position.horizontal_distance(fp.position) <= 1500.0);
         let fired_caliber = if !mods.weapons_locked && ctrl.fire && v.reload_timer <= 0.0 {
             let v_pos = v.position;
             let v_team = v.team;
@@ -2237,6 +2288,7 @@ fn event_visible(event: &Event, viewer: Viewer, visible: &BTreeSet<String>) -> b
         | Event::Extinguished { vehicle_id, .. }
         | Event::DroneLaunched { vehicle_id, .. }
         | Event::Respawn { vehicle_id, .. } => is_team && visible.contains(vehicle_id),
+        Event::DroneJammed { jammer_id, .. } => is_team && visible.contains(jammer_id),
         Event::ApsIntercept { target_id, .. } => is_team && visible.contains(target_id),
         Event::CoaxFire { shooter_id, .. } => is_team && visible.contains(shooter_id),
         Event::CookOffStart { vehicle_id, .. } | Event::CookOffDetonate { vehicle_id, .. } => {
