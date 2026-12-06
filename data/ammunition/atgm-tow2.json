@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-atgm-tow2",
+  "name": "BGM-71E TOW-2 ATGM",
+  "type": "ATGM",
+  "penetrator_type": "ATGM",
+  "material": "steel",
+  "caliber": 152,
+  "mass_kg": 21.5,
+  "muzzleVelocity": 320,
+  "diameter": 152,
+  "normalizedPenetration": 430,
+  "dragCoefficient": 0.00004,
+  "explosiveMassKg": 3.9,
+  "splashRadius": 3.5,
+  "normalizationDeg": 0,
+  "tracerColor": "#ff3399"
+}

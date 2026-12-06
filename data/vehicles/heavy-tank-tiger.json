@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.0",
+  "id": "vehicle-heavy-tank-tiger",
+  "name": "Pz.Kpfw. VI Tiger H1",
+  "period": "WWII",
+  "class": "heavy-tank",
+  "team": "axis",
+  "position": { "x": 140, "y": 0, "z": -20 },
+  "forward": { "x": -1, "y": 0, "z": 0 },
+  "dimensions": {
+    "hullLength": 6.3,
+    "hullWidth": 3.55,
+    "hullHeight": 1.85,
+    "turretRadius": 1.35,
+    "turretHeight": 1.0,
+    "barrelLength": 4.9
+  },
+  "mobility": {
+    "maxSpeed": 10.2,
+    "reverseSpeed": 3.6,
+    "acceleration": 3.8,
+    "turnRateDeg": 22,
+    "turretTraverseDeg": 14,
+    "gunElevationMin": -8,
+    "gunElevationMax": 15,
+    "reloadSeconds": 7.6
+  },
+  "ammoLoadout": [
+    { "ammunitionId": "ammo-apcbc-88", "count": 36 },
+    { "ammunitionId": "ammo-he-75", "count": 12 }
+  ],
+  "armor": {
+    "hull-front": 102,
+    "hull-side": 82,
+    "hull-rear": 82,
+    "turret-front": 110,
+    "turret-side": 82,
+    "turret-rear": 82
+  },
+  "modules": {
+    "hull-front": { "type": "hull", "health": 160, "maxHealth": 160, "state": "ok" },
+    "hull-side": { "type": "hull", "health": 130, "maxHealth": 130, "state": "ok" },
+    "hull-rear": { "type": "hull", "health": 120, "maxHealth": 120, "state": "ok" },
+    "turret-front": { "type": "gun-mantlet", "health": 150, "maxHealth": 150, "state": "ok" },
+    "turret-side": { "type": "turret", "health": 130, "maxHealth": 130, "state": "ok" },
+    "turret-rear": { "type": "turret", "health": 120, "maxHealth": 120, "state": "ok" },
+    "engine": { "type": "engine", "health": 120, "maxHealth": 120, "state": "ok" },
+    "transmission": { "type": "transmission", "health": 110, "maxHealth": 110, "state": "ok" },
+    "fuel": { "type": "fuel", "health": 110, "maxHealth": 110, "state": "ok" },
+    "ammo": { "type": "ammo", "health": 90, "maxHealth": 90, "state": "ok" },
+    "ammo_rack": { "type": "ammo_rack", "health": 90, "maxHealth": 90, "state": "ok" },
+    "breech": { "type": "breech", "health": 120, "maxHealth": 120, "state": "ok" },
+    "optics": { "type": "optics", "health": 70, "maxHealth": 70, "state": "ok" },
+    "crew_driver": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_gunner": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_commander": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_loader": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew": { "type": "crew", "health": 130, "maxHealth": 130, "state": "ok" }
+  }
+}

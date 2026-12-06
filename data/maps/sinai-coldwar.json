@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "2.0",
+  "id": "map-sinai-coldwar",
+  "name": "Sinai Sands",
+  "period": "ColdWar",
+  "size": { "width": 700, "depth": 700 },
+  "matchRules": {
+    "maxTickets": 1000,
+    "ticketBleedPerSecond": 4,
+    "respawnSeconds": 6,
+    "maxMatchSeconds": 600
+  },
+  "capturePoints": [
+    { "id": "capture-alpha", "label": "A", "position": { "x": 0, "y": 0, "z": -140 }, "radius": 26 },
+    { "id": "capture-bravo", "label": "B", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 28 },
+    { "id": "capture-charlie", "label": "C", "position": { "x": 0, "y": 0, "z": 140 }, "radius": 26 }
+  ],
+  "spawnPoints": [
+    { "id": "spawn-allies-n", "position": { "x": -240, "y": 0, "z": -95 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-allies-s", "position": { "x": -240, "y": 0, "z": 95 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-axis-n", "position": { "x": 240, "y": 0, "z": -95 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" },
+    { "id": "spawn-axis-s", "position": { "x": 240, "y": 0, "z": 95 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" }
+  ],
+  "obstacles": [
+    { "id": "obs-sinai-dune-w", "type": "ridge", "position": { "x": -75, "y": 0, "z": -45 }, "size": { "x": 28, "y": 5.2, "z": 16 } },
+    { "id": "obs-sinai-dune-e", "type": "ridge", "position": { "x": 75, "y": 0, "z": 45 }, "size": { "x": 28, "y": 5.2, "z": 16 } },
+    { "id": "obs-sinai-ruin-n", "type": "ruin", "position": { "x": 0, "y": 0, "z": -95 }, "size": { "x": 20, "y": 4.4, "z": 14 } },
+    { "id": "obs-sinai-ruin-s", "type": "ruin", "position": { "x": 0, "y": 0, "z": 95 }, "size": { "x": 20, "y": 4.4, "z": 14 } },
+    { "id": "obs-sinai-bunker-c", "type": "bunker", "position": { "x": 0, "y": 0, "z": 36 }, "size": { "x": 12, "y": 4.0, "z": 12 } },
+    { "id": "obs-sinai-screen-w", "type": "ridge", "position": { "x": -195, "y": 0, "z": 0 }, "size": { "x": 12, "y": 5.5, "z": 220 } },
+    { "id": "obs-sinai-screen-e", "type": "ridge", "position": { "x": 195, "y": 0, "z": 0 }, "size": { "x": 12, "y": 5.5, "z": 220 } }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-apds-105",
+  "name": "105 mm M728 APDS",
+  "type": "APDS",
+  "penetrator_type": "APDS",
+  "material": "tungsten",
+  "caliber": 105,
+  "mass_kg": 3.7,
+  "muzzleVelocity": 1426,
+  "diameter": 61,
+  "normalizedPenetration": 295,
+  "dragCoefficient": 0.00012,
+  "explosiveMassKg": 0,
+  "splashRadius": 0,
+  "normalizationDeg": 2.0,
+  "tracerColor": "#99eeff"
+}

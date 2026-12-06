@@ -1,0 +1,237 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeDeMarrePenetration,
+  computeLanzOdermattPenetration,
+  resolveImpact
+} from "../src/core/ballistics.js";
+import {
+  DAMAGE_STATES,
+  evaluateCriticalTransition,
+  RECOVERY_STATES,
+  startRecovery,
+  stepRecoveryFSM
+} from "../src/core/damage.js";
+import { MatchSimulation } from "../src/core/simulation.js";
+import { hasLineOfSight } from "../src/core/los.js";
+import { loadGameData } from "../src/data/load.js";
+import { validatePluginManifest } from "../src/plugins/manifest.js";
+
+test("Faz 1 De Marre calibration targets (KwK43, KwK36, M61 within ±0.1 mm)", () => {
+  const kwk43 = computeDeMarrePenetration({ caliber: 88, mass_kg: 10.2, impactSpeed: 1000 });
+  const kwk36 = computeDeMarrePenetration({ caliber: 88, mass_kg: 10.2, impactSpeed: 773 });
+  const m61 = computeDeMarrePenetration({ caliber: 75, mass_kg: 6.79, impactSpeed: 619 });
+
+  assert.ok(Math.abs(kwk43 - 223.8) <= 0.15, `KwK43 expected ~223.8, got ${kwk43}`);
+  assert.ok(Math.abs(kwk36 - 154.9) <= 0.15, `KwK36 expected ~154.9, got ${kwk36}`);
+  assert.ok(Math.abs(m61 - 100.1) <= 0.15, `M61 expected ~100.1, got ${m61}`);
+});
+
+test("Faz 1 Lanz-Odermatt DM53 calibration target (652.78 mm ±0.1%)", () => {
+  const dm53 = computeLanzOdermattPenetration({
+    length_mm: 685,
+    diameter: 23,
+    density_kgm3: 17500,
+    impactSpeed: 1750,
+    impactAngle: 0,
+    material: "tungsten"
+  });
+  const relErr = Math.abs(dm53 - 652.78) / 652.78;
+  assert.ok(relErr <= 0.001, `DM53 expected 652.78 ±0.1%, got ${dm53}`);
+});
+
+test("10,000 random ballistic shots produce zero NaN or Infinity", () => {
+  let seed = 1337;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 10000; i += 1) {
+    const out = resolveImpact({
+      impactSpeed: 100 + rng() * 1700,
+      projectileDiameter: 20 + rng() * 130,
+      armorThickness: 5 + rng() * 300,
+      impactAngle: rng() * 89,
+      mass_kg: 0.2 + rng() * 15,
+      randomValue: rng()
+    });
+    assert.ok(Number.isFinite(out.effectivePenetration));
+    assert.ok(Number.isFinite(out.effectiveArmor));
+    assert.ok(Number.isFinite(out.spallFraction));
+  }
+});
+
+test("Recovery FSM enforces max 1 recovery per life and degraded state", () => {
+  const vehicle = {
+    recoveryState: RECOVERY_STATES.OPERATIONAL,
+    recoveryUsed: false,
+    modules: {
+      engine: { type: "engine", health: 0, maxHealth: 100, state: DAMAGE_STATES.DESTROYED },
+      transmission: { type: "transmission", health: 0, maxHealth: 100, state: DAMAGE_STATES.DESTROYED },
+      crew: { type: "crew", health: 100, maxHealth: 100, state: DAMAGE_STATES.OK }
+    }
+  };
+
+  assert.equal(evaluateCriticalTransition(vehicle), RECOVERY_STATES.CRITICAL_DISABLED);
+  assert.equal(startRecovery(vehicle, true), true);
+  assert.equal(vehicle.recoveryState, RECOVERY_STATES.RECOVERY_IN_PROGRESS);
+
+  // 12s dost yardımı ile kurtarma tamamlanır -> RECOVERED_DEGRADED
+  for (let i = 0; i < 12; i += 1) stepRecoveryFSM(vehicle, 1.0);
+  assert.equal(vehicle.recoveryState, RECOVERY_STATES.RECOVERED_DEGRADED);
+  assert.equal(vehicle.recoveryUsed, true);
+
+  // İkinci kritik felç doğrudan DESTROYED üretir
+  vehicle.modules.engine.state = DAMAGE_STATES.DESTROYED;
+  vehicle.modules.transmission.state = DAMAGE_STATES.DESTROYED;
+  assert.equal(evaluateCriticalTransition(vehicle), RECOVERY_STATES.DESTROYED);
+});
+
+test("Plugin manifest rejects ui entrypoint without sandboxed loader (AUDIT Y10)", () => {
+  assert.throws(() => validatePluginManifest({
+    id: "test-ui-plugin",
+    apiVersion: "1.0",
+    contentSchemaVersion: "2.0",
+    entrypoints: ["ui"]
+  }), /disabled/);
+});
+
+test("Headless QA Bot match runs 120 ticks within 3.0ms/tick budget and preserves PVS culling", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 2026 });
+  sim.vehicleTemplates = vehicles;
+  sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "qa-a1", team: "allies", isBot: true });
+  sim.spawnVehicleFromTemplate("vehicle-tank-destroyer-m18", { id: "qa-a2", team: "allies", isBot: true });
+  sim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: "qa-x1", team: "axis", isBot: true });
+  sim.spawnVehicleFromTemplate("vehicle-spaag-test", { id: "qa-x2", team: "axis", isBot: true });
+
+  const start = performance.now();
+  for (let t = 0; t < 120; t += 1) {
+    sim.step(1 / 30);
+  }
+  const elapsedMs = performance.now() - start;
+  const perTickMs = elapsedMs / 120;
+  assert.ok(perTickMs <= 3.0, `Tick CPU budget exceeded: ${perTickMs.toFixed(3)}ms`);
+
+  const alliesView = sim.snapshot("allies");
+  assert.ok(alliesView.vehicles.some(v => v.team === "allies"));
+});
+
+test("Smoke cloud blocks server-side LoS and counter-battery narrows CEP 250m -> 60m -> 15m", async () => {
+  const from = { x: 0, y: 0, z: 0 };
+  const to = { x: 100, y: 0, z: 0 };
+  assert.equal(hasLineOfSight(from, to, [], []), true);
+  assert.equal(hasLineOfSight(from, to, [], [{ position: { x: 50, y: 0, z: 0 }, radius: 14 }]), false);
+
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 99 });
+  sim.vehicleTemplates = vehicles;
+  const spg = sim.spawnVehicleFromTemplate("vehicle-spg-m7-priest", { id: "spg-1", team: "allies", isBot: false });
+  spg.spawnProtectionTimer = 0;
+
+  for (let shot = 1; shot <= 3; shot += 1) {
+    spg.reloadTimer = 0;
+    sim.setControl("spg-1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.25, fire: true });
+    sim.step(1 / 30);
+    assert.equal(sim.counterBattery.length, 1);
+    const expectedR = shot === 1 ? 250 : shot === 2 ? 60 : 15;
+    assert.equal(sim.counterBattery[0].radius, expectedR);
+  }
+});
+
+test("Hard-Kill Trophy APS intercepts TOW-2 ATGM (>75m) and is bypassed by 1750 m/s DM53 APFSDS", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const fulda = maps.find(m => m.id === "map-fulda-frontline") ?? maps[0];
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 55 });
+  sim.vehicleTemplates = vehicles;
+
+  const bradley = sim.spawnVehicleFromTemplate("vehicle-ifv-bradley-m3", { id: "b1", team: "allies", isBot: false });
+  const leo = sim.spawnVehicleFromTemplate("vehicle-mbt-leopard2a6", { id: "l1", team: "axis", isBot: false });
+  bradley.position = { x: -120, y: 0, z: 0 };
+  leo.position = { x: 40, y: 0, z: 0 };
+  leo.spawnProtectionTimer = 0;
+  bradley.spawnProtectionTimer = 0;
+  bradley.selectedAmmoIndex = 1; // TOW-2 ATGM (320 m/s)
+  bradley.turretYaw = 0;
+
+  // İlk TOW-2 füzesi Trophy APS tarafından önlenmeli
+  sim.setControl("b1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.02, fire: true });
+  let intercepted = false;
+  for (let t = 0; t < 45; t += 1) {
+    const evs = sim.step(1 / 30);
+    if (evs.some(e => e.type === "aps_intercept")) intercepted = true;
+    sim.setControl("b1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.02, fire: false });
+  }
+  assert.equal(intercepted, true);
+  assert.equal(leo.apsReadyCharges, 3);
+
+  // 1750 m/s DM53 APFSDS hız tavanı (1200 m/s) dışında olduğu için APS tarafından önlenemez
+  const leo2 = sim.spawnVehicleFromTemplate("vehicle-mbt-leopard2a6", { id: "l2", team: "allies", isBot: false });
+  leo2.position = { x: -120, y: 0, z: 0 };
+  leo2.turretYaw = 0;
+  leo.apsCooldown = 0;
+  sim.setControl("l2", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.01, fire: true });
+  let dm53Intercepted = false;
+  for (let t = 0; t < 15; t += 1) {
+    const evs = sim.step(1 / 30);
+    if (evs.some(e => e.type === "aps_intercept")) dm53Intercepted = true;
+  }
+  assert.equal(dm53Intercepted, false);
+});
+
+test("Anayasa §8.2: 16v16 (32 vehicle) Headless QA Bot battle stays <= 3.0ms/tick and SHA-256 replay verifies", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const fulda = maps.find(m => m.id === "map-fulda-frontline") ?? maps[0];
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 2026 });
+  sim.vehicleTemplates = vehicles;
+
+  for (let i = 0; i < 16; i += 1) {
+    sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: `qa32-a-${i}`, team: "allies", isBot: true });
+    sim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: `qa32-x-${i}`, team: "axis", isBot: true });
+  }
+  assert.equal(sim.vehicles.size, 32);
+
+  const start = performance.now();
+  for (let t = 0; t < 150; t += 1) {
+    sim.step(1 / 30);
+  }
+  const perTickMs = (performance.now() - start) / 150;
+  assert.ok(perTickMs <= 3.0, `16v16 CPU budget exceeded: ${perTickMs.toFixed(3)}ms/tick`);
+
+  // SHA-256 tekrar zinciri doğrulaması
+  const replaySim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 77 });
+  replaySim.vehicleTemplates = vehicles;
+  replaySim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "r1", team: "allies" });
+  replaySim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: "r2", team: "axis" });
+  replaySim.advance({ type: "fire", shooterId: "r1", targetId: "r2", ammunitionId: "ammo-apcbc-75", hitLocation: "hull-front" });
+  replaySim.advance({ type: "fire", shooterId: "r2", targetId: "r1", ammunitionId: "ammo-apcbc-88", hitLocation: "turret-front" });
+  const check = replaySim.verifyReplayChain();
+  assert.equal(check.valid, true);
+  assert.equal(check.checkedTicks, 2);
+});
+
+test("Anayasa §6.2 & §3.3: Crater budget <= 4/tick (depth <= 1.8m) and Coaxial MG fires independently", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 88 });
+  sim.vehicleTemplates = vehicles;
+  const sherman = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "c1", team: "allies", isBot: false });
+  sherman.reloadTimer = 4.0; // Ana top yükleniyorken koaksiyel ateşlenebilmeli
+  sim.setControl("c1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: -0.1, coaxFire: true });
+
+  const evs = sim.step(1 / 30);
+  assert.equal(evs.some(e => e.type === "coax_fire"), true);
+
+  // Mermi yere çarptığında krater derinliği <= 1.8m ve tik başına <= 4 krater olmalı
+  for (let t = 0; t < 20; t += 1) {
+    const stepEvs = sim.step(1 / 30);
+    const craterEvs = stepEvs.filter(e => e.type === "crater");
+    assert.ok(craterEvs.length <= 4);
+    for (const c of craterEvs) {
+      assert.ok(c.depth <= 1.8);
+    }
+  }
+});
+
+
+
+

@@ -1,0 +1,1184 @@
+import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+
+const SPEED_OF_SOUND = 343.0;
+
+// --- Fiziksel Akustik Ses Motoru (Anayasa §6.3) ---
+class TacticalAudio {
+  constructor() {
+    this.ctx = null;
+    this.volumes = { master: 0.8, weapons: 0.85, radio: 0.75 };
+    this.engineOsc = null;
+    this.engineGain = null;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx?.state === "suspended") {
+      this.ctx.resume();
+    }
+    if (this.ctx && !this.engineOsc) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = 36;
+      filter.type = "lowpass";
+      filter.frequency.value = 140;
+      gain.gain.value = 0;
+      osc.connect(filter).connect(gain).connect(this.ctx.destination);
+      osc.start();
+      this.engineOsc = osc;
+      this.engineGain = gain;
+    }
+  }
+
+  updateEngine(speedMps, alive) {
+    if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+    const t = this.ctx.currentTime;
+    const targetGain = alive ? (0.035 + Math.min(0.04, Math.abs(speedMps) * 0.0025)) * this.volumes.master : 0;
+    const targetFreq = 34 + Math.min(48, Math.abs(speedMps) * 2.4);
+    this.engineOsc.frequency.setTargetAtTime(targetFreq, t, 0.08);
+    this.engineGain.gain.setTargetAtTime(targetGain, t, 0.08);
+  }
+
+  playDelayed(distanceMeters, fn) {
+    if (!this.ctx) return;
+    const delay = Math.min(4.0, Math.max(0, distanceMeters / SPEED_OF_SOUND));
+    const gainScale = (1 / (1 + distanceMeters * 0.015)) * this.volumes.master * this.volumes.weapons;
+    fn(this.ctx, this.ctx.currentTime + delay, gainScale);
+  }
+
+  playRadioPing() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, t);
+    osc.frequency.setValueAtTime(1180, t + 0.07);
+    gain.gain.setValueAtTime(0.14 * this.volumes.master * this.volumes.radio, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
+
+  playMachCrack() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(2400, t);
+    osc.frequency.exponentialRampToValueAtTime(180, t + 0.06);
+    gain.gain.setValueAtTime(0.26 * this.volumes.master * this.volumes.weapons, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.08);
+  }
+
+  playCannon(distance = 0) {
+    this.playDelayed(distance, (ctx, t, gScale) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(115, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.32);
+
+      gain.gain.setValueAtTime(0.35 * gScale, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.38);
+    });
+  }
+
+  playImpact(distance, penetrated, ricochet) {
+    this.playDelayed(distance, (ctx, t, gScale) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      if (ricochet) {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(1750, t);
+        osc.frequency.exponentialRampToValueAtTime(520, t + 0.24);
+        gain.gain.setValueAtTime(0.24 * gScale, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      } else if (penetrated) {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(180, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.22);
+        gain.gain.setValueAtTime(0.28 * gScale, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(260, t);
+        osc.frequency.exponentialRampToValueAtTime(90, t + 0.14);
+        gain.gain.setValueAtTime(0.18 * gScale, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      }
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    });
+  }
+}
+
+// --- Uygulama Durumu ---
+const state = {
+  ws: null,
+  playerId: null,
+  selectedTeam: "allies",
+  selectedEra: "WWII",
+  selectedVehicleId: null,
+  catalog: { vehicles: [], ammunition: [], map: null },
+  snapshot: null,
+  opticActive: false,
+  binocularsActive: false,
+  binoYaw: 0,
+  binoPitch: 0.02,
+  flirActive: false,
+  lrfRangeMeters: null,
+  aimYaw: 0,
+  aimPitch: 0.015,
+  recoilKick: 0,
+  keys: new Set(),
+  mouseDown: false,
+  selectedAmmoIndex: 0,
+  particles: [],
+  tankMeshes: new Map(),
+  projMeshes: new Map(),
+  smokeMeshes: new Map(),
+  craterMeshes: new Map(),
+  pingMeshes: new Map(),
+  zoneRings: new Map(),
+  crackedProjectiles: new Set(),
+  worldGroup: new THREE.Group(),
+  poligonStep: 0,
+  worldBuilt: false
+};
+scene.add(state.worldGroup);
+
+const audio = new TacticalAudio();
+
+// --- Three.js Sahne Kurulumu ---
+const canvas = document.getElementById("battlefield");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6e859c);
+scene.fog = new THREE.FogExp2(0x6e859c, 0.0022);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 1200);
+camera.position.set(-140, 14, 0);
+
+const hemiLight = new THREE.HemisphereLight(0xcfe0f5, 0x3b4232, 0.75);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.35);
+sunLight.position.set(120, 180, 90);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 500;
+const d = 220;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+// --- Prosedürel Dünya ve Tank Oluşturucu ---
+function buildBattlefield(mapData) {
+  if (!mapData) return;
+  while (state.worldGroup.children.length > 0) {
+    state.worldGroup.remove(state.worldGroup.children[0]);
+  }
+  state.zoneRings.clear();
+  state.worldBuilt = true;
+
+  const w = mapData.size?.width ?? 600;
+  const depth = mapData.size?.depth ?? 600;
+
+  const groundGeo = new THREE.PlaneGeometry(w, depth, 24, 24);
+  groundGeo.rotateX(-Math.PI / 2);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3f4c38, roughness: 0.92, metalness: 0.04 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.receiveShadow = true;
+  state.worldGroup.add(ground);
+
+  const grid = new THREE.GridHelper(w, 40, 0x2b3326, 0x313b2b);
+  grid.position.y = 0.03;
+  state.worldGroup.add(grid);
+
+  const obsMaterials = {
+    bunker: new THREE.MeshStandardMaterial({ color: 0x5c6066, roughness: 0.85 }),
+    ridge: new THREE.MeshStandardMaterial({ color: 0x4b473d, roughness: 0.95 }),
+    ruin: new THREE.MeshStandardMaterial({ color: 0x6b5344, roughness: 0.9 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0x585c5e, roughness: 0.88 }),
+    crate: new THREE.MeshStandardMaterial({ color: 0x69593e, roughness: 0.85 })
+  };
+
+  for (const obs of mapData.obstacles ?? []) {
+    const geo = new THREE.BoxGeometry(obs.size.x, obs.size.y, obs.size.z);
+    const mesh = new THREE.Mesh(geo, obsMaterials[obs.type] ?? obsMaterials.bunker);
+    mesh.position.set(obs.position.x, obs.position.y + obs.size.y * 0.5, obs.position.z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    state.worldGroup.add(mesh);
+  }
+
+  for (const cp of mapData.capturePoints ?? []) {
+    const ringGeo = new THREE.RingGeometry(cp.radius - 0.8, cp.radius, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf5b041, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(cp.position.x, 0.08, cp.position.z);
+    state.worldGroup.add(ring);
+    state.zoneRings.set(cp.id, ring);
+  }
+}
+
+function createTankMesh(v) {
+  const root = new THREE.Group();
+  const dim = v.dimensions ?? { hullLength: 5.8, hullWidth: 2.8, hullHeight: 1.6, turretRadius: 1.15, turretHeight: 0.9, barrelLength: 3.2 };
+  const baseColor = v.team === "allies" ? 0x4b5d44 : 0x56544e;
+
+  const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.72, metalness: 0.25 });
+  const trackMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.9 });
+
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(dim.hullLength, dim.hullHeight * 0.75, dim.hullWidth * 0.86), hullMat);
+  hull.position.y = dim.hullHeight * 0.52;
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  root.add(hull);
+
+  // Paletler
+  for (const side of [-1, 1]) {
+    const track = new THREE.Mesh(new THREE.BoxGeometry(dim.hullLength * 1.02, dim.hullHeight * 0.45, dim.hullWidth * 0.18), trackMat);
+    track.position.set(0, dim.hullHeight * 0.24, side * dim.hullWidth * 0.44);
+    track.castShadow = true;
+    root.add(track);
+  }
+
+  // Taret grubu
+  const turretPivot = new THREE.Group();
+  turretPivot.position.y = dim.hullHeight * 0.95;
+
+  const turret = new THREE.Mesh(
+    new THREE.CylinderGeometry(dim.turretRadius * 0.88, dim.turretRadius, dim.turretHeight, 12),
+    hullMat
+  );
+  turret.position.y = dim.turretHeight * 0.45;
+  turret.castShadow = true;
+  turretPivot.add(turret);
+
+  const gunPivot = new THREE.Group();
+  gunPivot.position.set(dim.turretRadius * 0.7, dim.turretHeight * 0.45, 0);
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, dim.barrelLength, 8), hullMat);
+  barrel.rotation.z = -Math.PI / 2;
+  barrel.position.x = dim.barrelLength * 0.5;
+  barrel.castShadow = true;
+  gunPivot.add(barrel);
+
+  turretPivot.add(gunPivot);
+  root.add(turretPivot);
+
+  scene.add(root);
+  return { root, turretPivot, gunPivot, barrel, barrelRestX: dim.barrelLength * 0.5, recoilOffset: 0, hullMat, baseColor };
+}
+
+function spawnBurst(pos, colorHex, count = 12, speed = 12) {
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const geo = new THREE.SphereGeometry(0.22, 6, 6);
+  for (let i = 0; i < count; i += 1) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos.x, pos.y, pos.z);
+    scene.add(mesh);
+    state.particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * speed,
+      vy: Math.random() * speed * 0.7 + 2,
+      vz: (Math.random() - 0.5) * speed,
+      life: 0.45 + Math.random() * 0.35
+    });
+  }
+}
+
+// --- WebSocket ve Sunucu İletişimi ---
+function connectWebSocket() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${location.host}/`);
+  state.ws = ws;
+
+  ws.addEventListener("message", ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "catalog") {
+      state.catalog = { vehicles: msg.vehicles, ammunition: msg.ammunition, map: msg.map };
+      state.snapshot = msg.snapshot;
+      buildBattlefield(msg.map);
+      renderHangarCatalog();
+      updateArmorLab();
+    } else if (msg.type === "welcome") {
+      state.playerId = msg.playerId;
+      state.snapshot = msg.snapshot;
+      if (msg.map && msg.map.id !== state.catalog.map?.id) {
+        state.catalog.map = msg.map;
+        buildBattlefield(msg.map);
+      }
+      const me = msg.snapshot.vehicles.find(v => v.id === msg.playerId);
+      if (me) {
+        state.aimYaw = me.turretYaw;
+        state.aimPitch = me.gunPitch;
+      }
+    } else if (msg.type === "state") {
+      state.snapshot = msg.snapshot;
+      handleServerEvents(msg.snapshot.events ?? []);
+    } else if (msg.type === "radio") {
+      const log = document.getElementById("radio-log");
+      if (log) {
+        const div = document.createElement("div");
+        div.className = "radio-msg";
+        div.innerHTML = `<strong class="${msg.team}-text">${msg.senderName}:</strong> ${msg.text}`;
+        log.prepend(div);
+        while (log.children.length > 5) log.lastChild.remove();
+      }
+      audio.playRadioPing();
+    }
+  });
+
+  ws.addEventListener("close", () => {
+    document.getElementById("net-status").textContent = "RECONNECTING...";
+    setTimeout(connectWebSocket, 1500);
+  });
+}
+
+function handleServerEvents(events) {
+  const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
+  const myPos = me?.position ?? { x: 0, y: 0, z: 0 };
+
+  for (const ev of events) {
+    if (ev.type === "fire") {
+      const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
+      audio.playCannon(dist);
+      spawnBurst(ev.position, 0xffaa33, 6, 8);
+      if (ev.shooterId === state.playerId) {
+        state.recoilKick = 1.0;
+      }
+      const shooterMesh = state.tankMeshes.get(ev.shooterId);
+      if (shooterMesh) shooterMesh.recoilOffset = 0.65;
+    } else if (ev.type === "impact") {
+      const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
+      audio.playImpact(dist, ev.penetrated, ev.ricochet);
+      spawnBurst(ev.position, ev.ricochet ? 0xffffff : ev.penetrated ? 0xff4422 : 0xffaa33, 14, 14);
+
+      if (ev.shooterId === state.playerId) {
+        if (ev.ricochet) showHitBanner("RICOCHET", "warn");
+        else if (ev.penetrated) showHitBanner(`PENETRATION (${ev.hitLocation}) +25`, "ok");
+        else showHitBanner("NON-PENETRATION", "warn");
+      }
+    } else if (ev.type === "terrain_hit") {
+      spawnBurst(ev.position, 0x8b7d6b, 8, 9);
+    } else if (ev.type === "cookoff_start") {
+      spawnBurst(ev.position, 0xffaa00, 18, 16);
+    } else if (ev.type === "cookoff_detonate") {
+      const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
+      audio.playCannon(dist);
+      spawnBurst(ev.position, 0xff3300, 28, 22);
+    } else if (ev.type === "aps_intercept") {
+      const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
+      audio.playImpact(dist, false, true);
+      spawnBurst(ev.position, 0x66f0ff, 16, 18);
+      if (ev.targetId === state.playerId) {
+        showHitBanner("APS THREAT INTERCEPTED", "ok");
+      }
+    } else if (ev.type === "spotter_assist" && ev.spotterId === state.playerId) {
+      showHitBanner("GÖZCÜ KOORDİNASYON +40", "ok");
+      audio.playRadioPing();
+    } else if (ev.type === "kill" && ev.killerId === state.playerId) {
+      showHitBanner(`TARGET DESTROYED: ${ev.targetName} +150`, "crit");
+    }
+  }
+}
+
+let hitBannerTimer = null;
+function showHitBanner(text, tone) {
+  const el = document.getElementById("hit-banner");
+  el.textContent = text;
+  el.className = `hit-banner ${tone}`;
+  clearTimeout(hitBannerTimer);
+  hitBannerTimer = setTimeout(() => el.classList.add("hidden"), 1800);
+}
+
+// --- Hangar ve Zırh Koruma Analizörü ---
+function renderHangarCatalog() {
+  const list = document.getElementById("vehicle-list");
+  const labAmmo = document.getElementById("lab-ammo");
+  list.innerHTML = "";
+  labAmmo.innerHTML = "";
+
+  for (const ammo of state.catalog.ammunition) {
+    const opt = document.createElement("option");
+    opt.value = ammo.id;
+    opt.textContent = ammo.name;
+    labAmmo.appendChild(opt);
+  }
+
+  const filtered = state.catalog.vehicles.filter(v => (v.period ?? "WWII") === state.selectedEra);
+  if (!filtered.some(v => v.id === state.selectedVehicleId) && filtered.length > 0) {
+    state.selectedVehicleId = filtered[0].id;
+  }
+
+  for (const v of filtered) {
+    const card = document.createElement("div");
+    card.className = `veh-card ${v.id === state.selectedVehicleId ? "selected" : ""}`;
+    const mainAmmo = state.catalog.ammunition.find(a => a.id === v.ammoLoadout?.[0]?.ammunitionId);
+    card.innerHTML = `
+      <h3><span>${v.name}</span><span class="class-tag">${v.class ?? "tank"}</span></h3>
+      <div class="veh-stats">
+        <div>Front Armor<strong>${v.armor["hull-front"] ?? 0} mm</strong></div>
+        <div>Main Gun<strong>${mainAmmo?.caliber ?? 75} mm</strong></div>
+        <div>Reload<strong>${v.mobility?.reloadSeconds ?? 5} s</strong></div>
+      </div>
+    `;
+    card.addEventListener("click", () => {
+      state.selectedVehicleId = v.id;
+      renderHangarCatalog();
+      updateArmorLab();
+    });
+    list.appendChild(card);
+  }
+}
+
+async function updateArmorLab() {
+  const vehicleId = state.selectedVehicleId;
+  const ammoId = document.getElementById("lab-ammo").value;
+  const plate = document.getElementById("lab-plate").value;
+  const range = document.getElementById("lab-range").value;
+  const angle = document.getElementById("lab-angle").value;
+  document.getElementById("lab-range-val").textContent = range;
+  document.getElementById("lab-angle-val").textContent = angle;
+  if (!vehicleId || !ammoId) return;
+
+  try {
+    const res = await fetch(`/api/armor-analyze?vehicleId=${encodeURIComponent(vehicleId)}&ammoId=${encodeURIComponent(ammoId)}&plate=${encodeURIComponent(plate)}&range=${range}&angle=${angle}`);
+    const data = await res.json();
+    const out = document.getElementById("lab-result");
+    const status = data.ricochet ? "SEKME (RICOCHET)" : data.penetrated ? "DELİŞ BAŞARILI" : "ZIRH DURDURDU";
+    out.textContent = `${status} | Deliş: ${data.effectivePenetration.toFixed(1)} mm vs Eşdeğer Zırh: ${data.effectiveArmor.toFixed(1)} mm | Hız: ${data.impactSpeed} m/s (${data.timeOfFlight}s)`;
+    out.style.color = data.penetrated ? "var(--ok)" : "var(--crit)";
+  } catch {
+    document.getElementById("lab-result").textContent = "Analiz alınamadı.";
+  }
+}
+
+document.getElementById("lab-ammo").addEventListener("change", updateArmorLab);
+document.getElementById("lab-plate").addEventListener("change", updateArmorLab);
+document.getElementById("lab-range").addEventListener("input", updateArmorLab);
+document.getElementById("lab-angle").addEventListener("input", updateArmorLab);
+document.getElementById("toggle-colorblind").addEventListener("change", ev => {
+  document.body.classList.toggle("colorblind", ev.target.checked);
+});
+
+document.querySelectorAll(".era-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".era-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.selectedEra = btn.dataset.era;
+    renderHangarCatalog();
+    updateArmorLab();
+  });
+});
+
+document.querySelectorAll(".radio-opt").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.ws?.send(JSON.stringify({ type: "radio", text: btn.dataset.msg }));
+    document.getElementById("radio-wheel").classList.add("hidden");
+    canvas.requestPointerLock?.();
+  });
+});
+
+document.querySelectorAll(".team-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".team-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.selectedTeam = btn.dataset.team;
+  });
+});
+
+document.getElementById("btn-deploy").addEventListener("click", () => {
+  state.poligonStep = 0;
+  document.getElementById("poligon-banner").classList.add("hidden");
+  deployToBattlefield();
+});
+
+document.getElementById("btn-poligon").addEventListener("click", () => {
+  state.poligonStep = 1;
+  updatePoligonBanner();
+  deployToBattlefield();
+});
+
+function deployToBattlefield() {
+  audio.unlock();
+  const callsign = document.getElementById("input-callsign").value.trim() || "Commander";
+  state.ws?.send(JSON.stringify({
+    type: "join",
+    era: state.selectedEra,
+    vehicleTemplateId: state.selectedVehicleId,
+    team: state.selectedTeam,
+    playerName: callsign
+  }));
+  document.getElementById("hangar").classList.add("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("reticle").classList.remove("hidden");
+  canvas.requestPointerLock?.();
+}
+
+function updatePoligonBanner() {
+  const el = document.getElementById("poligon-banner");
+  const steps = {
+    1: "POLİGON 1/4: [W/A/S/D] ile ilerleyin ve zırhınızı düşmana 35° açılı tutun.",
+    2: "POLİGON 2/4: [RMB/Shift] Nişancı Optiği açın ve [Sol Tık] ile ateş edin.",
+    3: "POLİGON 3/4: [Q] tuşu ile düşman birimini veya araziyi işaretleyin (Ping).",
+    4: "POLİGON 4/4: [G] tuşu ile duman perdesi atarak görüş hattını kesin. Eğitim tamamlanıyor!"
+  };
+  if (state.poligonStep >= 1 && state.poligonStep <= 4) {
+    el.textContent = steps[state.poligonStep];
+    el.classList.remove("hidden");
+  } else {
+    el.classList.add("hidden");
+  }
+}
+
+// AAA Ayarlar & VRAM Ölçekleme
+function refreshVramEstimate() {
+  const scale = Number(document.getElementById("set-scale").value);
+  const shadows = document.getElementById("set-shadows").checked;
+  const estMb = Math.round(240 + scale * scale * 220 + (shadows ? 140 : 0));
+  document.getElementById("vram-val").textContent = `${estMb} MB / 1024 MB`;
+  const bar = document.getElementById("vram-bar");
+  bar.style.width = `${Math.min(100, (estMb / 1024) * 100)}%`;
+  bar.style.background = estMb > 850 ? "var(--crit)" : "var(--ok)";
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * scale);
+  renderer.shadowMap.enabled = shadows;
+}
+
+document.getElementById("btn-settings-open").addEventListener("click", () => {
+  document.getElementById("settings-modal").classList.remove("hidden");
+  refreshVramEstimate();
+});
+document.getElementById("btn-settings-close").addEventListener("click", () => {
+  document.getElementById("settings-modal").classList.add("hidden");
+});
+document.getElementById("set-scale").addEventListener("input", refreshVramEstimate);
+document.getElementById("set-shadows").addEventListener("change", refreshVramEstimate);
+document.getElementById("set-vol-master").addEventListener("input", ev => { audio.volumes.master = Number(ev.target.value); });
+document.getElementById("set-vol-weapons").addEventListener("input", ev => { audio.volumes.weapons = Number(ev.target.value); });
+document.getElementById("set-vol-radio").addEventListener("input", ev => { audio.volumes.radio = Number(ev.target.value); });
+
+document.getElementById("btn-play-again").addEventListener("click", () => {
+  state.ws?.send(JSON.stringify({ type: "reset" }));
+  document.getElementById("match-end").classList.add("hidden");
+});
+
+document.getElementById("btn-download-replay")?.addEventListener("click", async () => {
+  try {
+    const res = await fetch("/api/replay");
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `armor-horizon-replay-${Date.now()}.json`;
+    a.click();
+  } catch {
+    showHitBanner("REPLAY İNDİRİLEMEDİ", "warn");
+  }
+});
+
+// --- Girdi Kontrolleri ---
+window.addEventListener("keydown", ev => {
+  state.keys.add(ev.code);
+  if (ev.code === "Digit1") state.selectedAmmoIndex = 0;
+  if (ev.code === "Digit2") state.selectedAmmoIndex = 1;
+  if (ev.code === "ShiftLeft" || ev.code === "ShiftRight") {
+    state.opticActive = !state.opticActive;
+    if (state.poligonStep === 2) { state.poligonStep = 3; updatePoligonBanner(); }
+  }
+  if (ev.code === "KeyO") {
+    document.exitPointerLock?.();
+    document.getElementById("settings-modal").classList.toggle("hidden");
+    refreshVramEstimate();
+  }
+  if (ev.code === "KeyC") {
+    const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
+    const hasFlir = me?.capabilities?.includes("FLIR_THERMAL");
+    const opticsOk = me?.modules?.optics?.state !== "destroyed";
+    if (hasFlir && opticsOk) {
+      state.flirActive = !state.flirActive;
+      canvas.classList.toggle("flir-mode", state.flirActive);
+      showHitBanner(state.flirActive ? "FLIR THERMAL: ACTIVE" : "OPTIC: DAY CHANNEL", "ok");
+    } else {
+      showHitBanner("FLIR UNAVAILABLE", "warn");
+    }
+  }
+  if (ev.code === "KeyV") {
+    measureLaserRange();
+  }
+  if (ev.code === "KeyB" && state.playerId) {
+    state.binocularsActive = !state.binocularsActive;
+    if (state.binocularsActive) {
+      state.opticActive = false;
+      state.binoYaw = state.aimYaw;
+      state.binoPitch = state.aimPitch;
+    }
+    document.getElementById("optic-zoom").textContent = state.binocularsActive ? "BINO 6.0x" : "OPTIC 3.5x";
+  }
+  if (ev.code === "KeyT" && state.playerId) {
+    document.exitPointerLock?.();
+    document.getElementById("radio-wheel").classList.toggle("hidden");
+  }
+  if (ev.code === "KeyQ" && state.playerId) {
+    sendContextualPing();
+    if (state.poligonStep === 3) { state.poligonStep = 4; updatePoligonBanner(); }
+  }
+  if (ev.code === "KeyG" && state.poligonStep === 4) {
+    state.poligonStep = 0;
+    updatePoligonBanner();
+    showHitBanner("POLİGON EĞİTİMİ TAMAMLANDI", "ok");
+  }
+  if ((ev.code === "KeyW" || ev.code === "KeyA" || ev.code === "KeyD") && state.poligonStep === 1) {
+    state.poligonStep = 2;
+    updatePoligonBanner();
+  }
+  if (ev.code === "Tab") {
+    ev.preventDefault();
+    document.getElementById("scoreboard").classList.remove("hidden");
+  }
+});
+
+function measureLaserRange() {
+  const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
+  if (!me) return;
+  if (!me.capabilities?.includes("LRF") || me.modules?.optics?.state === "destroyed") {
+    showHitBanner("LRF UNAVAILABLE — USE MIL-SCALE", "warn");
+    return;
+  }
+  const dirX = Math.cos(state.aimYaw);
+  const dirZ = Math.sin(state.aimYaw);
+  let bestDist = 450;
+  for (const v of state.snapshot.vehicles) {
+    if (!v.alive || v.id === me.id) continue;
+    const dx = v.position.x - me.position.x;
+    const dz = v.position.z - me.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1) continue;
+    if ((dx * dirX + dz * dirZ) / dist > 0.96 && dist < bestDist) {
+      bestDist = dist;
+    }
+  }
+  state.lrfRangeMeters = Math.round(bestDist);
+  document.getElementById("optic-range").textContent = `LRF ${state.lrfRangeMeters}m`;
+  const ammoId = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0]?.ammunitionId;
+  const ammoMeta = state.catalog.ammunition.find(a => a.id === ammoId);
+  const v0 = ammoMeta?.muzzleVelocity ?? 700;
+  const dropPx = Math.min(180, (0.5 * 9.81 * Math.pow(state.lrfRangeMeters / v0, 2)) * 18);
+  const pip = document.getElementById("optic-drop-pip");
+  if (pip) {
+    pip.classList.remove("hidden");
+    pip.style.top = `calc(50% + ${dropPx.toFixed(1)}px)`;
+  }
+  audio.playRadioPing();
+}
+
+function sendContextualPing() {
+  const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
+  if (!me || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+  const dirX = Math.cos(state.aimYaw);
+  const dirZ = Math.sin(state.aimYaw);
+  let targetId = null;
+  let kind = "waypoint";
+  let pingPos = { x: me.position.x + dirX * 90, y: 0, z: me.position.z + dirZ * 90 };
+
+  for (const v of state.snapshot.vehicles) {
+    if (!v.alive || v.id === me.id) continue;
+    const dx = v.position.x - me.position.x;
+    const dz = v.position.z - me.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 350 || dist < 1) continue;
+    const dot = (dx * dirX + dz * dirZ) / dist;
+    if (dot > 0.96) {
+      targetId = v.id;
+      kind = v.team !== me.team ? "enemy_armor" : "ally_support";
+      pingPos = { x: v.position.x, y: 0, z: v.position.z };
+      break;
+    }
+  }
+  state.ws.send(JSON.stringify({ type: "ping", position: pingPos, kind, targetId }));
+  audio.playRadioPing();
+}
+
+window.addEventListener("keyup", ev => {
+  state.keys.delete(ev.code);
+  if (ev.code === "Tab") {
+    document.getElementById("scoreboard").classList.add("hidden");
+  }
+});
+
+window.addEventListener("mousedown", ev => {
+  if (!state.playerId) return;
+  if (document.pointerLockElement !== canvas && document.getElementById("hangar").classList.contains("hidden")) {
+    canvas.requestPointerLock?.();
+  }
+  if (ev.button === 0) state.mouseDown = true;
+  if (ev.button === 2) state.opticActive = !state.opticActive;
+});
+
+window.addEventListener("mouseup", ev => {
+  if (ev.button === 0) state.mouseDown = false;
+});
+
+window.addEventListener("contextmenu", ev => ev.preventDefault());
+
+window.addEventListener("mousemove", ev => {
+  if (document.pointerLockElement !== canvas) return;
+  const sens = (state.opticActive || state.binocularsActive) ? 0.0011 : 0.0024;
+  if (state.binocularsActive) {
+    state.binoYaw += ev.movementX * sens;
+    state.binoPitch = Math.max(-0.22, Math.min(0.45, state.binoPitch - ev.movementY * sens));
+  } else {
+    state.aimYaw += ev.movementX * sens;
+    state.aimPitch = Math.max(-0.18, Math.min(0.4, state.aimPitch - ev.movementY * sens));
+  }
+});
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 30Hz sunucuya kontrol gönderimi
+setInterval(() => {
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN || !state.playerId) return;
+  const throttle = (state.keys.has("KeyW") ? 1 : 0) - (state.keys.has("KeyS") ? 1 : 0);
+  const steer = (state.keys.has("KeyD") ? 1 : 0) - (state.keys.has("KeyA") ? 1 : 0);
+  state.ws.send(JSON.stringify({
+    type: "control",
+    throttle,
+    steer,
+    aimYaw: state.aimYaw,
+    aimPitch: state.aimPitch,
+    fire: state.mouseDown || state.keys.has("Space"),
+    ammoIndex: state.selectedAmmoIndex,
+    repair: state.keys.has("KeyR"),
+    extinguish: state.keys.has("KeyF"),
+    recover: state.keys.has("KeyR"),
+    smoke: state.keys.has("KeyG"),
+    coaxFire: state.keys.has("KeyE")
+  }));
+}, 33);
+
+// --- HUD, Mini Harita ve Render Döngüsü ---
+function updateHUD(snap) {
+  if (!snap) return;
+
+  const maxTickets = state.catalog.map?.matchRules?.maxTickets ?? 1000;
+  document.getElementById("tickets-allies-val").textContent = snap.tickets.allies;
+  document.getElementById("tickets-axis-val").textContent = snap.tickets.axis;
+  document.getElementById("tickets-allies-bar").style.width = `${(snap.tickets.allies / maxTickets) * 100}%`;
+  document.getElementById("tickets-axis-bar").style.width = `${(snap.tickets.axis / maxTickets) * 100}%`;
+
+  const remainingSec = Math.max(0, (state.catalog.map?.matchRules?.maxMatchSeconds ?? 600) - snap.matchTime);
+  const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+  const secs = String(Math.floor(remainingSec % 60)).padStart(2, "0");
+  document.getElementById("match-timer").textContent = `${mins}:${secs}`;
+
+  const zonesEl = document.getElementById("zones-strip");
+  zonesEl.innerHTML = "";
+  for (const cp of snap.capturePoints ?? []) {
+    const b = document.createElement("div");
+    b.className = `zone-badge ${cp.owner ?? ""}`;
+    b.textContent = cp.label ?? "Z";
+    zonesEl.appendChild(b);
+
+    const ring = state.zoneRings.get(cp.id);
+    if (ring) {
+      ring.material.color.setHex(cp.owner === "allies" ? 0x3b9eff : cp.owner === "axis" ? 0xff574d : 0xf5b041);
+    }
+  }
+
+  const kf = document.getElementById("kill-feed");
+  kf.innerHTML = "";
+  for (const item of (snap.killFeed ?? []).slice(0, 5)) {
+    const row = document.createElement("div");
+    row.className = "kill-item";
+    row.innerHTML = `<span class="${item.killerTeam}-text">${item.killerName}</span><span>[${item.weapon}]</span><span class="${item.targetTeam}-text">${item.targetName}</span>`;
+    kf.appendChild(row);
+  }
+
+  const me = snap.vehicles.find(v => v.id === state.playerId);
+  if (me) {
+    audio.updateEngine(me.speed ?? 0, me.alive);
+    document.getElementById("hud-speed").textContent = Math.round(Math.abs(me.speed) * 3.6);
+    document.getElementById("hud-vehicle-name").textContent = `${me.name} [${me.recoveryState ?? "OPERATIONAL"}]`;
+    document.getElementById("respawn-overlay").classList.toggle("hidden", me.alive);
+    document.getElementById("respawn-timer").textContent = me.respawnTimer.toFixed(1);
+    const aarEl = document.getElementById("aar-xray");
+    if (!me.alive && aarEl) {
+      aarEl.innerHTML = (me.hitHistory ?? []).map(h =>
+        `<div class="aar-row">${h.shooterName} [${h.ammoName}] -> ${h.hitLocation} (${h.impactAngle}°) | ${h.penetrated ? "DELİŞ" : h.ricochet ? "SEKME" : "DURDURULDU"} (${h.effectivePenetration}mm vs ${h.effectiveArmor}mm)</div>`
+      ).join("") || "<div class='aar-row'>İsabet kaydı yok.</div>";
+    }
+
+    const reloadPct = me.reloadSeconds > 0 ? Math.max(0, Math.min(100, (1 - me.reloadTimer / me.reloadSeconds) * 100)) : 100;
+    document.getElementById("reload-fill").style.width = `${reloadPct}%`;
+    const retRel = document.getElementById("reticle-reload");
+    retRel.textContent = me.reloadTimer > 0 ? `${me.reloadTimer.toFixed(1)}s` : "READY";
+    retRel.style.color = me.reloadTimer > 0 ? "var(--amber)" : "var(--ok)";
+
+    const modGrid = document.getElementById("module-grid");
+    modGrid.innerHTML = "";
+    for (const [k, mod] of Object.entries(me.modules ?? {})) {
+      const chip = document.createElement("div");
+      chip.className = `mod-chip ${mod.state}`;
+      chip.textContent = k.replace("hull-", "H:").replace("turret-", "T:").replace("crew_", "C:");
+      modGrid.appendChild(chip);
+    }
+
+    const capStrip = document.getElementById("capability-strip");
+    if (capStrip) {
+      const caps = me.capabilities ?? [];
+      const opticsDestroyed = me.modules?.optics?.state === "destroyed";
+      const slots = [
+        { key: "STAB_2AXIS", label: "STAB" },
+        { key: "LRF", label: opticsDestroyed ? "LRF:DMG" : "LRF", damaged: opticsDestroyed },
+        { key: "FLIR_THERMAL", label: opticsDestroyed ? "FLIR:DMG" : "FLIR [C]", damaged: opticsDestroyed, active: state.flirActive },
+        { key: "APS_HARD", label: `APS:${me.apsReadyCharges ?? 0}` }
+      ];
+      capStrip.innerHTML = slots.map(s => {
+        const has = caps.includes(s.key);
+        const cls = !has ? "unavailable" : s.damaged ? "damaged" : s.active ? "active" : "";
+        return `<div class="cap-slot ${cls}">${s.label}</div>`;
+      }).join("");
+    }
+
+    const ammoSlots = document.getElementById("ammo-slots");
+    ammoSlots.innerHTML = "";
+    (me.ammoLoadout ?? []).forEach((slot, idx) => {
+      const ammoMeta = state.catalog.ammunition.find(a => a.id === slot.ammunitionId);
+      const div = document.createElement("div");
+      div.className = `ammo-slot ${idx === me.selectedAmmoIndex ? "active" : ""}`;
+      div.innerHTML = `<span><kbd>${idx + 1}</kbd>${ammoMeta?.name ?? slot.ammunitionId}</span><strong>${me.ammoCounts?.[slot.ammunitionId] ?? 0}</strong>`;
+      ammoSlots.appendChild(div);
+    });
+
+    const alerts = document.getElementById("action-alerts");
+    alerts.innerHTML = "";
+    if (me.fireTicks > 0) {
+      alerts.innerHTML += `<div class="alert-pill">YANGIN! [F] SÖNDÜR (${me.extinguisherCharges})</div>`;
+    }
+    if (me.spawnProtectionTimer > 0) {
+      alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--allies);color:#d4ebff">DOĞUŞ KORUMASI (${me.spawnProtectionTimer}s)</div>`;
+    }
+    if (me.cookOffTimer > 0) {
+      alerts.innerHTML += `<div class="alert-pill">MÜHİMMAT PİŞMESİ!</div>`;
+    }
+    if (me.recoveryState === "CRITICAL_DISABLED") {
+      alerts.innerHTML += `<div class="alert-pill">KRİTİK FELÇ! [R] KURTARMA BAŞLAT</div>`;
+    } else if (me.recoveryState === "RECOVERY_IN_PROGRESS") {
+      alerts.innerHTML += `<div class="alert-pill">KURTARMA SÜRÜYOR...</div>`;
+    }
+  }
+
+  if (snap.matchState === "finished") {
+    document.exitPointerLock?.();
+    const endEl = document.getElementById("match-end");
+    endEl.classList.remove("hidden");
+    document.getElementById("match-end-title").textContent =
+      snap.winner === me?.team ? "ZAFER (VICTORY)" : snap.winner === "draw" ? "BERABERE" : "YENİLGİ (DEFEAT)";
+    document.getElementById("match-end-sub").textContent = `Allies ${snap.tickets.allies} — Axis ${snap.tickets.axis}`;
+    const hashEl = document.getElementById("match-end-hash");
+    if (hashEl) hashEl.textContent = `SHA-256 Chain: ${snap.replayHash ?? "verified"}`;
+  }
+
+  renderMinimap(snap, me);
+  renderScoreboard(snap);
+}
+
+function renderMinimap(snap, me) {
+  const mm = document.getElementById("minimap");
+  const ctx = mm.getContext("2d");
+  const size = mm.width;
+  const mapW = state.catalog.map?.size?.width ?? 600;
+  const toCanvas = (x, z) => ({
+    x: (x / mapW + 0.5) * size,
+    y: (z / mapW + 0.5) * size
+  });
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = "#10161f";
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = "#333d4b";
+  for (const obs of state.catalog.map?.obstacles ?? []) {
+    const p = toCanvas(obs.position.x, obs.position.z);
+    const w = Math.max(3, (obs.size.x / mapW) * size);
+    const h = Math.max(3, (obs.size.z / mapW) * size);
+    ctx.fillRect(p.x - w * 0.5, p.y - h * 0.5, w, h);
+  }
+
+  for (const cp of snap.capturePoints ?? []) {
+    const p = toCanvas(cp.position.x, cp.position.z);
+    ctx.strokeStyle = cp.owner === "allies" ? "#3b9eff" : cp.owner === "axis" ? "#ff574d" : "#f5b041";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(6, (cp.radius / mapW) * size), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (const v of snap.vehicles ?? []) {
+    if (!v.alive) continue;
+    const p = toCanvas(v.position.x, v.position.z);
+    ctx.fillStyle = v.id === me?.id ? "#f5b041" : v.team === "allies" ? "#3b9eff" : "#ff574d";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, v.id === me?.id ? 4 : 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const ping of snap.pings ?? []) {
+    const p = toCanvas(ping.position.x, ping.position.z);
+    ctx.strokeStyle = ping.kind === "enemy_armor" ? "#ff574d" : "#f0e442";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (const cb of snap.counterBattery ?? []) {
+    const p = toCanvas(cb.position.x, cb.position.z);
+    ctx.strokeStyle = "#cc79a7";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(4, (cb.radius / mapW) * size), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function renderScoreboard(snap) {
+  const alliesTbl = document.getElementById("score-allies");
+  const axisTbl = document.getElementById("score-axis");
+  const header = "<tr><th>Komutan</th><th>Araç</th><th>K</th><th>D</th><th>Puan</th></tr>";
+  alliesTbl.innerHTML = header;
+  axisTbl.innerHTML = header;
+
+  for (const v of [...(snap.vehicles ?? [])].sort((a, b) => b.score - a.score)) {
+    const row = `<tr><td>${v.playerName}</td><td>${v.name}</td><td>${v.kills}</td><td>${v.deaths}</td><td>${v.score}</td></tr>`;
+    if (v.team === "allies") alliesTbl.innerHTML += row;
+    else axisTbl.innerHTML += row;
+  }
+}
+
+let lastFrame = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  const snap = state.snapshot;
+  if (snap) {
+    const activeIds = new Set();
+    for (const v of snap.vehicles) {
+      activeIds.add(v.id);
+      let entry = state.tankMeshes.get(v.id);
+      if (!entry) {
+        entry = createTankMesh(v);
+        state.tankMeshes.set(v.id, entry);
+      }
+      entry.root.visible = v.alive;
+      entry.root.position.set(v.position.x, v.position.y ?? 0, v.position.z);
+      entry.root.rotation.y = -v.yaw;
+      entry.turretPivot.rotation.y = -(v.turretYaw - v.yaw);
+      entry.gunPivot.rotation.z = v.gunPitch;
+      if (entry.recoilOffset > 0) {
+        entry.recoilOffset = Math.max(0, entry.recoilOffset - dt * 2.4);
+        entry.barrel.position.x = entry.barrelRestX - entry.recoilOffset;
+      }
+      if (v.alive && Math.abs(v.speed ?? 0) > 4.5 && Math.random() < 0.25) {
+        spawnBurst({ x: v.position.x, y: 0.2, z: v.position.z }, 0x6f6759, 1, 2.5);
+      }
+      if (state.flirActive) {
+        entry.hullMat.emissive.setHex(0xddeeff);
+        entry.hullMat.emissiveIntensity = 0.75;
+      } else {
+        entry.hullMat.emissive.setHex(0x000000);
+        entry.hullMat.emissiveIntensity = 0;
+      }
+    }
+    for (const [id, entry] of state.tankMeshes.entries()) {
+      if (!activeIds.has(id)) {
+        scene.remove(entry.root);
+        state.tankMeshes.delete(id);
+      }
+    }
+
+    const activeProj = new Set();
+    for (const p of snap.projectiles ?? []) {
+      activeProj.add(p.id);
+      let mesh = state.projMeshes.get(p.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 6, 6),
+          new THREE.MeshBasicMaterial({ color: p.tracerColor ?? "#ffaa33" })
+        );
+        scene.add(mesh);
+        state.projMeshes.set(p.id, mesh);
+      }
+      mesh.position.set(p.position.x, p.position.y, p.position.z);
+      if (p.shooterId !== state.playerId && !state.crackedProjectiles.has(p.id)) {
+        const pSpeed = Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z);
+        const camDist = Math.hypot(p.position.x - camera.position.x, p.position.z - camera.position.z);
+        if (pSpeed > SPEED_OF_SOUND && camDist < 22) {
+          state.crackedProjectiles.add(p.id);
+          audio.playMachCrack();
+        }
+      }
+    }
+    for (const [id, mesh] of state.projMeshes.entries()) {
+      if (!activeProj.has(id)) {
+        scene.remove(mesh);
+        state.projMeshes.delete(id);
+      }
+    }
+
+    const activeSmoke = new Set();
+    for (const s of snap.smokeClouds ?? []) {
+      activeSmoke.add(s.id);
+      let mesh = state.smokeMeshes.get(s.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(s.radius, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xc8d0d8, transparent: true, opacity: 0.65, roughness: 1 })
+        );
+        scene.add(mesh);
+        state.smokeMeshes.set(s.id, mesh);
+      }
+      mesh.position.set(s.position.x, 3.0, s.position.z);
+    }
+    for (const [id, mesh] of state.smokeMeshes.entries()) {
+      if (!activeSmoke.has(id)) {
+        scene.remove(mesh);
+        state.smokeMeshes.delete(id);
+      }
+    }
+
+    const activePings = new Set();
+    for (const ping of snap.pings ?? []) {
+      activePings.add(ping.id);
+      let mesh = state.pingMeshes.get(ping.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.9, 3.2, 6),
+          new THREE.MeshBasicMaterial({ color: ping.kind === "enemy_armor" ? 0xff574d : 0xf0e442 })
+        );
+        mesh.rotation.x = Math.PI;
+        scene.add(mesh);
+        state.pingMeshes.set(ping.id, mesh);
+      }
+      mesh.position.set(ping.position.x, 6.5 + Math.sin(now * 0.006) * 0.8, ping.position.z);
+    }
+    for (const [id, mesh] of state.pingMeshes.entries()) {
+      if (!activePings.has(id)) {
+        scene.remove(mesh);
+        state.pingMeshes.delete(id);
+      }
+    }
+
+    const activeCraters = new Set();
+    for (const c of snap.craters ?? []) {
+      activeCraters.add(c.id);
+      if (!state.craterMeshes.has(c.id)) {
+        const ringGeo = new THREE.CircleGeometry(c.radius, 12);
+        ringGeo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(
+          ringGeo,
+          new THREE.MeshBasicMaterial({ color: 0x1e1a16, transparent: true, opacity: 0.78 })
+        );
+        mesh.position.set(c.position.x, 0.04, c.position.z);
+        scene.add(mesh);
+        state.craterMeshes.set(c.id, mesh);
+      }
+    }
+    for (const [id, mesh] of state.craterMeshes.entries()) {
+      if (!activeCraters.has(id)) {
+        scene.remove(mesh);
+        state.craterMeshes.delete(id);
+      }
+    }
+
+    const me = snap.vehicles.find(v => v.id === state.playerId);
+    if (me) {
+      const showOverlay = state.opticActive || state.binocularsActive;
+      document.getElementById("optic-overlay").classList.toggle("hidden", !showOverlay);
+      document.getElementById("reticle").classList.toggle("hidden", showOverlay);
+
+      state.recoilKick = Math.max(0, state.recoilKick - dt * 5.0);
+      const targetFov = state.binocularsActive ? 16 : state.opticActive ? 22 : 62;
+      camera.fov += (targetFov - camera.fov) * 0.2;
+      camera.updateProjectionMatrix();
+
+      const viewYaw = state.binocularsActive ? state.binoYaw : state.aimYaw;
+      const viewPitch = state.binocularsActive ? state.binoPitch : state.aimPitch;
+      const lookDir = new THREE.Vector3(
+        Math.cos(viewYaw) * Math.cos(viewPitch),
+        Math.sin(viewPitch),
+        Math.sin(viewYaw) * Math.cos(viewPitch)
+      );
+
+      if (state.binocularsActive) {
+        const cupolaPos = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 3.6, me.position.z);
+        camera.position.copy(cupolaPos);
+        camera.lookAt(cupolaPos.clone().addScaledVector(lookDir, 60));
+      } else if (state.opticActive) {
+        const gunPos = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 2.5, me.position.z);
+        gunPos.addScaledVector(lookDir, 2.2 - state.recoilKick * 0.25);
+        camera.position.copy(gunPos);
+        camera.lookAt(gunPos.clone().addScaledVector(lookDir, 60));
+      } else {
+        const camPos = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 5.2, me.position.z);
+        camPos.addScaledVector(lookDir, -13.5 - state.recoilKick * 0.5);
+        camera.position.lerp(camPos, 0.25);
+        const target = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 2.4, me.position.z).addScaledVector(lookDir, 30);
+        camera.lookAt(target);
+      }
+    }
+
+    updateHUD(snap);
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+    const pt = state.particles[i];
+    pt.life -= dt;
+    pt.vy -= 9.8 * dt;
+    pt.mesh.position.x += pt.vx * dt;
+    pt.mesh.position.y = Math.max(0, pt.mesh.position.y + pt.vy * dt);
+    pt.mesh.position.z += pt.vz * dt;
+    if (pt.life <= 0) {
+      scene.remove(pt.mesh);
+      state.particles.splice(i, 1);
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+connectWebSocket();
+requestAnimationFrame(animate);

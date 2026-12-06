@@ -1,9 +1,18 @@
 {
+  "schemaVersion": "2.0",
   "id": "ammo-he-75",
-  "name": "75 mm HE",
+  "name": "75 mm M48 HE",
+  "type": "HE",
+  "penetrator_type": "HE",
+  "material": "steel",
   "caliber": 75,
+  "mass_kg": 6.62,
   "muzzleVelocity": 463,
   "diameter": 75,
   "normalizedPenetration": 18,
-  "dragCoefficient": 0.00022
+  "dragCoefficient": 0.00022,
+  "explosiveMassKg": 0.68,
+  "splashRadius": 4.5,
+  "normalizationDeg": 0,
+  "tracerColor": "#ff5522"
 }

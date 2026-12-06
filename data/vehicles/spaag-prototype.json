@@ -1,21 +1,53 @@
 {
+  "schemaVersion": "2.0",
   "id": "vehicle-spaag-test",
-  "name": "SPAAG Test Vehicle",
+  "name": "Flakpanzer IV Wirbelwind",
   "period": "WWII",
-  "position": { "x": 0, "y": 0, "z": 0 },
-  "forward": { "x": 1, "y": 0, "z": 0 },
+  "class": "spaag",
+  "team": "axis",
+  "position": { "x": 120, "y": 0, "z": 25 },
+  "forward": { "x": -1, "y": 0, "z": 0 },
+  "dimensions": {
+    "hullLength": 5.9,
+    "hullWidth": 2.88,
+    "hullHeight": 1.45,
+    "turretRadius": 1.1,
+    "turretHeight": 0.95,
+    "barrelLength": 2.1
+  },
+  "mobility": {
+    "maxSpeed": 12.0,
+    "reverseSpeed": 4.2,
+    "acceleration": 5.5,
+    "turnRateDeg": 36,
+    "turretTraverseDeg": 60,
+    "gunElevationMin": -8,
+    "gunElevationMax": 75,
+    "reloadSeconds": 0.35
+  },
+  "ammoLoadout": [
+    { "ammunitionId": "ammo-autocannon-20", "count": 240 },
+    { "ammunitionId": "ammo-he-75", "count": 10 }
+  ],
   "armor": {
-    "hull-front": 20,
-    "hull-side": 12,
+    "hull-front": 30,
+    "hull-side": 20,
+    "hull-rear": 15,
     "turret-front": 16,
-    "turret-side": 10
+    "turret-side": 16,
+    "turret-rear": 16
   },
   "modules": {
     "hull-front": { "type": "hull", "health": 100, "maxHealth": 100, "state": "ok" },
-    "hull-side": { "type": "hull", "health": 100, "maxHealth": 100, "state": "ok" },
-    "turret-front": { "type": "gun-mantlet", "health": 100, "maxHealth": 100, "state": "ok" },
-    "turret-side": { "type": "turret", "health": 100, "maxHealth": 100, "state": "ok" },
-    "engine": { "type": "engine", "health": 100, "maxHealth": 100, "state": "ok" },
-    "crew": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" }
+    "hull-side": { "type": "hull", "health": 90, "maxHealth": 90, "state": "ok" },
+    "hull-rear": { "type": "hull", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-front": { "type": "gun-mantlet", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-side": { "type": "turret", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-rear": { "type": "turret", "health": 70, "maxHealth": 70, "state": "ok" },
+    "engine": { "type": "engine", "health": 90, "maxHealth": 90, "state": "ok" },
+    "transmission": { "type": "transmission", "health": 90, "maxHealth": 90, "state": "ok" },
+    "fuel": { "type": "fuel", "health": 85, "maxHealth": 85, "state": "ok" },
+    "ammo": { "type": "ammo", "health": 70, "maxHealth": 70, "state": "ok" },
+    "crew": { "type": "crew", "health": 85, "maxHealth": 85, "state": "ok" }
   }
 }

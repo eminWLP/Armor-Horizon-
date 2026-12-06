@@ -1,16 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-iron-horizon.local/schemas/ammunition.schema.json",
+  "$id": "https://armor-horizon.local/schemas/ammunition.schema.json",
   "title": "Ammunition",
   "type": "object",
-  "required": ["id", "name", "caliber", "muzzleVelocity", "diameter", "normalizedPenetration", "dragCoefficient"],
+  "required": ["schemaVersion", "id", "name", "caliber", "muzzleVelocity", "diameter", "normalizedPenetration", "dragCoefficient"],
   "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
     "id": { "type": "string", "pattern": "^ammo-[a-z0-9-]+$" },
     "name": { "type": "string" },
+    "type": { "enum": ["AP", "APC", "APBC", "APCBC", "APCR", "APDS", "APFSDS", "ATGM", "HE", "AP-I"] },
+    "penetrator_type": { "enum": ["AP", "APC", "APBC", "APCBC", "APCR", "APDS", "APFSDS", "ATGM", "HE", "AP-I"] },
+    "material": { "enum": ["steel", "tungsten", "du"] },
     "caliber": { "type": "number", "minimum": 1 },
+    "mass_kg": { "type": "number", "minimum": 0 },
+    "length_mm": { "type": "number", "minimum": 0 },
+    "density_kgm3": { "type": "number", "minimum": 0 },
     "muzzleVelocity": { "type": "number", "minimum": 1 },
     "diameter": { "type": "number", "minimum": 1 },
     "normalizedPenetration": { "type": "number", "minimum": 0 },
-    "dragCoefficient": { "type": "number", "minimum": 0 }
+    "dragCoefficient": { "type": "number", "minimum": 0 },
+    "explosiveMassKg": { "type": "number", "minimum": 0 },
+    "splashRadius": { "type": "number", "minimum": 0 },
+    "normalizationDeg": { "type": "number", "minimum": 0 },
+    "tracerColor": { "type": "string" }
   }
 }

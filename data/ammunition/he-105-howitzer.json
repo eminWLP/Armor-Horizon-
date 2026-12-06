@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-he-105-howitzer",
+  "name": "105 mm M1 HE",
+  "type": "HE",
+  "penetrator_type": "HE",
+  "material": "steel",
+  "caliber": 105,
+  "mass_kg": 14.97,
+  "muzzleVelocity": 472,
+  "diameter": 105,
+  "normalizedPenetration": 26,
+  "dragCoefficient": 0.00019,
+  "explosiveMassKg": 2.18,
+  "splashRadius": 9.5,
+  "normalizationDeg": 0,
+  "tracerColor": "#ff6633"
+}

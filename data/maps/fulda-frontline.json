@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "2.0",
+  "id": "map-fulda-frontline",
+  "name": "Fulda Gap Frontline",
+  "period": "Modern",
+  "size": { "width": 800, "depth": 800 },
+  "matchRules": {
+    "maxTickets": 1200,
+    "ticketBleedPerSecond": 5,
+    "respawnSeconds": 6,
+    "maxMatchSeconds": 600
+  },
+  "capturePoints": [
+    { "id": "capture-alpha", "label": "A", "position": { "x": 0, "y": 0, "z": -160 }, "radius": 28 },
+    { "id": "capture-bravo", "label": "B", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 30 },
+    { "id": "capture-charlie", "label": "C", "position": { "x": 0, "y": 0, "z": 160 }, "radius": 28 }
+  ],
+  "spawnPoints": [
+    { "id": "spawn-allies-north", "position": { "x": -270, "y": 0, "z": -120 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-allies-mid", "position": { "x": -270, "y": 0, "z": 0 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-allies-south", "position": { "x": -270, "y": 0, "z": 120 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-axis-north", "position": { "x": 270, "y": 0, "z": -120 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" },
+    { "id": "spawn-axis-mid", "position": { "x": 270, "y": 0, "z": 0 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" },
+    { "id": "spawn-axis-south", "position": { "x": 270, "y": 0, "z": 120 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" }
+  ],
+  "obstacles": [
+    { "id": "obs-fulda-ridge-nw", "type": "ridge", "position": { "x": -95, "y": 0, "z": -130 }, "size": { "x": 34, "y": 6.5, "z": 18 } },
+    { "id": "obs-fulda-ridge-ne", "type": "ridge", "position": { "x": 95, "y": 0, "z": -130 }, "size": { "x": 34, "y": 6.5, "z": 18 } },
+    { "id": "obs-fulda-bunker-c1", "type": "bunker", "position": { "x": -52, "y": 0, "z": -24 }, "size": { "x": 14, "y": 4.8, "z": 18 } },
+    { "id": "obs-fulda-bunker-c2", "type": "bunker", "position": { "x": 52, "y": 0, "z": 24 }, "size": { "x": 14, "y": 4.8, "z": 18 } },
+    { "id": "obs-fulda-ruin-sw", "type": "ruin", "position": { "x": -90, "y": 0, "z": 140 }, "size": { "x": 22, "y": 5.0, "z": 16 } },
+    { "id": "obs-fulda-ruin-se", "type": "ruin", "position": { "x": 90, "y": 0, "z": 140 }, "size": { "x": 22, "y": 5.0, "z": 16 } },
+    { "id": "obs-fulda-wall-n", "type": "wall", "position": { "x": 0, "y": 0, "z": -85 }, "size": { "x": 26, "y": 3.8, "z": 5 } },
+    { "id": "obs-fulda-wall-s", "type": "wall", "position": { "x": 0, "y": 0, "z": 85 }, "size": { "x": 26, "y": 3.8, "z": 5 } },
+    { "id": "obs-fulda-screen-w", "type": "ridge", "position": { "x": -220, "y": 0, "z": 0 }, "size": { "x": 14, "y": 6.0, "z": 280 } },
+    { "id": "obs-fulda-screen-e", "type": "ridge", "position": { "x": 220, "y": 0, "z": 0 }, "size": { "x": 14, "y": 6.0, "z": 280 } }
+  ]
+}

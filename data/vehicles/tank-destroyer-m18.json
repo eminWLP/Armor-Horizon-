@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "2.0",
+  "id": "vehicle-tank-destroyer-m18",
+  "name": "M18 Hellcat",
+  "period": "WWII",
+  "class": "tank-destroyer",
+  "team": "allies",
+  "position": { "x": -125, "y": 0, "z": 35 },
+  "forward": { "x": 1, "y": 0, "z": 0 },
+  "dimensions": {
+    "hullLength": 5.28,
+    "hullWidth": 2.87,
+    "hullHeight": 1.35,
+    "turretRadius": 1.05,
+    "turretHeight": 0.78,
+    "barrelLength": 3.8
+  },
+  "mobility": {
+    "maxSpeed": 19.5,
+    "reverseSpeed": 7.5,
+    "acceleration": 8.8,
+    "turnRateDeg": 44,
+    "turretTraverseDeg": 28,
+    "gunElevationMin": -10,
+    "gunElevationMax": 20,
+    "reloadSeconds": 5.8
+  },
+  "ammoLoadout": [
+    { "ammunitionId": "ammo-apcr-76", "count": 28 },
+    { "ammunitionId": "ammo-apcbc-75", "count": 16 }
+  ],
+  "armor": {
+    "hull-front": 13,
+    "hull-side": 13,
+    "hull-rear": 13,
+    "turret-front": 25,
+    "turret-side": 13,
+    "turret-rear": 13
+  },
+  "modules": {
+    "hull-front": { "type": "hull", "health": 85, "maxHealth": 85, "state": "ok" },
+    "hull-side": { "type": "hull", "health": 75, "maxHealth": 75, "state": "ok" },
+    "hull-rear": { "type": "hull", "health": 70, "maxHealth": 70, "state": "ok" },
+    "turret-front": { "type": "gun-mantlet", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-side": { "type": "turret", "health": 70, "maxHealth": 70, "state": "ok" },
+    "turret-rear": { "type": "turret", "health": 70, "maxHealth": 70, "state": "ok" },
+    "engine": { "type": "engine", "health": 85, "maxHealth": 85, "state": "ok" },
+    "transmission": { "type": "transmission", "health": 85, "maxHealth": 85, "state": "ok" },
+    "fuel": { "type": "fuel", "health": 80, "maxHealth": 80, "state": "ok" },
+    "ammo": { "type": "ammo", "health": 65, "maxHealth": 65, "state": "ok" },
+    "crew": { "type": "crew", "health": 85, "maxHealth": 85, "state": "ok" }
+  }
+}

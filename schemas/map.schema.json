@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://armor-horizon.local/schemas/map.schema.json",
+  "title": "Map",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "size", "capturePoints", "spawnPoints"],
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "id": { "type": "string", "pattern": "^map-[a-z0-9-]+$" },
+    "name": { "type": "string" },
+    "period": { "type": "string" },
+    "size": {
+      "type": "object",
+      "required": ["width", "depth"],
+      "properties": {
+        "width": { "type": "number", "minimum": 100 },
+        "depth": { "type": "number", "minimum": 100 }
+      }
+    },
+    "matchRules": {
+      "type": "object",
+      "properties": {
+        "maxTickets": { "type": "integer", "minimum": 50 },
+        "ticketBleedPerSecond": { "type": "number", "minimum": 0 },
+        "respawnSeconds": { "type": "number", "minimum": 1 },
+        "maxMatchSeconds": { "type": "number", "minimum": 60 }
+      }
+    },
+    "capturePoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "position", "radius"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "position": { "$ref": "#/$defs/vector" },
+          "radius": { "type": "number", "minimum": 5 }
+        }
+      }
+    },
+    "spawnPoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "position", "team"],
+        "properties": {
+          "id": { "type": "string" },
+          "position": { "$ref": "#/$defs/vector" },
+          "forward": { "$ref": "#/$defs/vector" },
+          "team": { "enum": ["allies", "axis"] }
+        }
+      }
+    },
+    "obstacles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "position", "size"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "enum": ["bunker", "ridge", "ruin", "crate", "wall"] },
+          "position": { "$ref": "#/$defs/vector" },
+          "size": { "$ref": "#/$defs/vector" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vector": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    }
+  }
+}

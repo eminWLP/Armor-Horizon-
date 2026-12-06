@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "2.0",
+  "id": "vehicle-mbt-leopard2a6",
+  "name": "Leopard 2A6",
+  "period": "Modern",
+  "br": 11.7,
+  "class": "mbt",
+  "team": "axis",
+  "capabilities": ["STAB_2AXIS", "LRF", "BALLISTIC_COMP_LEAD", "FLIR_THERMAL", "APS_HARD", "LWR"],
+  "aps": {
+    "class": "trophy",
+    "maxSpeedMps": 1200,
+    "minRangeM": 75,
+    "reactionSec": 0.30,
+    "charges": 4,
+    "cooldownSec": 1.2
+  },
+  "position": { "x": 150, "y": 0, "z": 0 },
+  "forward": { "x": -1, "y": 0, "z": 0 },
+  "dimensions": {
+    "hullLength": 7.7,
+    "hullWidth": 3.7,
+    "hullHeight": 1.6,
+    "turretRadius": 1.45,
+    "turretHeight": 0.95,
+    "barrelLength": 5.2
+  },
+  "mobility": {
+    "maxSpeed": 18.8,
+    "reverseSpeed": 8.5,
+    "acceleration": 8.5,
+    "turnRateDeg": 38,
+    "turretTraverseDeg": 40,
+    "gunElevationMin": -9,
+    "gunElevationMax": 20,
+    "reloadSeconds": 6.0
+  },
+  "ammoLoadout": [
+    { "ammunitionId": "ammo-apfsds-120-dm53", "count": 28 },
+    { "ammunitionId": "ammo-he-105-howitzer", "count": 10 }
+  ],
+  "armor": {
+    "hull-front": 420,
+    "hull-side": 85,
+    "hull-rear": 50,
+    "turret-front": 580,
+    "turret-side": 110,
+    "turret-rear": 65
+  },
+  "modules": {
+    "hull-front": { "type": "hull", "health": 180, "maxHealth": 180, "state": "ok" },
+    "hull-side": { "type": "hull", "health": 140, "maxHealth": 140, "state": "ok" },
+    "hull-rear": { "type": "hull", "health": 120, "maxHealth": 120, "state": "ok" },
+    "turret-front": { "type": "gun-mantlet", "health": 180, "maxHealth": 180, "state": "ok" },
+    "turret-side": { "type": "turret", "health": 140, "maxHealth": 140, "state": "ok" },
+    "turret-rear": { "type": "turret", "health": 120, "maxHealth": 120, "state": "ok" },
+    "engine": { "type": "engine", "health": 140, "maxHealth": 140, "state": "ok" },
+    "transmission": { "type": "transmission", "health": 130, "maxHealth": 130, "state": "ok" },
+    "fuel": { "type": "fuel", "health": 120, "maxHealth": 120, "state": "ok" },
+    "ammo_rack": { "type": "ammo_rack", "health": 100, "maxHealth": 100, "state": "ok" },
+    "breech": { "type": "breech", "health": 130, "maxHealth": 130, "state": "ok" },
+    "optics": { "type": "optics", "health": 80, "maxHealth": 80, "state": "ok" },
+    "crew_driver": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_gunner": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_commander": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_loader": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" }
+  }
+}

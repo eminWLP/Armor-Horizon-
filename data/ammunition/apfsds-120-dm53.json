@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-apfsds-120-dm53",
+  "name": "120 mm DM53 APFSDS",
+  "type": "APFSDS",
+  "penetrator_type": "APFSDS",
+  "material": "tungsten",
+  "caliber": 120,
+  "mass_kg": 4.6,
+  "length_mm": 685,
+  "density_kgm3": 17500,
+  "muzzleVelocity": 1750,
+  "diameter": 23,
+  "normalizedPenetration": 652.78,
+  "dragCoefficient": 0.00008,
+  "explosiveMassKg": 0,
+  "splashRadius": 0,
+  "normalizationDeg": 0,
+  "tracerColor": "#ffffff"
+}

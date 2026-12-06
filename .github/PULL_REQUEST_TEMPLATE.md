@@ -10,6 +10,7 @@
 - [ ] Human authored
 - [ ] AI-assisted or AI-authored
 - AI agents/tools used:
+- `reviewing_agent`:
 - Source issue/spec:
 
 ## Validation

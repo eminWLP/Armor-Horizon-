@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +19,12 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
+      - run: npm run validate
+      - name: Rust çekirdek testleri
+        run: cargo test --manifest-path rust/ballistics_core/Cargo.toml
+      - name: Sahte kod ve TODO taraması
+        run: |
+          if grep -rnE "TODO|FIXME" src/ public/ main.gd server.gd; then
+            echo "Üretim kodunda yasaklı TODO/FIXME bulundu"
+            exit 1
+          fi

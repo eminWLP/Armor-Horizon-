@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-apcbc-88",
+  "name": "88 mm PzGr. 39 KwK36",
+  "type": "APCBC",
+  "penetrator_type": "APCBC",
+  "material": "steel",
+  "caliber": 88,
+  "mass_kg": 10.2,
+  "muzzleVelocity": 773,
+  "diameter": 88,
+  "normalizedPenetration": 154.9,
+  "dragCoefficient": 0.00014,
+  "explosiveMassKg": 0.108,
+  "splashRadius": 0.8,
+  "normalizationDeg": 5.0,
+  "tracerColor": "#ffbb44"
+}

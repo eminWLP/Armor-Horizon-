@@ -3,36 +3,242 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Armor Horizon - MVP Server</title>
-  <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: #10131a; color: #e8edf4; }
-    main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .panel { border: 1px solid #303847; border-radius: 10px; background: #171c25; padding: 16px; }
-    code { color: #86d3ff; }
-  </style>
+  <title>Armor Horizon — Tactical Armored Combat</title>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main>
-    <h1>Armor Horizon MVP</h1>
-    <p>Server-authoritative headless match status.</p>
-    <div class="grid">
-      <section class="panel"><h2>Health</h2><pre id="health">Loading...</pre></section>
-      <section class="panel"><h2>Snapshot</h2><pre id="snapshot">Loading...</pre></section>
+  <canvas id="battlefield"></canvas>
+
+  <!-- Gunner Optic Scope Overlay -->
+  <div id="optic-overlay" class="hidden">
+    <div class="optic-ring"></div>
+    <div class="optic-crosshair">
+      <div class="mil-line-h"></div>
+      <div class="mil-line-v"></div>
+      <div id="optic-drop-pip" class="optic-drop-pip hidden"></div>
+      <div class="mil-ticks"></div>
     </div>
-  </main>
-  <script>
-    async function refresh() {
-      const [healthResponse, snapshotResponse] = await Promise.all([
-        fetch("/health"),
-        fetch("/snapshot")
-      ]);
-      document.querySelector("#health").textContent = JSON.stringify(await healthResponse.json(), null, 2);
-      document.querySelector("#snapshot").textContent = JSON.stringify(await snapshotResponse.json(), null, 2);
-    }
-    refresh();
-    setInterval(refresh, 1000);
-  </script>
+    <div class="optic-readout">
+      <span id="optic-range">RNG ---m</span>
+      <span id="optic-zoom">OPTIC 3.5x</span>
+    </div>
+  </div>
+
+  <!-- 3rd-Person Aim Reticle -->
+  <div id="reticle" class="hidden">
+    <div class="reticle-ring"></div>
+    <div class="reticle-dot"></div>
+    <div id="reticle-reload" class="reticle-reload">READY</div>
+  </div>
+
+  <!-- Tactical HUD -->
+  <div id="hud" class="hidden">
+    <header class="hud-top">
+      <div class="ticket-block allies">
+        <span class="team-label">ALLIES</span>
+        <div class="ticket-bar"><div id="tickets-allies-bar" class="ticket-fill"></div></div>
+        <span id="tickets-allies-val" class="ticket-val">1000</span>
+      </div>
+
+      <div class="zones-strip" id="zones-strip"></div>
+
+      <div class="ticket-block axis">
+        <span id="tickets-axis-val" class="ticket-val">1000</span>
+        <div class="ticket-bar"><div id="tickets-axis-bar" class="ticket-fill"></div></div>
+        <span class="team-label">AXIS</span>
+      </div>
+    </header>
+
+    <div class="hud-meta">
+      <span id="match-timer">10:00</span>
+      <span id="net-status">30Hz AUTH</span>
+    </div>
+
+    <aside id="kill-feed" class="kill-feed"></aside>
+    <aside id="radio-log" class="radio-log"></aside>
+
+    <div id="radio-wheel" class="radio-wheel hidden">
+      <div class="radio-center">TELSİZ [T]</div>
+      <button type="button" class="radio-opt" data-msg="Yanlama Yapıyorum!">Yanlama</button>
+      <button type="button" class="radio-opt" data-msg="Topçu Ateşi İstiyorum!">Topçu</button>
+      <button type="button" class="radio-opt" data-msg="Düşman Tespit Edildi!">Tespit</button>
+      <button type="button" class="radio-opt" data-msg="Saldırın!">Saldırın!</button>
+      <button type="button" class="radio-opt" data-msg="Savunun!">Savunun!</button>
+      <button type="button" class="radio-opt" data-msg="Geri Çekiliyoruz!">Geri Çekil</button>
+      <button type="button" class="radio-opt" data-msg="Namlum/Paletim Bozuk!">Tamir/Destek</button>
+      <button type="button" class="radio-opt" data-msg="Teşekkürler!">Teşekkürler</button>
+    </div>
+
+    <div id="hit-banner" class="hit-banner hidden"></div>
+    <div id="action-alerts" class="action-alerts"></div>
+    <div id="poligon-banner" class="poligon-banner hidden"></div>
+
+    <div id="respawn-overlay" class="respawn-overlay hidden">
+      <div class="respawn-card">
+        <h2>VEHICLE KNOCKED OUT</h2>
+        <p>Deploying replacement unit in <span id="respawn-timer">6.0</span>s</p>
+        <div id="aar-xray" class="aar-xray"></div>
+      </div>
+    </div>
+
+    <footer class="hud-bottom">
+      <section class="panel status-panel">
+        <div class="speed-row">
+          <span id="hud-speed">0</span>
+          <small>KM/H</small>
+          <span class="sep">|</span>
+          <span id="hud-vehicle-name">M4A3 Sherman</span>
+        </div>
+        <div id="module-grid" class="module-grid"></div>
+      </section>
+
+      <section class="panel ammo-panel">
+        <div id="capability-strip" class="capability-strip"></div>
+        <div class="reload-track"><div id="reload-fill" class="reload-fill"></div></div>
+        <div id="ammo-slots" class="ammo-slots"></div>
+        <div class="controls-hint">
+          WASD Drive · Mouse Aim · LMB Fire · E Coax · B Binoculars · RMB/Shift Optic · C FLIR · V LRF · 1/2 Ammo · G Smoke · Q Ping · T Radio · R Repair
+        </div>
+      </section>
+
+      <section class="panel minimap-panel">
+        <canvas id="minimap" width="176" height="176"></canvas>
+      </section>
+    </footer>
+  </div>
+
+  <!-- Scoreboard (Tab) -->
+  <div id="scoreboard" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>TACTICAL SCOREBOARD</h2>
+        <span id="scoreboard-map">Karelia Ridge</span>
+      </div>
+      <div class="score-columns">
+        <div>
+          <h3 class="allies-text">ALLIES</h3>
+          <table id="score-allies"></table>
+        </div>
+        <div>
+          <h3 class="axis-text">AXIS</h3>
+          <table id="score-axis"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Match End Overlay -->
+  <div id="match-end" class="modal hidden">
+    <div class="modal-card">
+      <h1 id="match-end-title">VICTORY</h1>
+      <p id="match-end-sub"></p>
+      <p id="match-end-hash" style="font-family:monospace;font-size:11px;color:var(--muted);word-break:break-all;"></p>
+      <div class="hangar-footer">
+        <button id="btn-download-replay" type="button" class="btn-secondary">DOWNLOAD REPLAY (SHA-256)</button>
+        <button id="btn-play-again" class="btn-primary">NEW BATTLE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deployment Hangar -->
+  <div id="hangar" class="modal">
+    <div class="modal-card hangar-card">
+      <div class="brand">
+        <span class="badge">SERVER-AUTHORITATIVE 30HZ</span>
+        <h1>ARMOR HORIZON</h1>
+        <p>Ballistic Penetration · Modular Damage · Combined-Arms Simulation</p>
+      </div>
+
+      <div class="hangar-controls">
+        <label class="field">
+          <span>CALLSIGN</span>
+          <input id="input-callsign" type="text" maxlength="20" value="Commander">
+        </label>
+        <div class="field">
+          <span>ERA / THEATER (HARD ERA LOCK)</span>
+          <div class="team-toggle" style="grid-template-columns: repeat(3, 1fr);">
+            <button type="button" class="era-btn active" data-era="WWII">WWII (1.0–4.7)</button>
+            <button type="button" class="era-btn" data-era="ColdWar">COLD WAR (5.0–8.7)</button>
+            <button type="button" class="era-btn" data-era="Modern">MODERN (9.0–12.0)</button>
+          </div>
+        </div>
+        <div class="field">
+          <span>FACTION</span>
+          <div class="team-toggle">
+            <button type="button" class="team-btn active" data-team="allies">ALLIES</button>
+            <button type="button" class="team-btn" data-team="axis">AXIS</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="vehicle-list" class="vehicle-list"></div>
+
+      <div class="armor-lab">
+        <div class="armor-lab-head">
+          <span>ZIRH KORUMA ANALİZÖRÜ (CANLI SUNUCU ÇÖZÜCÜSÜ)</span>
+          <label class="cb-toggle">
+            <input type="checkbox" id="toggle-colorblind">
+            <span>Okabe-Ito Renk Körü Modu</span>
+          </label>
+        </div>
+        <div class="armor-lab-controls">
+          <select id="lab-ammo"></select>
+          <select id="lab-plate">
+            <option value="hull-front">Gövde Ön (Hull Front)</option>
+            <option value="hull-side">Gövde Yan (Hull Side)</option>
+            <option value="turret-front">Taret Ön (Turret Front)</option>
+            <option value="turret-side">Taret Yan (Turret Side)</option>
+          </select>
+          <label>Mesafe: <span id="lab-range-val">500</span>m <input id="lab-range" type="range" min="10" max="2500" step="10" value="500"></label>
+          <label>Açı: <span id="lab-angle-val">0</span>° <input id="lab-angle" type="range" min="0" max="85" step="1" value="0"></label>
+        </div>
+        <div id="lab-result" class="armor-lab-result">Analiz yükleniyor...</div>
+      </div>
+
+      <div class="hangar-footer">
+        <button id="btn-settings-open" type="button" class="btn-secondary">AYARLAR &amp; VRAM</button>
+        <button id="btn-poligon" type="button" class="btn-secondary">5 DK POLİGON EĞİTİMİ</button>
+        <button id="btn-deploy" class="btn-primary">DEPLOY TO BATTLEFIELD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AAA Ayarlar & VRAM Göstergesi (Anayasa §7.2) -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>AAA AYARLAR &amp; DONANIM ÖLÇEĞİ</h2>
+        <button id="btn-settings-close" type="button" class="btn-secondary">KAPAT</button>
+      </div>
+      <div class="vram-meter">
+        <div class="vram-head"><span>TAHMİNİ VRAM KULLANIMI</span><strong id="vram-val">412 MB / 1024 MB</strong></div>
+        <div class="vram-track"><div id="vram-bar" class="vram-fill"></div></div>
+      </div>
+      <div class="settings-grid">
+        <label class="field">
+          <span>ÇÖZÜNÜRLÜK ÖLÇEĞİ (FSR / RENDER SCALE)</span>
+          <input id="set-scale" type="range" min="0.6" max="1.0" step="0.1" value="1.0">
+        </label>
+        <label class="cb-toggle">
+          <input id="set-shadows" type="checkbox" checked>
+          <span>Dinamik Gölgeler (Shadows)</span>
+        </label>
+        <label class="field">
+          <span>ANA SES (MASTER)</span>
+          <input id="set-vol-master" type="range" min="0" max="1" step="0.05" value="0.8">
+        </label>
+        <label class="field">
+          <span>TOP / PATLAMA SESİ</span>
+          <input id="set-vol-weapons" type="range" min="0" max="1" step="0.05" value="0.85">
+        </label>
+        <label class="field">
+          <span>TELSİZ / ARAYÜZ UYARILARI</span>
+          <input id="set-vol-radio" type="range" min="0" max="1" step="0.05" value="0.75">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/game.js"></script>
 </body>
 </html>

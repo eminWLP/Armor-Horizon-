@@ -1,9 +1,18 @@
 {
+  "schemaVersion": "2.0",
   "id": "ammo-apcbc-75",
-  "name": "75 mm APCBC",
+  "name": "75 mm M61 APCBC",
+  "type": "APCBC",
+  "penetrator_type": "APCBC",
+  "material": "steel",
   "caliber": 75,
-  "muzzleVelocity": 618,
+  "mass_kg": 6.79,
+  "muzzleVelocity": 619,
   "diameter": 75,
-  "normalizedPenetration": 92,
-  "dragCoefficient": 0.00016
+  "normalizedPenetration": 100.1,
+  "dragCoefficient": 0.00016,
+  "explosiveMassKg": 0.065,
+  "splashRadius": 0.5,
+  "normalizationDeg": 4.5,
+  "tracerColor": "#ffaa33"
 }

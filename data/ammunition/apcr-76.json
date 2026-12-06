@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-apcr-76",
+  "name": "76 mm M93 HVAP",
+  "type": "APCR",
+  "penetrator_type": "APCR",
+  "material": "tungsten",
+  "caliber": 76,
+  "mass_kg": 4.26,
+  "muzzleVelocity": 1036,
+  "diameter": 76,
+  "normalizedPenetration": 165,
+  "dragCoefficient": 0.00024,
+  "explosiveMassKg": 0,
+  "splashRadius": 0,
+  "normalizationDeg": 1.5,
+  "tracerColor": "#66e0ff"
+}

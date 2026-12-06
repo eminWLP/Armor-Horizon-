@@ -1,13 +1,40 @@
 {
+  "schemaVersion": "2.0",
   "id": "map-test-range",
-  "name": "Test Range",
+  "name": "Karelia Ridge",
   "period": "WWII",
-  "size": { "width": 3000, "depth": 3000 },
+  "size": { "width": 600, "depth": 600 },
+  "matchRules": {
+    "maxTickets": 1000,
+    "ticketBleedPerSecond": 4,
+    "respawnSeconds": 6,
+    "maxMatchSeconds": 600
+  },
   "capturePoints": [
-    { "id": "capture-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 25 }
+    { "id": "capture-alpha", "label": "A", "position": { "x": 0, "y": 0, "z": -110 }, "radius": 24 },
+    { "id": "capture-bravo", "label": "B", "position": { "x": 0, "y": 0, "z": 0 }, "radius": 26 },
+    { "id": "capture-charlie", "label": "C", "position": { "x": 0, "y": 0, "z": 110 }, "radius": 24 }
   ],
   "spawnPoints": [
-    { "id": "spawn-alpha", "position": { "x": 0, "y": 0, "z": 0 }, "team": "allies" },
-    { "id": "spawn-beta", "position": { "x": 100, "y": 0, "z": 0 }, "team": "axis" }
+    { "id": "spawn-allies-north", "position": { "x": -185, "y": 0, "z": -45 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-allies-south", "position": { "x": -185, "y": 0, "z": 45 }, "forward": { "x": 1, "y": 0, "z": 0 }, "team": "allies" },
+    { "id": "spawn-axis-north", "position": { "x": 185, "y": 0, "z": -45 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" },
+    { "id": "spawn-axis-south", "position": { "x": 185, "y": 0, "z": 45 }, "forward": { "x": -1, "y": 0, "z": 0 }, "team": "axis" }
+  ],
+  "obstacles": [
+    { "id": "obs-bunker-center-w", "type": "bunker", "position": { "x": -38, "y": 0, "z": -18 }, "size": { "x": 10, "y": 4.2, "z": 14 } },
+    { "id": "obs-bunker-center-e", "type": "bunker", "position": { "x": 38, "y": 0, "z": 18 }, "size": { "x": 10, "y": 4.2, "z": 14 } },
+    { "id": "obs-ridge-north-1", "type": "ridge", "position": { "x": -55, "y": 0, "z": -95 }, "size": { "x": 22, "y": 5.5, "z": 14 } },
+    { "id": "obs-ridge-north-2", "type": "ridge", "position": { "x": 55, "y": 0, "z": -95 }, "size": { "x": 22, "y": 5.5, "z": 14 } },
+    { "id": "obs-ruin-south-1", "type": "ruin", "position": { "x": -48, "y": 0, "z": 95 }, "size": { "x": 16, "y": 4.5, "z": 12 } },
+    { "id": "obs-ruin-south-2", "type": "ruin", "position": { "x": 48, "y": 0, "z": 95 }, "size": { "x": 16, "y": 4.5, "z": 12 } },
+    { "id": "obs-wall-mid-n", "type": "wall", "position": { "x": 0, "y": 0, "z": -56 }, "size": { "x": 18, "y": 3.4, "z": 4 } },
+    { "id": "obs-wall-mid-s", "type": "wall", "position": { "x": 0, "y": 0, "z": 56 }, "size": { "x": 18, "y": 3.4, "z": 4 } },
+    { "id": "obs-bunker-allies-1", "type": "bunker", "position": { "x": -115, "y": 0, "z": -40 }, "size": { "x": 12, "y": 4.0, "z": 12 } },
+    { "id": "obs-bunker-allies-2", "type": "bunker", "position": { "x": -115, "y": 0, "z": 40 }, "size": { "x": 12, "y": 4.0, "z": 12 } },
+    { "id": "obs-bunker-axis-1", "type": "bunker", "position": { "x": 115, "y": 0, "z": -40 }, "size": { "x": 12, "y": 4.0, "z": 12 } },
+    { "id": "obs-bunker-axis-2", "type": "bunker", "position": { "x": 115, "y": 0, "z": 40 }, "size": { "x": 12, "y": 4.0, "z": 12 } },
+    { "id": "obs-spawn-screen-w", "type": "ridge", "position": { "x": -145, "y": 0, "z": 0 }, "size": { "x": 10, "y": 5.0, "z": 140 } },
+    { "id": "obs-spawn-screen-e", "type": "ridge", "position": { "x": 145, "y": 0, "z": 0 }, "size": { "x": 10, "y": 5.0, "z": 140 } }
   ]
 }

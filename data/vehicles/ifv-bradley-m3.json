@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "2.0",
+  "id": "vehicle-ifv-bradley-m3",
+  "name": "M3A3 Bradley CFV",
+  "period": "Modern",
+  "br": 10.0,
+  "class": "ifv",
+  "team": "allies",
+  "capabilities": ["STAB_2AXIS", "LRF", "FLIR_THERMAL", "SACLOS", "LWR"],
+  "position": { "x": -150, "y": 0, "z": 25 },
+  "forward": { "x": 1, "y": 0, "z": 0 },
+  "dimensions": {
+    "hullLength": 6.55,
+    "hullWidth": 3.28,
+    "hullHeight": 1.85,
+    "turretRadius": 1.05,
+    "turretHeight": 0.85,
+    "barrelLength": 2.4
+  },
+  "mobility": {
+    "maxSpeed": 18.0,
+    "reverseSpeed": 6.2,
+    "acceleration": 8.0,
+    "turnRateDeg": 42,
+    "turretTraverseDeg": 45,
+    "gunElevationMin": -10,
+    "gunElevationMax": 58,
+    "reloadSeconds": 0.45
+  },
+  "ammoLoadout": [
+    { "ammunitionId": "ammo-autocannon-20", "count": 300 },
+    { "ammunitionId": "ammo-atgm-tow2", "count": 12 }
+  ],
+  "armor": {
+    "hull-front": 45,
+    "hull-side": 32,
+    "hull-rear": 25,
+    "turret-front": 48,
+    "turret-side": 30,
+    "turret-rear": 25
+  },
+  "modules": {
+    "hull-front": { "type": "hull", "health": 100, "maxHealth": 100, "state": "ok" },
+    "hull-side": { "type": "hull", "health": 90, "maxHealth": 90, "state": "ok" },
+    "hull-rear": { "type": "hull", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-front": { "type": "gun-mantlet", "health": 85, "maxHealth": 85, "state": "ok" },
+    "turret-side": { "type": "turret", "health": 80, "maxHealth": 80, "state": "ok" },
+    "turret-rear": { "type": "turret", "health": 75, "maxHealth": 75, "state": "ok" },
+    "engine": { "type": "engine", "health": 95, "maxHealth": 95, "state": "ok" },
+    "transmission": { "type": "transmission", "health": 95, "maxHealth": 95, "state": "ok" },
+    "fuel": { "type": "fuel", "health": 85, "maxHealth": 85, "state": "ok" },
+    "ammo_rack": { "type": "ammo_rack", "health": 75, "maxHealth": 75, "state": "ok" },
+    "breech": { "type": "breech", "health": 80, "maxHealth": 80, "state": "ok" },
+    "optics": { "type": "optics", "health": 65, "maxHealth": 65, "state": "ok" },
+    "crew_driver": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_gunner": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" },
+    "crew_commander": { "type": "crew", "health": 100, "maxHealth": 100, "state": "ok" }
+  }
+}
