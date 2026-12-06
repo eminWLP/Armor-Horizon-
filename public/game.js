@@ -281,10 +281,17 @@ function createTankMesh(v) {
   turret.castShadow = true;
   turretPivot.add(turret);
 
-  // Komutan kupolası / Sınıf detayı
+  // Komutan kupolası / Sınıf detayı ve takım şeridi
   const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.25, 8), hullMat);
   cupola.position.set(-0.3, dim.turretHeight + 0.1, -0.35);
   turretPivot.add(cupola);
+
+  const teamTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.08, dim.turretRadius * 1.4),
+    new THREE.MeshBasicMaterial({ color: v.team === "allies" ? 0x3b9eff : 0xff574d })
+  );
+  teamTrim.position.set(0, dim.turretHeight + 0.04, 0);
+  turretPivot.add(teamTrim);
 
   if (v.class === "ifv") {
     const pod = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.38), trackMat);
@@ -611,6 +618,41 @@ function refreshVramEstimate() {
   renderer.shadowMap.enabled = shadows;
 }
 
+function saveSettings() {
+  try {
+    localStorage.setItem("ah_settings", JSON.stringify({
+      scale: document.getElementById("set-scale").value,
+      shadows: document.getElementById("set-shadows").checked,
+      master: document.getElementById("set-vol-master").value,
+      weapons: document.getElementById("set-vol-weapons").value,
+      radio: document.getElementById("set-vol-radio").value,
+      colorblind: document.getElementById("toggle-colorblind").checked
+    }));
+  } catch {
+    return;
+  }
+}
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem("ah_settings");
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.scale) document.getElementById("set-scale").value = s.scale;
+    if (typeof s.shadows === "boolean") document.getElementById("set-shadows").checked = s.shadows;
+    if (s.master) { document.getElementById("set-vol-master").value = s.master; audio.volumes.master = Number(s.master); }
+    if (s.weapons) { document.getElementById("set-vol-weapons").value = s.weapons; audio.volumes.weapons = Number(s.weapons); }
+    if (s.radio) { document.getElementById("set-vol-radio").value = s.radio; audio.volumes.radio = Number(s.radio); }
+    if (typeof s.colorblind === "boolean") {
+      document.getElementById("toggle-colorblind").checked = s.colorblind;
+      document.body.classList.toggle("colorblind", s.colorblind);
+    }
+    refreshVramEstimate();
+  } catch {
+    return;
+  }
+}
+
 document.getElementById("btn-settings-open").addEventListener("click", () => {
   document.getElementById("settings-modal").classList.remove("hidden");
   refreshVramEstimate();
@@ -618,11 +660,13 @@ document.getElementById("btn-settings-open").addEventListener("click", () => {
 document.getElementById("btn-settings-close").addEventListener("click", () => {
   document.getElementById("settings-modal").classList.add("hidden");
 });
-document.getElementById("set-scale").addEventListener("input", refreshVramEstimate);
-document.getElementById("set-shadows").addEventListener("change", refreshVramEstimate);
-document.getElementById("set-vol-master").addEventListener("input", ev => { audio.volumes.master = Number(ev.target.value); });
-document.getElementById("set-vol-weapons").addEventListener("input", ev => { audio.volumes.weapons = Number(ev.target.value); });
-document.getElementById("set-vol-radio").addEventListener("input", ev => { audio.volumes.radio = Number(ev.target.value); });
+document.getElementById("set-scale").addEventListener("input", () => { refreshVramEstimate(); saveSettings(); });
+document.getElementById("set-shadows").addEventListener("change", () => { refreshVramEstimate(); saveSettings(); });
+document.getElementById("set-vol-master").addEventListener("input", ev => { audio.volumes.master = Number(ev.target.value); saveSettings(); });
+document.getElementById("set-vol-weapons").addEventListener("input", ev => { audio.volumes.weapons = Number(ev.target.value); saveSettings(); });
+document.getElementById("set-vol-radio").addEventListener("input", ev => { audio.volumes.radio = Number(ev.target.value); saveSettings(); });
+document.getElementById("toggle-colorblind").addEventListener("change", saveSettings);
+loadSettings();
 
 document.getElementById("btn-play-again").addEventListener("click", () => {
   state.ws?.send(JSON.stringify({ type: "reset" }));
@@ -866,6 +910,14 @@ function updateHUD(snap) {
 
   const me = snap.vehicles.find(v => v.id === state.playerId);
   if (me) {
+    const compEl = document.getElementById("compass-heading");
+    if (compEl) {
+      let deg = Math.round(((me.turretYaw * 180) / Math.PI) % 360);
+      if (deg < 0) deg += 360;
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const cardinal = dirs[Math.round(deg / 45) % 8];
+      compEl.textContent = `HDG ${String(deg).padStart(3, "0")}° ${cardinal}`;
+    }
     audio.updateEngine(me.speed ?? 0, me.alive);
     document.getElementById("hud-speed").textContent = Math.round(Math.abs(me.speed) * 3.6);
     document.getElementById("hud-vehicle-name").textContent = `${me.name} [${me.recoveryState ?? "OPERATIONAL"}]`;
