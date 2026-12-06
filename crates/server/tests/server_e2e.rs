@@ -193,3 +193,61 @@ fn pvs_weather_hides_distant_enemy_and_http_reset_federation_e2e() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn matchmaker_and_telemetry_http_e2e() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    for (pid, br) in [("p-alpha", 11.7), ("p-bravo", 11.7)] {
+        let body = format!(r#"{{"playerId":"{pid}","br":{br}}}"#);
+        let req = format!(
+            "POST /api/matchmaker/enqueue HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let mut s = TcpStream::connect(addr).expect("enqueue bağlantısı");
+        s.write_all(req.as_bytes()).expect("enqueue yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "enqueue 200 beklenir: {raw}");
+        assert!(raw.contains("\"era\":\"Modern\""), "11.x Modern çağı olmalı: {raw}");
+    }
+
+    {
+        let mut st = TcpStream::connect(addr).expect("status bağlantısı");
+        st.write_all(b"GET /api/matchmaker/status HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("status yazılmalı");
+        let mut raw = String::new();
+        let _ = st.read_to_string(&mut raw);
+        assert!(raw.contains("\"queued\":2"), "kuyrukta 2 oyuncu beklenir: {raw}");
+    }
+
+    {
+        let mut tel = TcpStream::connect(addr).expect("telemetry bağlantısı");
+        tel.write_all(b"GET /api/telemetry HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("telemetry yazılmalı");
+        let mut raw = String::new();
+        let _ = tel.read_to_string(&mut raw);
+        assert!(raw.contains("\"flaggedVehicles\":0"), "telemetry flaggedVehicles beklenir: {raw}");
+        assert!(raw.contains("\"matchmakerQueued\":2"), "telemetry matchmakerQueued beklenir: {raw}");
+    }
+
+    {
+        let mut fm = TcpStream::connect(addr).expect("form bağlantısı");
+        fm.write_all(b"POST /api/matchmaker/form HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+            .expect("form yazılmalı");
+        let mut raw = String::new();
+        let _ = fm.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "form 200 beklenir: {raw}");
+        assert!(raw.contains("\"plan\":{"), "plan oluşmalı: {raw}");
+        assert!(raw.contains("p-alpha") && raw.contains("p-bravo"), "iki oyuncu eşleşmeli: {raw}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}

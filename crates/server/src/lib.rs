@@ -10,13 +10,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ballistics::geometry::Vec3;
+use ballistics::rules::Era;
 use content::{Catalog, Team};
 use net::handshake::{extract_websocket_key, format_upgrade_response, MAX_UPGRADE_HEADER_BYTES};
 use net::{encode_text, Event as NetEvent, FrameDecoder, Limits};
 use serde::{Deserialize, Serialize};
+use sim::matchmaker::{EnqueueError, Matchmaker};
 use sim::{Control, MatchSim, SimConfig, SpawnOptions, Viewer, WeatherPreset};
 
 /// IP başına azami eşzamanlı bağlantı.
@@ -115,6 +117,7 @@ pub struct ServerState {
     pub catalog: Catalog,
     pub map_id: String,
     pub sim: MatchSim,
+    pub matchmaker: Matchmaker,
     pub last_tick_ms: f64,
     next_player_num: u64,
     ip_counts: BTreeMap<IpAddr, usize>,
@@ -130,6 +133,7 @@ impl ServerState {
             catalog,
             map_id: map_id.to_string(),
             sim,
+            matchmaker: Matchmaker::new(),
             last_tick_ms: 0.0,
             next_player_num: 1,
             ip_counts: BTreeMap::new(),
@@ -217,7 +221,35 @@ fn content_type_for(path: &str) -> &'static str {
     }
 }
 
-fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &Arc<Mutex<ServerState>>) -> (u16, &'static str, Vec<u8>) {
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EnqueueBody {
+    player_id: String,
+    br: f64,
+    squad_id: Option<String>,
+}
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+fn era_label(era: Era) -> &'static str {
+    match era {
+        Era::Wwii => "WWII",
+        Era::ColdWar => "ColdWar",
+        Era::Modern => "Modern",
+    }
+}
+
+fn handle_http_request(
+    method: &str,
+    full_path: &str,
+    req_body: &str,
+    repo_root: &Path,
+    state: &Arc<Mutex<ServerState>>,
+) -> (u16, &'static str, Vec<u8>) {
     let (path, _) = full_path.split_once('?').unwrap_or((full_path, ""));
 
     if method == "POST" && path == "/api/reset" {
@@ -225,6 +257,63 @@ fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &
             guard.sim.reset_match();
             let json = format!("{{\"ok\":true,\"tick\":{}}}", guard.sim.tick());
             return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if method == "POST" && path == "/api/matchmaker/enqueue" {
+        let Ok(body) = serde_json::from_str::<EnqueueBody>(req_body.trim()) else {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"invalid_json\"}".to_vec());
+        };
+        if let Ok(mut guard) = state.lock() {
+            let now_ms = now_epoch_ms();
+            match guard.matchmaker.enqueue(&body.player_id, body.br, body.squad_id, now_ms) {
+                Ok(era) => {
+                    let json = format!(
+                        "{{\"ok\":true,\"era\":\"{}\",\"queued\":{}}}",
+                        era_label(era),
+                        guard.matchmaker.queued()
+                    );
+                    return (200, "application/json", json.into_bytes());
+                }
+                Err(EnqueueError::InvalidBr) => {
+                    return (400, "application/json", b"{\"ok\":false,\"error\":\"invalid_br\"}".to_vec());
+                }
+                Err(EnqueueError::DuplicatePlayer) => {
+                    return (409, "application/json", b"{\"ok\":false,\"error\":\"duplicate_player\"}".to_vec());
+                }
+                Err(EnqueueError::Locked { until_ms }) => {
+                    let json = format!("{{\"ok\":false,\"error\":\"locked\",\"untilMs\":{until_ms}}}");
+                    return (403, "application/json", json.into_bytes());
+                }
+            }
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if method == "POST" && path == "/api/matchmaker/form" {
+        if let Ok(mut guard) = state.lock() {
+            let now_ms = now_epoch_ms();
+            let plan = guard
+                .matchmaker
+                .form_match(Era::Modern, 1, now_ms)
+                .or_else(|| guard.matchmaker.form_match(Era::ColdWar, 1, now_ms))
+                .or_else(|| guard.matchmaker.form_match(Era::Wwii, 1, now_ms));
+            if let Some(p) = plan {
+                if let Ok(json) = serde_json::to_vec(&serde_json::json!({
+                    "ok": true,
+                    "plan": {
+                        "era": era_label(p.era),
+                        "maxBrTenths": p.max_br_tenths,
+                        "spreadTenths": p.spread_tenths,
+                        "allies": p.allies,
+                        "axis": p.axis
+                    }
+                })) {
+                    return (200, "application/json", json);
+                }
+            }
+            return (200, "application/json", b"{\"ok\":true,\"plan\":null}".to_vec());
         }
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
@@ -249,13 +338,23 @@ fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &
     if path == "/api/telemetry" {
         if let Ok(guard) = state.lock() {
             let json = format!(
-                "{{\"tick\":{},\"tickCpuMs\":{:.3},\"vehicles\":{},\"projectiles\":{},\"finished\":{}}}",
+                "{{\"tick\":{},\"tickCpuMs\":{:.3},\"vehicles\":{},\"projectiles\":{},\"flaggedVehicles\":{},\"matchmakerQueued\":{},\"finished\":{}}}",
                 guard.sim.tick(),
                 guard.last_tick_ms,
                 guard.sim.vehicle_count(),
                 guard.sim.projectiles_len(),
+                guard.sim.flagged_vehicle_count(),
+                guard.matchmaker.queued(),
                 guard.sim.is_finished()
             );
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if path == "/api/matchmaker/status" {
+        if let Ok(guard) = state.lock() {
+            let json = format!("{{\"ok\":true,\"queued\":{}}}", guard.matchmaker.queued());
             return (200, "application/json", json.into_bytes());
         }
         return (500, "application/json", b"{\"ok\":false}".to_vec());
@@ -517,7 +616,7 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
 fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, state: Arc<Mutex<ServerState>>) {
     let mut header_buf = Vec::with_capacity(1024);
     let mut tmp = [0u8; 2048];
-    let initial_rest: Vec<u8>;
+    let mut initial_rest: Vec<u8>;
 
     loop {
         match stream.read(&mut tmp) {
@@ -623,12 +722,38 @@ fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, stat
     let mut parts = first_line.split_whitespace();
     let method = parts.next().unwrap_or("GET");
     let path = parts.next().unwrap_or("/");
-    let (status, ctype, body) = handle_http_request(method, path, &repo_root, &state);
+    let content_len: usize = req_str
+        .lines()
+        .find_map(|line| {
+            let (k, v) = line.split_once(':')?;
+            if k.eq_ignore_ascii_case("Content-Length") {
+                v.trim().parse::<usize>().ok()
+            } else {
+                None
+            }
+        })
+        .unwrap_or(0)
+        .min(64 * 1024);
+    while initial_rest.len() < content_len {
+        match stream.read(&mut tmp) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => initial_rest.extend_from_slice(&tmp[..n]),
+        }
+    }
+    let body_slice = if content_len > 0 && initial_rest.len() >= content_len {
+        &initial_rest[..content_len]
+    } else {
+        &initial_rest[..]
+    };
+    let req_body = String::from_utf8_lossy(body_slice);
+    let (status, ctype, body) = handle_http_request(method, path, &req_body, &repo_root, &state);
     let reason = match status {
         200 => "OK",
+        400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
         _ => "Error",
     };
     let header = format!(
