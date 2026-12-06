@@ -873,6 +873,12 @@ function measureLaserRange() {
   audio.playRadioPing();
 }
 
+function formatTacticalGrid(x, z, mapW = 600) {
+  const col = Math.max(0, Math.min(7, Math.floor((x / mapW + 0.5) * 8)));
+  const row = Math.max(1, Math.min(8, Math.floor((z / mapW + 0.5) * 8) + 1));
+  return `${"ABCDEFGH"[col]}${row}`;
+}
+
 function sendContextualPing() {
   const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
   if (!me || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
@@ -897,6 +903,8 @@ function sendContextualPing() {
     }
   }
   state.ws.send(JSON.stringify({ type: "ping", position: pingPos, kind, targetId }));
+  const grid = formatTacticalGrid(pingPos.x, pingPos.z, state.catalog.map?.size?.width ?? 600);
+  showHitBanner(`PİNG [${grid}]`, "ok");
   audio.playRadioPing();
 }
 
@@ -1157,6 +1165,38 @@ function renderMinimap(snap, me) {
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = "#10161f";
   ctx.fillRect(0, 0, size, size);
+
+  // 8x8 Taktik Izgara (A1-H8)
+  const cell = size / 8;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.lineWidth = 1;
+  ctx.font = "9px monospace";
+  ctx.fillStyle = "rgba(216, 225, 236, 0.45)";
+  for (let i = 0; i < 8; i++) {
+    const pos = i * cell;
+    if (i > 0) {
+      ctx.beginPath();
+      ctx.moveTo(pos, 0);
+      ctx.lineTo(pos, size);
+      ctx.moveTo(0, pos);
+      ctx.lineTo(size, pos);
+      ctx.stroke();
+    }
+    ctx.fillText("ABCDEFGH"[i], pos + 3, 10);
+    if (i > 0) ctx.fillText(String(i + 1), 2, pos + 10);
+  }
+  ctx.fillText("1", 2, 18);
+
+  if (me?.alive) {
+    const mp = toCanvas(me.position.x, me.position.z);
+    const yaw = me.turretYaw ?? 0;
+    ctx.fillStyle = "rgba(245, 176, 65, 0.16)";
+    ctx.beginPath();
+    ctx.moveTo(mp.x, mp.y);
+    ctx.arc(mp.x, mp.y, Math.max(18, size * 0.22), yaw - 0.28, yaw + 0.28);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   ctx.fillStyle = "#333d4b";
   for (const obs of state.catalog.map?.obstacles ?? []) {
