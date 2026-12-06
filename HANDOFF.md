@@ -7,9 +7,10 @@
   - `crates/sim/src/ai.rs`: taktik bot yapay zekâsı (öngörülü nişan, elmas açı, engel kaçınma, kurtarma, LWR uyarısında sis perdesi, görüş kesilince İHA fırlatma, SPG uzak mesafe ateşi).
   - `crates/sim`: Hard-Kill APS (`try_aps_intercept`), Koaksiyel MG (`coax_fire` / `Event::CoaxFire`), `STAB_2AXIS` hareket halindeki namlu salınımı, duman perdesi (`SmokeCloud` PVS LoS kesmesi), dinamik hava durumu (`WeatherPreset`), yangın/FPE, takım içi pingler, `105mm+` `CounterBatteryEntry` (CEP `250m -> 60m -> 15m`), SPG İleri Gözetleyici (`FoPing`, `1500 m` menzil), 2 aşamalı Ammo Cook-Off (`cook_off_timer = 1.2s`), `ReconDrone` (`120 m` PVS görüş + LWR uyarısı + ECM `90 m` karıştırma / `Event::DroneJammed`), Anayasa §5.2 aim-snap audit bayrağı (`flagged_for_audit`) ve 16v16 (32 araç) 300-tik fuzz testi (`qa_fuzz_16v16.rs`) eklendi.
   - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping` + `targetId`, `select_respawn`, `/api/replay`, `/api/federation`, `/api/leaderboard`, `/api/matchmaker/enqueue|form|status`, `POST /api/reset?map=...`, erken çıkış kilidi, `/api/telemetry` `flaggedVehicles` + `matchmakerQueued`, WS `set_weather`, IP bağlantı sınırı, 5 gerçek TCP/WS E2E testi).
-  - `tools/verify_rust_parity.mjs` (Silme Kapısı #1: legacy sim ↔ Rust ballistics/sim Anayasa kalibrasyonu ve deterministik tekrar paritesi) ve `tools/verify_live_rust_server.mjs` (Silme Kapısı #2: canlı `crates/server` + `public/` + WS tam maç akışı) eklendi ve doğrulandı.
+  - `tools/verify_live_rust_server.mjs`: canlı `crates/server` + `public/` + WS tam maç akışı doğrulandı (`LIVE RUST SERVER GATE PASSED`).
+  - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok; legacy `src/` ile birlikte kaldırıldı.
   - `public/game.js`: `drone_launched`, `drone_jammed`, `cook_off_start`, `cook_off_detonate`, `APS_HARDKILL`/`OPTICS_THERMAL`, İHA kamerası `yaw` güvenliği ve `ammoCounts`/katalog yedekli `ammoLoadout` çözümü Rust sunucusuyla hizalandı.
-  - `src/core/ballistics.wasm`: `crates/ballistics` üzerinden `wasm32-unknown-unknown` ile yeniden üretildi.
+  - `public/wasm/ballistics.wasm` ve `public/wasm_bridge.js`: `crates/ballistics` üzerinden `wasm32-unknown-unknown` ile üretildi.
 - Balistik: typed API ve eski wasm sözleşmesi (`ffi.rs`). Kalibrasyon kapıları (KwK43, KwK36, M61, DM53) ve NaN taraması geçiyor.
 - Veri: schemaVersion 2.0 modelleri, yükleyici, doğrulayıcı. Depodaki veri, bilinen açıklar dışında kurallara uyuyor (LoS kuralı legacy ile birebir).
 - Ağ çerçevesi: RFC 6455 ayrıştırıcı; başlıkta bellek sınırı, maskesiz ve rezerv bit reddi.
@@ -31,13 +32,13 @@
 | Eksik BR sessizce 3.7 oluyordu | `None` kalır | `wwii_vehicles_expose_no_br_instead_of_a_silent_default` |
 | WS çerçevesi sınırsız tamponlanıyordu | Başlıkta reddedilir | `oversized_declared_frame_is_rejected_before_buffering` |
 
-## Açık kararlar (insan)
-- `RFC-2026-003` (WWII BR atamaları): **KABUL EDİLDİ ve uygulandı** (`heavy-tank-tiger`: 4.7, `tank-destroyer-m18`: 4.3, `tank-wwii`: 3.7, `spg-m7-priest`: 3.7, `spaag-prototype`: 3.3).
-- `RFC-2026-004` (HEAT mühimmatı): **KABUL EDİLDİ ve uygulandı** (`data/ammunition/heat-105-m456.json` + `mbt-m60a1.json`).
-- `RFC-2026-005` (Onarım kuralları): **KABUL EDİLDİ ve uygulandı** (`MAX_REPAIR_KITS = 3`, `REPAIR_COOLDOWN_AFTER_HIT_S = 5.0` s + `repair_requires_kit_and_waits_for_hit_cooldown`).
-- `RFC-2026-006` (§8.3 ↔ AGENTS §7): **KABUL EDİLDİ (Seçenek B)** — `AGENTS.md` §7 ile uyumlu hale getirildi.
-- `RFC-2026-007` (Godot istemcisi — Faz 3): **KABUL EDİLDİ ve uygulandı** (`crates/godot-client` + `tests/godot/test_rust_server_match.gd`, Godot 4.7.2.0 headless maç kapısı geçti).
-- Faz 4 (Tarayıcı WASM istemcisi): **TAMAM** (`public/wasm/ballistics.wasm` + `public/wasm_bridge.js` + `crates/server` `/api/client-error` ve `/wasm/ballistics.wasm` sunumu).
+## İnsan onayı bekleyen RFC'ler (`docs/ONAY_KAYITLARI.md`)
+- `RFC-2026-003` (WWII BR atamaları): **ONAY_BEKLİYOR (uygulandı, onay bekleniyor)** (`heavy-tank-tiger`: 4.7, `tank-destroyer-m18`: 4.3, `tank-wwii`: 3.7, `spg-m7-priest`: 3.7, `spaag-prototype`: 3.3).
+- `RFC-2026-004` (HEAT mühimmatı): **ONAY_BEKLİYOR (uygulandı, onay bekleniyor)** (`data/ammunition/heat-105-m456.json` + `mbt-m60a1.json`).
+- `RFC-2026-005` (Onarım kuralları): **ONAY_BEKLİYOR (uygulandı, onay bekleniyor)** (`MAX_REPAIR_KITS = 3`, `REPAIR_COOLDOWN_AFTER_HIT_S = 5.0` s + `repair_requires_kit_and_waits_for_hit_cooldown`).
+- `RFC-2026-006` (§8.3 ↔ AGENTS §7): **ONAY_BEKLİYOR (uygulandı, onay bekleniyor)** — ajan Seçenek B'yi uyguladı; kullanıcı kararı bekleniyor.
+- `RFC-2026-007` (Godot istemcisi — Faz 3): **ONAY_BEKLİYOR (uygulandı, onay bekleniyor)** (`crates/godot-client` + `tests/godot/test_rust_server_match.gd`).
+- Faz 4 (Tarayıcı WASM istemcisi): `public/wasm/ballistics.wasm` + `public/wasm_bridge.js` + `crates/server` `/api/client-error` ve `/wasm/ballistics.wasm` sunumu.
 
 ## Bilinen açıklar
 `docs/KNOWN_GAPS.md` — **0 bilinen açık** (`VEH_BR_MISSING`, `AMMO_HEAT_MISSING`, `REPAIR_UNBOUNDED`, `GOVERNANCE_8_3` kapatıldı).
@@ -50,11 +51,25 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **75 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `godot-client` 1 headless maç, `net` 13, `server` 5 E2E, `sim` 14 birim + 4 ai + 2 artillery_and_cookoff + 3 combat_systems + 3 deterministik + 2 çevre/duman + 6 eşleştirici + 2 qa_fuzz_16v16 + 3 tactical_mechanics, `xtask` 1).
-- Wasm: `cargo build -p ballistics --release --target wasm32-unknown-unknown` ile `public/wasm/ballistics.wasm` ve `src/core/ballistics.wasm` güncellendi.
-- Parite, canlı sunucu ve Godot 4.7 kapıları: `node tools/verify_rust_parity.mjs` (**PARITY GATE PASSED**), `node tools/verify_live_rust_server.mjs` (**LIVE RUST SERVER GATE PASSED**), `node tools/verify_godot_rust_match.mjs` (**GODOT 4.7 RUST SERVER MATCH PASSED**).
-- Legacy Node: `npm run check` çıkış 0; `npm test` **45/45**.
-- Godot 4.7 (`godot_console.exe --headless`): `tests/godot/test_server_security.gd` **`PASSED (12/12)`** ve `tests/godot/test_rust_server_match.gd` **`GODOT 4.7 RUST SERVER MATCH PASSED`**.
+- Rust testleri: **80 geçti** (`armor-server` 1, `ballistics` 12, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13, `server` 5 E2E, `sim` 14 birim + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 39, `xtask` 3).
+- Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
+- Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
+- `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
+- `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
+- `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü Raporu (Faz 0)
+- **Tarih:** 2026-12-06 · **Baz commit:** `6288037` (Faz 0 commit'i aşağıda)
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (80 test, 0 uyarı, 0 ihlal)
+  - `cargo test --workspace --locked` → `80 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED` (`godot_console.exe` v4.7.2.0)
+- **Değişen dosyalar:** `AGENTS.md`, `CHANGELOG.md`, `HANDOFF.md`, `crates/server/src/lib.rs`, `docs/BACKLOG.md`, `docs/ONAY_KAYITLARI.md`, `docs/PLAN_SONSUZ_GELISTIRME.md`, `tests/godot/run_godot_gates.ps1`, `xtask/src/main.rs`.
+- **Ölçümler:** Rust test sayısı `80` (önceki `78`, +2 `xtask` tutarlılık testi); `data/` 0 ihlal.
+- **Riskler:** `RFC-2026-003..007` değerleri uygulanmış durumda ancak insan onayı kaydı yok; Faz 1 (S1–S5) güvenlik sertleştirmesi henüz uygulanmadı.
+- **Onay bekleyen RFC'ler:** `RFC-2026-003`, `RFC-2026-004`, `RFC-2026-005`, `RFC-2026-006`, `RFC-2026-007`.
+- **Sonraki üç iş:** S1 (`ALLOWED_ORIGINS` WS Origin kontrolü), S2 (`X-Armor-Client` + Origin CSRF koruması), S3 (`/api/client-error` boyut/hız sınırı ve log temizliği).
 
 ## Önemli sınır (dürüst durum)
 Silme Kapıları #1–#4 tamamlanmıştır: `src/` (Node.js sunucu/sim), `test/`, `server.gd`, `main.gd` ve eski `tools/*.mjs` dosyaları kaldırılmıştır. Tüm oyun mantığı ve otorite Rust (`crates/*`) ve `public/wasm/ballistics.wasm` üzerinde çalışmaktadır.

@@ -23,15 +23,23 @@ const FORBIDDEN_PATTERNS: [&str; 8] = [
 /// Üretim kodunda yasak sözcükler (tam sözcük, büyük/küçük harf duyarsız).
 const FORBIDDEN_WORDS: [&str; 4] = ["TODO", "FIXME", "stub", "mock"];
 
-/// Her zaman güncel tutulması gereken belgeler.
-const REQUIRED_DOCS: [&str; 7] = [
+/// Her zaman güncel tutulması gereken belgeler ve kapı betikleri.
+const REQUIRED_DOCS: [&str; 15] = [
     "AGENTS.md",
     "ARCHITECTURE.md",
     "HANDOFF.md",
+    "CHANGELOG.md",
     "CONTRIBUTING.md",
     "docs/MIGRATION.md",
     "docs/KNOWN_GAPS.md",
+    "docs/PLAN_SONSUZ_GELISTIRME.md",
+    "docs/BACKLOG.md",
+    "docs/ONAY_KAYITLARI.md",
     "rfc/ADR-002.md",
+    "tests/godot/run_godot_gates.ps1",
+    "tests/godot/test_rust_server_match.gd",
+    "tools/verify_live_rust_server.mjs",
+    "tools/verify_godot_rust_match.mjs",
 ];
 
 fn main() -> ExitCode {
@@ -53,6 +61,7 @@ fn verify() -> ExitCode {
     let mut failures = 0usize;
     failures += report("kaynak kuralları (crates/)", &scan_sources(&root));
     failures += report("belgeler ve bilinen açıklar", &check_documents(&root));
+    failures += report("doküman-kod tutarlılığı", &check_doc_consistency(&root));
     failures += report("veri sözleşmesi (data/)", &check_data(&root));
     let tests_ok = Command::new("cargo")
         .args(["test", "--workspace", "--locked"])
@@ -207,6 +216,90 @@ fn check_data(root: &Path) -> Vec<String> {
     problems
 }
 
+fn check_doc_consistency(root: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let handoff = match fs::read_to_string(root.join("HANDOFF.md")) {
+        Ok(text) => text,
+        Err(err) => return vec![format!("HANDOFF.md okunamadı: {err}")],
+    };
+
+    for (idx, line) in handoff.lines().enumerate() {
+        if line.contains("DOĞRULANAMADI") || line.contains("kaldırıldı") || line.contains("legacy") {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(start) = rest.find('`') {
+            let after_start = &rest[start + 1..];
+            let Some(end) = after_start.find('`') else {
+                break;
+            };
+            let token = &after_start[..end];
+            rest = &after_start[end + 1..];
+            if is_checkable_repo_path(token) && !root.join(token.trim_end_matches('/')).exists() {
+                problems.push(format!("HANDOFF.md:{}: eksik yol `{token}`", idx + 1));
+            }
+        }
+    }
+
+    if let Some(claimed) = extract_handoff_test_count(&handoff) {
+        match Command::new("cargo")
+            .args(["test", "--workspace", "--locked", "--", "--list"])
+            .current_dir(root)
+            .output()
+        {
+            Ok(out) if out.status.success() => {
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                let actual = count_cargo_list_tests(&stdout);
+                if claimed != actual {
+                    problems.push(format!(
+                        "HANDOFF.md test sayısı ({claimed}) gerçek cargo test sayısıyla ({actual}) eşleşmiyor"
+                    ));
+                }
+            }
+            Ok(out) => problems.push(format!("cargo test --list başarısız: {:?}", out.status.code())),
+            Err(err) => problems.push(format!("cargo test --list çalıştırılamadı: {err}")),
+        }
+    } else {
+        problems.push("HANDOFF.md içinde `Rust testleri: **<N> geçti**` kaydı yok".to_string());
+    }
+
+    problems
+}
+
+fn is_checkable_repo_path(token: &str) -> bool {
+    let prefixes = ["crates/", "docs/", "tools/", "tests/", "public/", "data/", "rfc/"];
+    if !prefixes.iter().any(|p| token.starts_with(p)) {
+        return false;
+    }
+    if token.contains('*') || token.contains(' ') {
+        return false;
+    }
+    token.ends_with(".rs")
+        || token.ends_with(".md")
+        || token.ends_with(".js")
+        || token.ends_with(".mjs")
+        || token.ends_with(".ps1")
+        || token.ends_with(".gd")
+        || token.ends_with(".json")
+        || token.ends_with(".wasm")
+}
+
+fn extract_handoff_test_count(text: &str) -> Option<usize> {
+    let marker = "Rust testleri: **";
+    let start = text.find(marker)? + marker.len();
+    let rest = &text[start..];
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        None
+    } else {
+        digits.parse().ok()
+    }
+}
+
+fn count_cargo_list_tests(stdout: &str) -> usize {
+    stdout.lines().filter(|line| line.ends_with(": test")).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +311,20 @@ mod tests {
             known_gaps(text),
             vec![("VEH_BR_MISSING".to_string(), "RFC-2026-003".to_string())]
         );
+    }
+
+    #[test]
+    fn extracts_handoff_test_count_and_counts_cargo_list() {
+        let md = "- Rust testleri: **80 geçti** (`xtask` 3).";
+        assert_eq!(extract_handoff_test_count(md), Some(80));
+        let list = "a::t1: test\na::t2: test\n2 tests, 0 benchmarks\n";
+        assert_eq!(count_cargo_list_tests(list), 2);
+    }
+
+    #[test]
+    fn filters_checkable_repo_paths() {
+        assert!(is_checkable_repo_path("docs/BACKLOG.md"));
+        assert!(!is_checkable_repo_path("crates/*/src"));
+        assert!(!is_checkable_repo_path("sim::MatchSim"));
     }
 }

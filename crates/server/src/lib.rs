@@ -833,6 +833,8 @@ fn handle_connection(mut stream: TcpStream, ip: IpAddr, repo_root: PathBuf, stat
     );
     let _ = stream.write_all(header.as_bytes());
     let _ = stream.write_all(&body);
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
     if let Ok(mut guard) = state.lock() {
         guard.release_ip(ip);
     }

@@ -78,6 +78,7 @@ Anayasa §8.3 RFC + çapraz denetim iş akışı korunur; her Anayasa ve denge d
 - Açık listesi: `docs/KNOWN_GAPS.md` (her satırın bir RFC'si var).
 - Geçiş durumu ve kapılar: `docs/MIGRATION.md`.
 - Mimari: `ARCHITECTURE.md`. Devir: `HANDOFF.md`.
+- Sonsuz geliştirme planı: `docs/PLAN_SONSUZ_GELISTIRME.md`. İş listesi: `docs/BACKLOG.md`. İnsan onayı kayıtları: `docs/ONAY_KAYITLARI.md`. Değişiklik günlüğü: `CHANGELOG.md`.
 
 ## 12. Ajan rolleri (öneri, zorunlu değil)
 - Çekirdek ve sunucu (Rust): `crates/sim`, `crates/ballistics`, `crates/net`, `crates/armor-server`.

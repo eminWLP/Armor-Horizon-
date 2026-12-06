@@ -1,0 +1,13 @@
+# CHANGELOG
+
+## [Faz 0 — Dürüstlük ve Kapı Sağlığı] — 2026-12-06
+- F0.1: `HANDOFF.md` içindeki kanıtlanamayan iddialar (`tools/verify_rust_parity.mjs`, `tests/godot/test_server_security.gd`) `DOĞRULANAMADI` olarak düzeltildi; Rust test sayısı gerçek çıktıyla (`80`) eşlendi.
+- F0.2: `docs/ONAY_KAYITLARI.md` oluşturuldu; `RFC-2026-003..007` için durum `ONAY_BEKLİYOR (uygulandı, onay bekleniyor)` olarak işaretlendi.
+- F0.3: `tests/godot/run_godot_gates.ps1` eklendi ve `godot_console.exe` v4.7.2.0 ile doğrulandı (`GODOT 4.7 RUST SERVER MATCH PASSED`).
+- F0.4: `xtask verify` içine doküman-kod tutarlılık denetimi (`check_doc_consistency`) eklendi.
+- `crates/server/src/lib.rs`: HTTP yanıtı sonrası `stream.flush()` ve `Shutdown::Write` eklendi.
+
+## [Denetim notu] — 2026-12-06
+- Denetim: `origin/main` `6288037` üzerinde Rust çalışma alanı (78 test), doğrulama kapısı ve canlı sunucu kapısı çalıştırıldı ve geçti.
+- Denetimde bulunan düzeltilmesi gereken iddialar `docs/PLAN_SONSUZ_GELISTIRME.md` §1 ve `docs/BACKLOG.md` (B-001, B-003) içinde.
+- Güvenlik bulgusu: WebSocket Origin kontrolü ve CSRF başlığı yok (B-004, B-005).
