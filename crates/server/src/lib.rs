@@ -61,6 +61,12 @@ pub enum ClientMessage {
     Ping {
         position: Option<PingPos>,
         kind: Option<String>,
+        #[serde(rename = "targetId")]
+        target_id: Option<String>,
+    },
+    SelectRespawn {
+        #[serde(rename = "vehicleTemplateId")]
+        vehicle_template_id: String,
     },
     Radio {
         text: Option<String>,
@@ -123,6 +129,7 @@ pub struct ServerState {
     ip_counts: BTreeMap<IpAddr, usize>,
     clients: BTreeMap<u64, ClientHandle>,
     next_client_id: u64,
+    client_errors: Vec<String>,
 }
 
 impl ServerState {
@@ -139,6 +146,7 @@ impl ServerState {
             ip_counts: BTreeMap::new(),
             clients: BTreeMap::new(),
             next_client_id: 1,
+            client_errors: Vec::new(),
         })
     }
 
@@ -345,6 +353,18 @@ fn handle_http_request(
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
 
+    if method == "POST" && path == "/api/client-error" {
+        if let Ok(mut guard) = state.lock() {
+            let entry: String = req_body.chars().take(256).collect();
+            if guard.client_errors.len() >= 64 {
+                guard.client_errors.remove(0);
+            }
+            guard.client_errors.push(entry);
+            return (200, "application/json", b"{\"ok\":true}".to_vec());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
     if method != "GET" {
         return (405, "application/json", b"{\"ok\":false,\"error\":\"Method Not Allowed\"}".to_vec());
     }
@@ -446,8 +466,9 @@ fn handle_http_request(
     }
 
     if path == "/ballistics.wasm" {
-        let wasm_path = repo_root.join("src").join("core").join("ballistics.wasm");
-        if let Ok(bytes) = fs::read(wasm_path) {
+        let public_wasm = repo_root.join("public").join("wasm").join("ballistics.wasm");
+        let legacy_wasm = repo_root.join("src").join("core").join("ballistics.wasm");
+        if let Ok(bytes) = fs::read(&public_wasm).or_else(|_| fs::read(&legacy_wasm)) {
             return (200, "application/wasm", bytes);
         }
         return (404, "text/plain", b"Wasm not found".to_vec());
@@ -573,13 +594,22 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
                 let _ = guard.sim.set_control(&pid, ctrl);
             }
         }
-        ClientMessage::Ping { position, kind } => {
+        ClientMessage::Ping {
+            position,
+            kind,
+            target_id: _,
+        } => {
             if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
                 if let Some(pos) = position {
                     let vec = Vec3::new(pos.x, pos.y.unwrap_or(0.0), pos.z);
                     let k = kind.unwrap_or_else(|| "waypoint".to_string());
                     guard.sim.add_ping(&pid, &k, vec);
                 }
+            }
+        }
+        ClientMessage::SelectRespawn { vehicle_template_id } => {
+            if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
+                let _ = guard.sim.set_respawn_template(&pid, &vehicle_template_id);
             }
         }
         ClientMessage::Radio { text } => {

@@ -41,8 +41,12 @@ pub const PROJECTILE_MAX_AGE_S: f64 = 6.0;
 pub const HULL_DOWN_ARMOR_MULTIPLIER: f64 = 1.2;
 /// Siper durumunun tik ömrü.
 pub const HULL_DOWN_TICKS: u32 = 30;
-/// Onarım aralığı (s). Tüketim yoktur: bilinen açık (RFC-2026-005).
+/// Onarım aralığı (s). Tüketim (tamir kiti) ve isabet sonrası bekleme uygulanır (RFC-2026-005).
 pub const REPAIR_INTERVAL_S: f64 = 4.0;
+/// İsabet aldıktan sonra onarımın kilitlenme süresi (s).
+pub const REPAIR_COOLDOWN_AFTER_HIT_S: f64 = 5.0;
+/// Araç doğuşu başına azami tamir kiti sayısı.
+pub const MAX_REPAIR_KITS: u32 = 3;
 /// Her onarım aralığında modül başına onarılan oran.
 pub const REPAIR_FRACTION: f64 = 0.35;
 /// Kurtarma tamamlanınca modüllere uygulanan onarım oranı.
@@ -287,6 +291,8 @@ pub struct VehicleState {
     pub afk_anchor: Vec3,
     pub hull_down_ticks: u32,
     pub repair_progress: f64,
+    pub repair_kits: u32,
+    pub repair_cooldown_timer: f64,
     pub smoke_charges: u32,
     pub smoke_cooldown: f64,
     pub fire_ticks: u32,
@@ -310,6 +316,7 @@ pub struct VehicleState {
     pub score: i64,
     pub stats: Stats,
     pub hit_history: Vec<HitRecord>,
+    pub pending_respawn_template: Option<String>,
 }
 
 impl VehicleState {
@@ -370,6 +377,8 @@ impl VehicleState {
             afk_anchor: position,
             hull_down_ticks: 0,
             repair_progress: 0.0,
+            repair_kits: MAX_REPAIR_KITS,
+            repair_cooldown_timer: 0.0,
             smoke_charges: 2,
             smoke_cooldown: 0.0,
             fire_ticks: 0,
@@ -399,6 +408,7 @@ impl VehicleState {
             score: 0,
             stats: Stats::default(),
             hit_history: Vec::new(),
+            pending_respawn_template: None,
         }
     }
 }
@@ -681,6 +691,19 @@ impl MatchSim {
             return Err(SimError::UnknownVehicle(vehicle_id.to_string()));
         }
         self.controls.insert(vehicle_id.to_string(), control.sanitized());
+        Ok(())
+    }
+
+    /// Bir sonraki yeniden doğma için araç şablonunu ayarlar.
+    pub fn set_respawn_template(&mut self, vehicle_id: &str, template_id: &str) -> Result<(), SimError> {
+        if !self.templates.contains_key(template_id) {
+            return Err(SimError::UnknownTemplate(template_id.to_string()));
+        }
+        let vehicle = self
+            .vehicles
+            .get_mut(vehicle_id)
+            .ok_or_else(|| SimError::UnknownVehicle(vehicle_id.to_string()))?;
+        vehicle.pending_respawn_template = Some(template_id.to_string());
         Ok(())
     }
 
@@ -1177,10 +1200,19 @@ impl MatchSim {
             });
         }
 
-        if ctrl.repair && v.speed.abs() < 0.5 && v.recovery == Recovery::Operational {
+        if v.repair_cooldown_timer > 0.0 {
+            v.repair_cooldown_timer = (v.repair_cooldown_timer - dt).max(0.0);
+        }
+        if ctrl.repair
+            && v.speed.abs() < 0.5
+            && v.recovery == Recovery::Operational
+            && v.repair_kits > 0
+            && v.repair_cooldown_timer <= 0.0
+        {
             v.repair_progress += dt;
             if v.repair_progress >= REPAIR_INTERVAL_S {
                 v.repair_progress = 0.0;
+                v.repair_kits -= 1;
                 for module in v.modules.values_mut() {
                     module.repair(REPAIR_FRACTION);
                 }
@@ -1438,7 +1470,8 @@ impl MatchSim {
 
     fn respawn(&mut self, id: &str, events: &mut Vec<Event>) {
         let Some(old) = self.vehicles.get(id).cloned() else { return };
-        let Some(template) = self.templates.get(&old.template_id).cloned() else { return };
+        let next_tpl = old.pending_respawn_template.as_deref().unwrap_or(&old.template_id);
+        let Some(template) = self.templates.get(next_tpl).cloned() else { return };
         let Some((position, yaw)) = self.pick_spawn(old.team) else { return };
         let options = SpawnOptions {
             squad_id: old.squad_id.clone(),
@@ -1702,6 +1735,8 @@ impl MatchSim {
             } else if shell.kind == "HE" || shell.explosive_mass_kg >= 0.4 {
                 modules = apply_he_splash(&mut target.modules, shell.explosive_mass_kg, 0.5, thickness);
             }
+            target.repair_cooldown_timer = REPAIR_COOLDOWN_AFTER_HIT_S;
+            target.repair_progress = 0.0;
             target.hit_history.insert(
                 0,
                 HitRecord {
@@ -2592,10 +2627,73 @@ mod tests {
     }
 
     #[test]
-    fn wwii_vehicles_expose_no_br_instead_of_a_silent_default() {
-        let sim_catalog = catalog();
+    fn vehicle_without_br_exposes_none_instead_of_a_silent_default() {
+        let mut sim_catalog = catalog();
+        if let Some(m4) = sim_catalog.vehicles.get_mut("vehicle-medium-tank-m4") {
+            m4.br = None;
+        }
         let mut sim = new_sim(&sim_catalog, "map-test-range");
         sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
         assert_eq!(sim.vehicle("a1").expect("a1").br_tenths, None);
+    }
+
+    #[test]
+    fn repair_requires_kit_and_waits_for_hit_cooldown() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        {
+            let v = sim.vehicles.get_mut("a1").expect("a1");
+            v.repair_cooldown_timer = 2.0;
+            v.repair_kits = 1;
+            if let Some(m) = v.modules.get_mut("engine") {
+                m.health = m.max_health * 0.5;
+                m.refresh();
+            }
+        }
+        sim.set_control("a1", Control { repair: true, ..Control::default() }).expect("kontrol");
+        for _ in 0..30 {
+            sim.step();
+        }
+        // Cooldown bitmeden onarım ilerlememeli ve kit tüketilmemeli.
+        let mid = sim.vehicle("a1").expect("a1");
+        assert_eq!(mid.repair_kits, 1);
+        assert_eq!(mid.repair_progress, 0.0);
+
+        // Cooldown bittikten sonra 4 saniyede 1 kit tüketip onarmalı.
+        for _ in 0..160 {
+            sim.step();
+        }
+        let after = sim.vehicle("a1").expect("a1");
+        assert_eq!(after.repair_kits, 0);
+        assert!(after.modules.get("engine").expect("engine").health > after.modules.get("engine").expect("engine").max_health * 0.5);
+    }
+
+    #[test]
+    fn select_respawn_template_updates_vehicle_on_respawn() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        assert_eq!(
+            sim.set_respawn_template("a1", "no-such-vehicle"),
+            Err(SimError::UnknownTemplate("no-such-vehicle".to_string()))
+        );
+        assert_eq!(
+            sim.set_respawn_template("no-such-player", "vehicle-heavy-tank-tiger"),
+            Err(SimError::UnknownVehicle("no-such-player".to_string()))
+        );
+        sim.set_respawn_template("a1", "vehicle-heavy-tank-tiger")
+            .expect("geçerli şablon atanmalı");
+        {
+            let v = sim.vehicles.get_mut("a1").expect("a1");
+            v.alive = false;
+            v.respawn_timer = 0.01;
+        }
+        let events = sim.step();
+        assert!(events.iter().any(|e| matches!(e, Event::Respawn { vehicle_id, .. } if vehicle_id == "a1")));
+        let respawned = sim.vehicle("a1").expect("a1");
+        assert!(respawned.alive);
+        assert_eq!(respawned.template_id, "vehicle-heavy-tank-tiger");
+        assert_eq!(respawned.pending_respawn_template, None);
     }
 }

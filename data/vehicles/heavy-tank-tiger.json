@@ -3,6 +3,7 @@
   "id": "vehicle-heavy-tank-tiger",
   "name": "Pz.Kpfw. VI Tiger H1",
   "period": "WWII",
+  "br": 4.7,
   "class": "heavy-tank",
   "team": "axis",
   "position": { "x": 140, "y": 0, "z": -20 },

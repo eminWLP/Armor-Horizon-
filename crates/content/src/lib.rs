@@ -5,7 +5,9 @@
 
 pub mod load;
 pub mod model;
+pub mod plugin;
 pub mod validate;
 
 pub use load::{Catalog, LoadError};
 pub use model::*;
+pub use plugin::{validate_plugin_manifest, PluginError, PluginManifest};

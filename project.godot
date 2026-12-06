@@ -6,7 +6,6 @@ config_version=5
 [application]
 
 config/name="Armor Horizon"
-run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7")
 
 [display]

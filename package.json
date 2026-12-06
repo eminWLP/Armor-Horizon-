@@ -1,19 +1,14 @@
 {
   "name": "armor-horizon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Open-source authoritative combined-arms simulation MVP",
+  "description": "Open-source authoritative combined-arms simulation (Rust-first)",
   "scripts": {
-    "start": "node src/server.js",
-    "start:rust": "cargo run --release --manifest-path crates/armor-server/Cargo.toml",
-    "test": "node --test",
-    "test:rust": "cargo test --manifest-path crates/ballistics/Cargo.toml && cargo test --manifest-path crates/armor-server/Cargo.toml",
-    "ai:audit": "node tools/ai_dev_loop.mjs",
-    "validate": "node tools/validate_assets.mjs",
-    "replay:verify": "node tools/verify_replay.mjs",
-    "qa:fuzz": "node tools/qa_fuzz.mjs",
-    "check": "node --check src/server.js && node --check src/core/ai.js && node --check src/core/ballistics.js && node --check src/core/ballistics_wasm.js && node --check src/core/damage.js && node --check src/core/error_handler.js && node --check src/core/federation.js && node --check src/core/los.js && node --check src/core/matchmaker.js && node --check src/core/simulation.js && node --check src/data/load.js && node --check src/net/ws.js && node --check src/plugins/manifest.js && node --check tools/validate_assets.mjs && node --check tools/verify_replay.mjs && node --check tools/qa_fuzz.mjs && node --check tools/ai_dev_loop.mjs && node --check test/ballistics.test.js && node --check test/error_handler.test.js && node --check test/simulation.test.js && node --check test/plugins.test.js && node --check test/anticheat.test.js && node --check test/constitution_gates.test.js && node --check test/ws_e2e.test.js"
+    "start": "cargo run --release -p server",
+    "start:analyzer": "cargo run --release -p armor-server",
+    "test": "cargo run -p xtask -- verify && node tools/verify_live_rust_server.mjs && node tools/verify_godot_rust_match.mjs",
+    "check": "node --check tools/verify_live_rust_server.mjs && node --check tools/verify_godot_rust_match.mjs && node --check public/wasm_bridge.js && node --check public/game.js && node --check public/text_guard.js"
   },
   "engines": {
     "node": ">=20"

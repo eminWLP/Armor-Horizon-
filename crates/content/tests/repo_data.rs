@@ -6,7 +6,7 @@ use content::validate::validate;
 use content::Catalog;
 
 /// `docs/KNOWN_GAPS.md` içindeki kodlarla aynı olmalıdır (xtask ayrıca denetler).
-const KNOWN_GAPS: [&str; 2] = ["VEH_BR_MISSING", "AMMO_HEAT_MISSING"];
+const KNOWN_GAPS: [&str; 0] = [];
 
 fn repo_catalog() -> Catalog {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");

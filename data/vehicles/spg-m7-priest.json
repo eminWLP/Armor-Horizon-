@@ -3,6 +3,7 @@
   "id": "vehicle-spg-m7-priest",
   "name": "M7 Priest 105mm SPG",
   "period": "WWII",
+  "br": 3.7,
   "class": "spg",
   "team": "allies",
   "position": { "x": -175, "y": 0, "z": -60 },

@@ -3,6 +3,7 @@
   "id": "vehicle-spaag-test",
   "name": "Flakpanzer IV Wirbelwind",
   "period": "WWII",
+  "br": 3.3,
   "class": "spaag",
   "team": "axis",
   "position": { "x": 120, "y": 0, "z": 25 },

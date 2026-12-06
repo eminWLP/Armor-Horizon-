@@ -3,6 +3,7 @@
   "id": "vehicle-medium-tank-m4",
   "name": "M4A3 Sherman",
   "period": "WWII",
+  "br": 3.7,
   "class": "medium-tank",
   "team": "allies",
   "position": { "x": -120, "y": 0, "z": 0 },

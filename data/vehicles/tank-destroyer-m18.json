@@ -3,6 +3,7 @@
   "id": "vehicle-tank-destroyer-m18",
   "name": "M18 Hellcat",
   "period": "WWII",
+  "br": 4.3,
   "class": "tank-destroyer",
   "team": "allies",
   "position": { "x": -125, "y": 0, "z": 35 },

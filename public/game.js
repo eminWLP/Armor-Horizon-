@@ -1,5 +1,8 @@
 import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
 import { escapeHtml } from "./text_guard.js";
+import { initBallisticsWasm } from "./wasm_bridge.js";
+
+initBallisticsWasm();
 
 const SPEED_OF_SOUND = 343.0;
 

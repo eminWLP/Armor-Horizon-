@@ -28,8 +28,9 @@
     "reloadSeconds": 7.1
   },
   "ammoLoadout": [
-    { "ammunitionId": "ammo-apds-105", "count": 32 },
-    { "ammunitionId": "ammo-he-105-howitzer", "count": 14 }
+    { "ammunitionId": "ammo-apds-105", "count": 26 },
+    { "ammunitionId": "ammo-heat-105-m456", "count": 10 },
+    { "ammunitionId": "ammo-he-105-howitzer", "count": 10 }
   ],
   "armor": {
     "hull-front": 109,

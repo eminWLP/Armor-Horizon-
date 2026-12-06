@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-heat-105-m456",
+  "name": "105 mm M456A2 HEAT-FS",
+  "type": "HEAT",
+  "penetrator_type": "HEAT",
+  "material": "steel",
+  "caliber": 105,
+  "mass_kg": 10.2,
+  "muzzleVelocity": 1173,
+  "diameter": 105,
+  "normalizedPenetration": 400,
+  "dragCoefficient": 0.00012,
+  "explosiveMassKg": 0.97,
+  "splashRadius": 2.2,
+  "normalizationDeg": 0,
+  "tracerColor": "#ffaa00"
+}

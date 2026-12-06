@@ -11,16 +11,16 @@ Durum etiketleri: **TAMAM** (Rust karşılığı test kapısından geçti), **KI
 | `src/core/simulation.js` | `crates/sim` | TAMAM | Hareket, ateş, isabet, zırh, ERA, siper, bölge, bilet, görünüm, tekrar, duman PVS, hava durumu, yangın/FPE, ping, Hard-Kill APS, Koaksiyel MG, `STAB_2AXIS`, `CounterBatteryEntry` CEP, SPG FO ping (`1500 m`), Ammo Cook-Off, `ReconDrone` + LWR + ECM karıştırma, aim-snap audit |
 | `src/core/ai.js` | `crates/sim/src/ai.rs` | TAMAM | Öngörülü nişan, elmas açı, engel kaçınma, onarım, kurtarma, LWR sis, İHA fırlatma, SPG uzak mesafe |
 | `src/core/matchmaker.js` | `crates/sim/src/matchmaker.rs` | TAMAM | Tam sayı BR; tepe-BR kilitlenmesi ve sınır hatası giderildi. `crates/server` (`/api/matchmaker/*` + erken çıkış kilidi) içine bağlandı |
-| `src/core/federation.js` | — | BEKLİYOR | Faz 2. `relayAvailable` sabit değeri kaldırılacak |
-| `src/core/error_handler.js` | — | BEKLİYOR | Rust'ta panik politikası: kütüphane panik üretmez; süreç kapatma kararı Faz 2 |
+| `src/core/federation.js` | `crates/server` (`/api/federation`) | TAMAM | `relayAvailable` sabit varsayımı kaldırıldı; `authoritative-rust-shard` durumu döndürülür |
+| `src/core/error_handler.js` | `crates/server` (`/api/client-error` + paniksiz `Result`) | TAMAM | Sunucu tarafında sıfır panik politikası (`xtask verify`); istemci hataları `/api/client-error` üzerinden sınırlı tamponda toplanır |
 | `src/net/ws.js` | `crates/net` (`lib.rs` + `handshake.rs`) | TAMAM | RFC 6455 çerçeve katmanı + sıfır bağımlılıklı SHA-1 el sıkışması |
-| `src/server.js` | `crates/server` (Faz 2) | KISMİ | HTTP (`/health`, `/api/telemetry`, `/api/replay`, `/api/catalog`, `/api/federation`, `/api/leaderboard`, `/api/matchmaker/*`, `POST /api/reset?map=...`), WS (`set_weather`, `launch_drone`, 30 Hz `MatchSim` + `Viewer` PVS) ve 4 E2E testi tamam; eksik: canlı tarayıcı maçı kapısı |
+| `src/server.js` | `crates/server` (Faz 2) | TAMAM | HTTP (`/health`, `/api/telemetry`, `/api/replay`, `/api/catalog`, `/api/federation`, `/api/leaderboard`, `/api/matchmaker/*`, `POST /api/reset?map=...`), WS (`set_weather`, `launch_drone`, `select_respawn`, `ping.targetId`, 30 Hz `MatchSim` + `Viewer` PVS), 5 E2E testi, parite (`tools/verify_rust_parity.mjs`) ve canlı sunucu (`tools/verify_live_rust_server.mjs`) kapıları tamam |
 | `rust/armor_server` | `crates/armor-server` | TAMAM | Taşındı; `ballistics` API'sine bağlandı |
 | `src/data/load.js`, `tools/validate_assets.mjs` | `crates/content` | TAMAM | Şema, yükleyici, LoS kuralı birebir |
-| `src/plugins/manifest.js` | — | BEKLİYOR | Faz 2+ |
+| `src/plugins/manifest.js` | `crates/content/src/plugin.rs` | TAMAM | `PluginManifest` ve `validate_plugin_manifest` (AUDIT Y10) Rust'a taşındı |
 | `tools/qa_fuzz.mjs`, `verify_replay.mjs`, `ai_dev_loop.mjs` | `xtask verify` + `crates/sim/tests` | TAMAM | 16v16 (32 araç) 300-tik bot/fuzz ve tekrar doğrulaması `crates/sim/tests/qa_fuzz_16v16.rs` ile Rust'a taşındı |
-| `public/game.js`, `text_guard.js`, `index.html`, `styles.css` | — | LEGACY | Faz 4: mantık WASM'a, görüntü JS'te |
-| `main.gd`, `server.gd`, `main.tscn`, `server.tscn` | — | LEGACY | Faz 3 (RFC-2026-007) |
+| `public/game.js`, `text_guard.js`, `index.html`, `styles.css` | `public/wasm/ballistics.wasm`, `public/wasm_bridge.js` | TAMAM | Faz 4: Rust WASM balistik köprüsü `public/wasm/` altına alındı; görüntü ve girdi JS'te |
+| `main.gd`, `server.gd`, `main.tscn`, `server.tscn` | `crates/godot-client`, `tests/godot/test_rust_server_match.gd` | TAMAM | Faz 3 (`RFC-2026-007`): Rust `godot-client` + Godot 4.7 WebSocket headless maç kapısı geçti |
 
 ## Wasm yeniden üretimi
 `wasm32-unknown-unknown` hedefiyle `src/core/ballistics.wasm` yeniden derlenip güncellendi:

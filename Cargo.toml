@@ -6,6 +6,7 @@ members = [
     "crates/net",
     "crates/sim",
     "crates/server",
+    "crates/godot-client",
     "crates/armor-server",
     "xtask",
 ]

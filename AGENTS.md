@@ -54,7 +54,7 @@ Kapı başarısızsa işi tamamlanmış sayma. Windows PowerShell 5.1'de komut z
 3. Denge değerleri (BR atama, mühimmat verisi, onarım kuralları).
 4. Yeni dış bağımlılık veya dil.
 5. Legacy silme kararı. Kapılar `docs/MIGRATION.md` içinde tanımlıdır; geçmeden silinmez.
-Anayasa §8.3 bu kapıyı açıkça tanımıyor (bkz. RFC-2026-006). Bu çelişki çözülene kadar ajanlar §7 kapılarını uygular.
+Anayasa §8.3 RFC + çapraz denetim iş akışı korunur; her Anayasa ve denge değişikliği §7 insan kapılı ADR/RFC onayına bağlıdır (`RFC-2026-006`, Seçenek B).
 
 ## 8. Test kuralları
 - Test silinmez, `#[ignore]` ile atlanmaz, eşik gevşetilmez. Başarısız test kök nedenle düzeltilir.
