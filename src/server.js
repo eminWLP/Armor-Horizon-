@@ -32,7 +32,7 @@ match.vehicleTemplates = vehicles;
 function populateBots(era = "WWII") {
   const botRoster = era === "Modern"
     ? [
-        { tpl: "vehicle-ifv-bradley-m3", id: "bot-allies-1", team: "allies", name: "Capt. Hayes [M3A3]" },
+        { tpl: "vehicle-mbt-m1a2-abrams", id: "bot-allies-1", team: "allies", name: "Capt. Hayes [M1A2]" },
         { tpl: "vehicle-ifv-bradley-m3", id: "bot-allies-2", team: "allies", name: "Lt. Brooks [M3A3]" },
         { tpl: "vehicle-mbt-leopard2a6", id: "bot-axis-1", team: "axis", name: "Maj. Keller [Leo 2A6]" },
         { tpl: "vehicle-mbt-leopard2a6", id: "bot-axis-2", team: "axis", name: "Hptm. Brandt [Leo 2A6]" }

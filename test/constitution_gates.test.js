@@ -359,6 +359,35 @@ test("Anayasa §4.2: Acoustic TDOA triangulates firing battery within <= 15m CEP
   assert.ok(cepError <= 15.0, `TDOA CEP error too high: ${cepError.toFixed(2)}m`);
 });
 
+test("Anayasa §3.1 & §3.2: M1A2 Abrams Iron Fist APS (120m min) & ERA single-use detonation", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const fulda = maps.find(m => m.id === "map-fulda-frontline") ?? maps[0];
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 606 });
+  sim.vehicleTemplates = vehicles;
+
+  const m1 = sim.spawnVehicleFromTemplate("vehicle-mbt-m1a2-abrams", { id: "m1a2", team: "allies", isBot: false });
+  const ifv = sim.spawnVehicleFromTemplate("vehicle-ifv-bradley-m3", { id: "ifv-x", team: "axis", isBot: false });
+  m1.position = { x: -40, y: 0, z: 0 };
+  m1.yaw = 0;
+  m1.spawnProtectionTimer = 0;
+  ifv.position = { x: 40, y: 0, z: 0 }; // 80m < 120m Iron Fist minRangeM -> ERA devreye girmeli!
+  ifv.yaw = Math.PI;
+  ifv.turretYaw = Math.PI;
+  ifv.spawnProtectionTimer = 0;
+  ifv.selectedAmmoIndex = 1; // TOW-2 ATGM
+
+  sim.setControl("ifv-x", { aimYaw: Math.PI, aimPitch: -0.005, fire: true });
+  let eraTriggered = false;
+  for (let t = 0; t < 20; t += 1) {
+    const evs = sim.step(1 / 30);
+    if (evs.some(e => e.type === "era_detonated" && e.targetId === "m1a2")) eraTriggered = true;
+    sim.setControl("ifv-x", { aimYaw: Math.PI, aimPitch: -0.005, fire: false });
+  }
+  assert.equal(eraTriggered, true);
+  assert.ok(m1.era["hull-front"] === 0 || m1.era["turret-front"] === 0);
+});
+
+
 
 
 

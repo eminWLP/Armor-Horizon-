@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ammo-apfsds-120-m829a2",
+  "name": "120 mm M829A2 DU APFSDS",
+  "type": "APFSDS",
+  "penetrator_type": "APFSDS",
+  "material": "du",
+  "caliber": 120,
+  "mass_kg": 4.9,
+  "length_mm": 680,
+  "density_kgm3": 18600,
+  "muzzleVelocity": 1680,
+  "diameter": 22,
+  "normalizedPenetration": 640,
+  "dragCoefficient": 0.00008,
+  "explosiveMassKg": 0,
+  "splashRadius": 0,
+  "normalizationDeg": 0,
+  "tracerColor": "#aaffff"
+}

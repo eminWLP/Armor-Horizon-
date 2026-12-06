@@ -152,6 +152,7 @@ export class MatchSimulation {
       apsReadyCharges: v.aps?.charges ?? 0,
       apsCooldown: 0,
       apsEnabled: Boolean(v.aps),
+      era: v.era ? { ...v.era } : null,
       capabilities: Array.isArray(v.capabilities) ? [...v.capabilities] : [],
       br: v.br ?? 3.7,
       cookOffTimer: 0,
@@ -983,9 +984,21 @@ export class MatchSimulation {
     const cosAngle = clamp(-(vx * hit.normal.x + vy * hit.normal.y + vz * hit.normal.z), 0, 1);
     const impactAngle = Math.acos(cosAngle) * 180 / Math.PI;
 
-    const armorThickness = Object.hasOwn(target.armor, hitLocation)
+    let armorThickness = Object.hasOwn(target.armor, hitLocation)
       ? target.armor[hitLocation]
       : target.armor["hull-front"];
+
+    // Patlayıcı Reaktif Zırh (ERA) blokları kimyasal/ATGM jetlerini tek seferlik emer (Anayasa §3.1)
+    if (
+      target.era
+      && Object.hasOwn(target.era, hitLocation)
+      && target.era[hitLocation] > 0
+      && (ammo.type === "ATGM" || ammo.type === "HE" || (ammo.explosiveMassKg ?? 0) >= 1.5)
+    ) {
+      armorThickness += target.era[hitLocation];
+      target.era[hitLocation] = 0;
+      events.push({ type: "era_detonated", tick: this.tick, targetId: target.id, hitLocation, position: { ...hit.point } });
+    }
 
     const impact = resolveImpact({
       impactSpeed: speed,

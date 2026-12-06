@@ -62,6 +62,7 @@
       }
     },
     "armor": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+    "era": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
     "modules": { "type": "object", "additionalProperties": { "$ref": "#/$defs/module" } }
   },
   "$defs": {
