@@ -16,8 +16,8 @@ use crate::event::{DamageState, Event, ModuleDelta};
 use crate::matchmaker::br_to_tenths;
 use crate::replay::{self, Hash, ReplayLog};
 use crate::snapshot::{
-    CapturePointView, CounterBatteryView, DroneView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot,
-    TicketsView, VehicleView, Viewer, WeatherView,
+    CapturePointView, CounterBatteryView, DroneView, HitMarkerView, ModuleStatus, ProjectileView, SmokeCloudView,
+    Snapshot, TicketsView, VehicleView, Viewer, WeatherView,
 };
 use crate::Lcg;
 
@@ -47,6 +47,10 @@ pub const REPAIR_INTERVAL_S: f64 = 4.0;
 pub const REPAIR_COOLDOWN_AFTER_HIT_S: f64 = 5.0;
 /// Araç doğuşu başına azami tamir kiti sayısı.
 pub const MAX_REPAIR_KITS: u32 = 3;
+/// B-108: Mürettebat otomatik iyileşme bekleme süresi (s).
+pub const CREW_HEAL_DELAY_S: f64 = 45.0;
+/// B-109: Takım isabet işaretleyici görünürlük süresi (s).
+pub const HIT_MARKER_TTL_S: f64 = 8.0;
 /// Her onarım aralığında modül başına onarılan oran.
 pub const REPAIR_FRACTION: f64 = 0.35;
 /// Kurtarma tamamlanınca modüllere uygulanan onarım oranı.
@@ -83,6 +87,43 @@ pub enum Recovery {
     Destroyed,
 }
 
+/// B-110: Oyun modu ön ayarları.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GameModePreset {
+    Arcade,
+    Realistic,
+    Simulator,
+}
+
+impl GameModePreset {
+    pub fn speed_multiplier(self) -> f64 {
+        match self {
+            GameModePreset::Arcade => 1.25,
+            GameModePreset::Realistic | GameModePreset::Simulator => 1.0,
+        }
+    }
+
+    pub fn reload_multiplier(self) -> f64 {
+        match self {
+            GameModePreset::Arcade => 0.85,
+            GameModePreset::Realistic | GameModePreset::Simulator => 1.0,
+        }
+    }
+
+    pub fn hud_assists(self) -> bool {
+        !matches!(self, GameModePreset::Simulator)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GameModePreset::Arcade => "arcade",
+            GameModePreset::Realistic => "realistic",
+            GameModePreset::Simulator => "simulator",
+        }
+    }
+}
+
 /// Maç kurucu ayarları.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SimConfig {
@@ -92,6 +133,9 @@ pub struct SimConfig {
     pub wind: Vec3,
     pub lag_comp_enabled: bool,
     pub lag_comp_max_ms: f64,
+    pub crew_heal_enabled: bool,
+    pub hit_markers_enabled: bool,
+    pub mode_preset: GameModePreset,
 }
 
 impl Default for SimConfig {
@@ -103,6 +147,9 @@ impl Default for SimConfig {
             wind: Vec3::new(1.5, 0.0, 0.4),
             lag_comp_enabled: true,
             lag_comp_max_ms: 200.0,
+            crew_heal_enabled: true,
+            hit_markers_enabled: true,
+            mode_preset: GameModePreset::Realistic,
         }
     }
 }
@@ -325,6 +372,7 @@ pub struct VehicleState {
     pub pending_respawn_template: Option<String>,
     pub last_input_seq: u64,
     pub pose_history: Vec<(u64, Vec3, f64)>,
+    pub no_damage_elapsed: f64,
 }
 
 impl VehicleState {
@@ -419,6 +467,7 @@ impl VehicleState {
             pending_respawn_template: None,
             last_input_seq: 0,
             pose_history: Vec::new(),
+            no_damage_elapsed: 0.0,
         }
     }
 }
@@ -587,6 +636,14 @@ impl WeatherState {
     }
 }
 
+#[derive(Clone, Debug)]
+struct HitMarker {
+    id: u64,
+    team: Team,
+    position: Vec3,
+    ttl: f64,
+}
+
 /// Yetkili maç durumu.
 #[derive(Debug)]
 pub struct MatchSim {
@@ -595,6 +652,9 @@ pub struct MatchSim {
     replay_capacity: usize,
     lag_comp_enabled: bool,
     lag_comp_max_ms: f64,
+    crew_heal_enabled: bool,
+    hit_markers_enabled: bool,
+    mode_preset: GameModePreset,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -604,6 +664,8 @@ pub struct MatchSim {
     next_smoke_id: u64,
     drones: Vec<DroneState>,
     next_drone_id: u64,
+    hit_markers: Vec<HitMarker>,
+    next_hit_marker_id: u64,
     counter_battery: Vec<CounterBatteryEntry>,
     fo_pings: Vec<FoPing>,
     map: MapDef,
@@ -657,6 +719,9 @@ impl MatchSim {
             replay_capacity: config.replay_capacity,
             lag_comp_enabled: config.lag_comp_enabled,
             lag_comp_max_ms: config.lag_comp_max_ms,
+            crew_heal_enabled: config.crew_heal_enabled,
+            hit_markers_enabled: config.hit_markers_enabled,
+            mode_preset: config.mode_preset,
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -666,6 +731,8 @@ impl MatchSim {
             next_smoke_id: 1,
             drones: Vec::new(),
             next_drone_id: 1,
+            hit_markers: Vec::new(),
+            next_hit_marker_id: 1,
             counter_battery: Vec::new(),
             fo_pings: Vec::new(),
             map,
@@ -794,6 +861,8 @@ impl MatchSim {
             tick: self.tick,
             tick_rate: self.tick_rate,
             match_time: self.match_time,
+            mode_preset: self.mode_preset.as_str().to_string(),
+            hud_assists: self.mode_preset.hud_assists(),
             finished: self.is_finished(),
             winner,
             tickets: TicketsView {
@@ -839,6 +908,16 @@ impl MatchSim {
                     position: d.position.into(),
                     ttl: d.ttl,
                     jammed: d.jammed,
+                })
+                .collect(),
+            hit_markers: self
+                .hit_markers
+                .iter()
+                .filter(|hm| matches!(viewer, Viewer::Team(t) if t == hm.team))
+                .map(|hm| HitMarkerView {
+                    id: hm.id,
+                    position: hm.position.into(),
+                    ttl: hm.ttl,
                 })
                 .collect(),
             capture_points,
@@ -1095,6 +1174,10 @@ impl MatchSim {
             cloud.ttl -= dt;
         }
         self.smoke_clouds.retain(|c| c.ttl > 0.0);
+        for hm in &mut self.hit_markers {
+            hm.ttl -= dt;
+        }
+        self.hit_markers.retain(|hm| hm.ttl > 0.0);
         for cb in &mut self.counter_battery {
             cb.ttl -= dt;
         }
@@ -1181,6 +1264,9 @@ impl MatchSim {
         let half_d = self.map.size.depth * 0.5 - HULL_BOUNDS_MARGIN_M;
         let obstacles = &self.map.obstacles;
         let ammo = &self.ammo;
+        let crew_heal_enabled = self.crew_heal_enabled;
+        let mode_speed_mult = self.mode_preset.speed_multiplier();
+        let mode_reload_mult = self.mode_preset.reload_multiplier();
         let Some(v) = self.vehicles.get_mut(id) else { return false };
 
         if v.spawn_protection > 0.0 {
@@ -1242,6 +1328,17 @@ impl MatchSim {
 
         if v.repair_cooldown_timer > 0.0 {
             v.repair_cooldown_timer = (v.repair_cooldown_timer - dt).max(0.0);
+        }
+        v.no_damage_elapsed += dt;
+        if crew_heal_enabled && v.no_damage_elapsed >= CREW_HEAL_DELAY_S {
+            for role in ["crew", "driver", "gunner", "loader", "commander"] {
+                if let Some(m) = v.modules.get_mut(role) {
+                    if m.state == DamageState::Destroyed {
+                        m.health = (m.max_health * 0.35).max(1.0);
+                        m.refresh();
+                    }
+                }
+            }
         }
         if ctrl.repair
             && v.speed.abs() < 0.5
@@ -1337,9 +1434,9 @@ impl MatchSim {
         } else {
             let mobility = v.mobility.clone();
             let target_speed = if ctrl.throttle >= 0.0 {
-                ctrl.throttle * mobility.max_speed * mods.speed_factor
+                ctrl.throttle * mobility.max_speed * mods.speed_factor * mode_speed_mult
             } else {
-                ctrl.throttle * mobility.reverse_speed * mods.speed_factor
+                ctrl.throttle * mobility.reverse_speed * mods.speed_factor * mode_speed_mult
             };
             let accel = mobility.acceleration * dt;
             if v.speed < target_speed {
@@ -1461,7 +1558,7 @@ impl MatchSim {
                 v,
                 ammo,
                 &mut self.next_projectile_id,
-                mods.reload_factor,
+                mods.reload_factor * mode_reload_mult,
                 tick,
                 &mut self.rng,
                 v_class == "spg" && !has_fo_spot,
@@ -1782,6 +1879,7 @@ impl MatchSim {
             }
             target.repair_cooldown_timer = REPAIR_COOLDOWN_AFTER_HIT_S;
             target.repair_progress = 0.0;
+            target.no_damage_elapsed = 0.0;
             target.hit_history.insert(
                 0,
                 HitRecord {
@@ -1821,6 +1919,16 @@ impl MatchSim {
             .iter()
             .find(|d| d.state == DamageState::Destroyed && matches!(d.module.as_str(), "engine" | "transmission" | "breech"))
             .map(|d| d.module.clone());
+        if self.hit_markers_enabled {
+            let marker_id = self.next_hit_marker_id;
+            self.next_hit_marker_id += 1;
+            self.hit_markers.push(HitMarker {
+                id: marker_id,
+                team: p.team,
+                position: hit.point,
+                ttl: HIT_MARKER_TTL_S,
+            });
+        }
         if let Some(shooter) = self.vehicles.get_mut(&p.shooter_id) {
             shooter.stats.hits += 1;
             if result.penetrated {
@@ -2775,5 +2883,70 @@ mod tests {
         let (rewound_200, _) = sim.rewind_vehicle_pose("a1", 200.0).expect("200ms");
         assert!(rewound_100.x <= now_pos.x || rewound_100.z != now_pos.z);
         assert_eq!(rewound_999, rewound_200, "200 ms üstü geri sarma sınırlandırılmalı");
+    }
+
+    #[test]
+    fn b108_crew_auto_heals_after_45s_without_damage() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        {
+            let v = sim.vehicles.get_mut("a1").expect("a1");
+            if let Some(crew) = v.modules.get_mut("crew") {
+                crew.health = 0.0;
+                crew.refresh();
+                assert_eq!(crew.state, DamageState::Destroyed);
+            }
+        }
+        for _ in 0..(46 * 30) {
+            sim.step();
+        }
+        let crew = sim.vehicle("a1").expect("a1").modules.get("crew").expect("crew");
+        assert_ne!(crew.state, DamageState::Destroyed);
+        assert!(crew.health > 0.0);
+    }
+
+    #[test]
+    fn b109_hit_marker_visible_to_team_only_for_8s() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim.spawn_vehicle("x1", "vehicle-heavy-tank-tiger", Team::Axis, SpawnOptions::default()).expect("x1");
+        place(&mut sim, "a1", -20.0, 0.0);
+        place(&mut sim, "x1", 20.0, 0.0);
+        {
+            let v = sim.vehicles.get_mut("x1").expect("x1");
+            v.spawn_protection = 0.0;
+        }
+        sim.set_control("a1", Control { aim_yaw: Some(0.0), aim_pitch: Some(0.0), fire: true, ..Control::default() }).expect("fire");
+        for _ in 0..10 {
+            sim.step();
+        }
+        let allies_snap = sim.snapshot(Viewer::Team(Team::Allies));
+        let axis_snap = sim.snapshot(Viewer::Team(Team::Axis));
+        assert!(!allies_snap.hit_markers.is_empty(), "ateş eden takım isabet işaretçisini görmeli");
+        assert!(axis_snap.hit_markers.is_empty(), "düşman takıma isabet işaretçisi sızmamalı");
+
+        sim.set_control("a1", Control::default()).expect("stop fire");
+        for _ in 0..(9 * 30) {
+            sim.step();
+        }
+        let after = sim.snapshot(Viewer::Team(Team::Allies));
+        assert!(after.hit_markers.is_empty(), "8 saniye sonra işaretçi silinmeli");
+    }
+
+    #[test]
+    fn b110_game_mode_presets_apply_distinct_speed_reload_and_hud_flags() {
+        assert_eq!(GameModePreset::Arcade.speed_multiplier(), 1.25);
+        assert_eq!(GameModePreset::Arcade.reload_multiplier(), 0.85);
+        assert!(GameModePreset::Realistic.hud_assists());
+        assert!(!GameModePreset::Simulator.hud_assists());
+
+        let sim_catalog = catalog();
+        let cfg = SimConfig { mode_preset: GameModePreset::Simulator, ..SimConfig::default() };
+        let sim = MatchSim::new(&sim_catalog, "map-test-range", cfg).expect("sim");
+        let snap = sim.snapshot(Viewer::Spectator);
+        assert_eq!(snap.mode_preset, "simulator");
+        assert!(!snap.hud_assists);
     }
 }

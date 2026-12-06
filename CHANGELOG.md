@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 4 — B-108, B-109, B-110] — 2026-12-06
+- B-108: Mürettebat otomatik iyileşmesi (`CREW_HEAL_DELAY_S = 45.0`, `crew_heal_enabled = true`) eklendi.
+- B-109: Takım içi 8 sn sabit isabet işaretleyici (`HitMarkerView`, `HIT_MARKER_TTL_S = 8.0`, PVS sızıntısız) eklendi.
+- B-110: `GameModePreset` (`Arcade`, `Realistic`, `Simulator`) hız/yükleme çarpanları ve `hud_assists` bayrağı eklendi.
+
 ## [Döngü 3 — B-106, B-107] — 2026-12-06
 - B-106: `Control::input_seq` (`seq`), `VehicleView::last_input_seq` (PVS gizli) ve WASM `predict_step_axis` / `reconcile_distance_m` eklendi.
 - B-107: `SimConfig::lag_comp_enabled` (`true`), `lag_comp_max_ms` (`200.0`), `pose_history` ve `MatchSim::rewind_vehicle_pose` eklendi.

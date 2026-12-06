@@ -11,8 +11,11 @@ pub mod world;
 
 pub use event::{DamageState, Event, ModuleDelta, Pos};
 pub use matchmaker::{EnqueueError, MatchPlan, Matchmaker, QueueEntry};
-pub use snapshot::{SmokeCloudView, Snapshot, SnapshotDelta, Viewer, WeatherView};
-pub use world::{Control, LeaderboardEntry, MatchSim, Recovery, SimConfig, SimError, SpawnOptions, VehicleState, WeatherPreset};
+pub use snapshot::{HitMarkerView, SmokeCloudView, Snapshot, SnapshotDelta, Viewer, WeatherView};
+pub use world::{
+    Control, GameModePreset, LeaderboardEntry, MatchSim, Recovery, SimConfig, SimError, SpawnOptions, VehicleState,
+    WeatherPreset,
+};
 
 /// Doğrusal eşlemeli deterministik üreteç (JS sürümüyle aynı çarpan ve toplam).
 #[derive(Clone, Debug)]

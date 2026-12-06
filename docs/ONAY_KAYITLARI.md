@@ -11,6 +11,9 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | RFC-2026-007 | ONAY_BEKLİYOR (uygulandı, onay bekleniyor) | Godot 4.7.2.0 çıktısı `tests/godot/run_godot_gates.ps1` ile doğrulanır | `crates/godot-client` + `tests/godot/test_rust_server_match.gd` | Kullanıcı Godot kapısını ve fazı onaylar |
 | B-104 (Delta v2) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `protocolVersion: 1` varsayılan geri dönüş; `protocolVersion: 2` `state_delta` açar | `SnapshotDelta` + `v1` tam snapshot uyumu | Kullanıcı isterse varsayılanı değiştirir |
 | B-107 (Lag Comp) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `SimConfig::lag_comp_enabled = true`, `lag_comp_max_ms = 200.0` | `pose_history` + `rewind_vehicle_pose` (`<= 200 ms`) | Kullanıcı isterse bayrağı/sınırı değiştirir |
+| B-108 (Crew Heal) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `crew_heal_enabled = true`, `CREW_HEAL_DELAY_S = 45.0` | 45 sn hasarsızlık sonrası %35 işlevsel seviye | Kullanıcı isterse bayrağı/süreyi değiştirir |
+| B-109 (Hit Marker) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `hit_markers_enabled = true`, `HIT_MARKER_TTL_S = 8.0` | Takım içi 8 sn sabit vuruş işaretçisi | Kullanıcı isterse bayrağı/süreyi değiştirir |
+| B-110 (Game Modes) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `mode_preset = Realistic` (Arcade/Realistic/Simulator) | Hız/yükleme çarpanı ve `hud_assists` bayrağı | Kullanıcı isterse varsayılan modu değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

@@ -130,6 +130,15 @@ pub struct DroneView {
     pub jammed: bool,
 }
 
+/// B-109: Takım içi 8 sn görünür, vuruş noktasında sabit isabet işaretleyici.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HitMarkerView {
+    pub id: u64,
+    pub position: Pos,
+    pub ttl: f64,
+}
+
 /// Bir takımın gördüğü anlık durum.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,6 +146,8 @@ pub struct Snapshot {
     pub tick: u64,
     pub tick_rate: u32,
     pub match_time: f64,
+    pub mode_preset: String,
+    pub hud_assists: bool,
     pub finished: bool,
     pub winner: Option<Team>,
     pub tickets: TicketsView,
@@ -144,6 +155,7 @@ pub struct Snapshot {
     pub smoke_clouds: Vec<SmokeCloudView>,
     pub counter_battery: Vec<CounterBatteryView>,
     pub drones: Vec<DroneView>,
+    pub hit_markers: Vec<HitMarkerView>,
     pub capture_points: Vec<CapturePointView>,
     pub vehicles: Vec<VehicleView>,
     pub projectiles: Vec<ProjectileView>,
@@ -170,6 +182,8 @@ pub struct SnapshotDelta {
     pub counter_battery: Option<Vec<CounterBatteryView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drones: Option<Vec<DroneView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hit_markers: Option<Vec<HitMarkerView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capture_points: Option<Vec<CapturePointView>>,
     pub updated_vehicles: Vec<VehicleView>,
@@ -211,6 +225,7 @@ impl Snapshot {
             smoke_clouds: (self.smoke_clouds != prev.smoke_clouds).then(|| self.smoke_clouds.clone()),
             counter_battery: (self.counter_battery != prev.counter_battery).then(|| self.counter_battery.clone()),
             drones: (self.drones != prev.drones).then(|| self.drones.clone()),
+            hit_markers: (self.hit_markers != prev.hit_markers).then(|| self.hit_markers.clone()),
             capture_points: (self.capture_points != prev.capture_points).then(|| self.capture_points.clone()),
             updated_vehicles,
             removed_vehicle_ids,
@@ -266,6 +281,8 @@ mod tests {
             tick,
             tick_rate: 30,
             match_time: tick as f64 / 30.0,
+            mode_preset: "realistic".to_string(),
+            hud_assists: true,
             finished: false,
             winner: None,
             tickets: TicketsView { allies: 1000.0, axis: 1000.0 },
@@ -279,6 +296,7 @@ mod tests {
             smoke_clouds: Vec::new(),
             counter_battery: Vec::new(),
             drones: Vec::new(),
+            hit_markers: Vec::new(),
             capture_points: Vec::new(),
             vehicles,
             projectiles: Vec::new(),
