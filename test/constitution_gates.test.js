@@ -16,6 +16,7 @@ import {
   stepRecoveryFSM
 } from "../src/core/damage.js";
 import { MatchSimulation } from "../src/core/simulation.js";
+import { computeBotControl } from "../src/core/ai.js";
 import { HybridMatchmaker, getEraForBR } from "../src/core/matchmaker.js";
 import { computeStateHash, electNewAuthority } from "../src/core/federation.js";
 import { hasLineOfSight } from "../src/core/los.js";
@@ -591,6 +592,36 @@ test("PE §6: Match telemetry tracks shotsFired, hits, penetrations, and armorBl
   assert.equal(shooter.stats.shotsFired, 1);
   assert.equal(shooter.stats.hits, 1);
   assert.equal(shooter.stats.penetrations + target.stats.armorBlocked, 1);
+});
+
+test("Tactical Bot AI deploys smoke on LWR, triggers FPE on fire, and initiates recovery", () => {
+  const bot = {
+    id: "bot-1",
+    team: "allies",
+    alive: true,
+    class: "medium_tank",
+    position: { x: 0, y: 0, z: 0 },
+    yaw: 0,
+    turretYaw: 0,
+    speed: 0,
+    reloadTimer: 2.0,
+    fireTicks: 60,
+    lwrWarning: true,
+    smokeCharges: 2,
+    smokeCooldown: 0,
+    recoveryState: "CRITICAL_DISABLED",
+    ammoLoadout: [],
+    modules: { engine: { state: "ok" } }
+  };
+  const ctrl = computeBotControl(bot, {
+    vehicles: [bot],
+    ammunition: new Map(),
+    map: { obstacles: [], capturePoints: [] },
+    smokeClouds: []
+  });
+  assert.equal(ctrl.extinguish, true);
+  assert.equal(ctrl.smoke, true);
+  assert.equal(ctrl.recover, true);
 });
 
 

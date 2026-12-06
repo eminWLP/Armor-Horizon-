@@ -64,8 +64,13 @@ export function computeBotControl(bot, state) {
   let steer = 0;
 
   if (hasLoS && actualDist < 95) {
-    // Stop or angle slightly for better armor
+    // Elmas Zırh Açısı (~35 derece) ve yakın mesafe geri çekilme
     throttle = actualDist < 45 ? -0.35 : 0.15;
+    if (bestTarget && bot.class !== "spg") {
+      const targetYaw = Math.atan2(bestTarget.position.z - bot.position.z, bestTarget.position.x - bot.position.x);
+      const angleDiff = normalizeAngle((targetYaw + 0.6) - bot.yaw);
+      steer = Math.max(-1, Math.min(1, angleDiff * 1.5));
+    }
   } else {
     const toGoalYaw = Math.atan2(goal.z - bot.position.z, goal.x - bot.position.x);
     let diff = normalizeAngle(toGoalYaw - bot.yaw);
@@ -120,9 +125,14 @@ export function computeBotControl(bot, state) {
     aimYaw = targetTeamSign > 0 ? 0 : Math.PI;
   }
 
-  // Auto-extinguish fire if on fire
+  // Yangın söndürme, sis perdesi, kritik kurtarma ve eşeksenli baskı ateşi
   const extinguish = (bot.fireTicks ?? 0) > 0;
   const repair = !hasLoS && (bot.modules?.engine?.state === "destroyed" || bot.modules?.["turret-front"]?.state === "destroyed");
+  const smoke = (bot.smokeCharges ?? 0) > 0
+    && (bot.smokeCooldown ?? 0) <= 0
+    && (Boolean(bot.lwrWarning) || (bot.fireTicks ?? 0) > 0 || (bot.modules?.engine?.state === "destroyed" && hasLoS));
+  const recover = bot.recoveryState === "CRITICAL_DISABLED";
+  const coaxFire = Boolean(bestTarget && hasLoS && actualDist < 120 && (bot.reloadTimer ?? 0) > 0.5);
 
   return {
     throttle,
@@ -130,6 +140,9 @@ export function computeBotControl(bot, state) {
     aimYaw,
     aimPitch,
     fire,
+    coaxFire,
+    smoke,
+    recover,
     extinguish,
     repair
   };
