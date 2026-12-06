@@ -10,6 +10,7 @@ import {
 import {
   DAMAGE_STATES,
   evaluateCriticalTransition,
+  getVehicleModifiers,
   RECOVERY_STATES,
   startRecovery,
   stepRecoveryFSM
@@ -473,6 +474,24 @@ test("Anayasa §2.2: Nearby squadmate receives +25 Squad Coordination bonus on k
   }
   assert.ok(k2.score >= 25);
 });
+
+test("PE §1: Crew role destruction applies distinct driver, gunner, loader, and commander penalties", () => {
+  const v = {
+    recoveryState: RECOVERY_STATES.OPERATIONAL,
+    modules: {
+      crew_driver: { state: DAMAGE_STATES.DESTROYED },
+      crew_gunner: { state: DAMAGE_STATES.DESTROYED },
+      crew_loader: { state: DAMAGE_STATES.DESTROYED },
+      crew_commander: { state: DAMAGE_STATES.DESTROYED }
+    }
+  };
+  const mods = getVehicleModifiers(v);
+  assert.ok(mods.speedFactor < 0.5);
+  assert.ok(mods.traverseFactor < 0.4);
+  assert.ok(mods.reloadFactor > 1.5);
+  assert.equal(mods.commanderDisabled, true);
+});
+
 
 
 

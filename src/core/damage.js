@@ -196,15 +196,25 @@ export function getVehicleModifiers(vehicle) {
   }
 
   if (m.crew?.state === DAMAGE_STATES.DAMAGED || m.crew_loader?.state === DAMAGE_STATES.DESTROYED) {
-    reloadFactor *= 1.25;
+    reloadFactor *= 1.65;
   }
+
+  if (m.crew_driver?.state === DAMAGE_STATES.DESTROYED) {
+    speedFactor *= 0.45;
+  }
+
+  if (m.crew_gunner?.state === DAMAGE_STATES.DESTROYED) {
+    traverseFactor *= 0.35;
+  }
+
+  const commanderDisabled = m.crew_commander?.state === DAMAGE_STATES.DESTROYED;
 
   if (state === RECOVERY_STATES.RECOVERED_DEGRADED) {
     speedFactor = Math.min(speedFactor, RECOVERY_LIMITS.DEGRADED_SPEED_CAP);
     reloadFactor = Math.max(reloadFactor, RECOVERY_LIMITS.DEGRADED_RELOAD_PENALTY);
   }
 
-  return { speedFactor, traverseFactor, reloadFactor, weaponsLocked: false, driveLocked: false };
+  return { speedFactor, traverseFactor, reloadFactor, commanderDisabled, weaponsLocked: false, driveLocked: false };
 }
 
 export function repairVehicleModules(vehicle, fraction = 0.35) {
