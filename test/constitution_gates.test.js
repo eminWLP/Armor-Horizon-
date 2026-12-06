@@ -649,6 +649,20 @@ test("Weather presets sandstorm and night_combat update windSpeedMps and restric
   assert.equal(snap.vehicles.some(v => v.id === axisV.id), false, "400m enemy hidden in 310m night_combat");
 });
 
+test("Rust/Wasm LoS and ricochet/spall exports match deterministic simulation gates", async () => {
+  const {
+    wasmComputeRicochetProbability,
+    wasmComputeSpallFraction,
+    wasmIntersectSegmentAabbHit,
+    wasmIsInsideViewCone
+  } = await import("../src/core/ballistics_wasm.js");
+  assert.ok(wasmComputeRicochetProbability(76, 88, 100) > 0.25);
+  assert.equal(wasmComputeRicochetProbability(76, 150, 10), 0);
+  assert.ok(wasmComputeSpallFraction(260, 150, 100) > 0.45);
+  assert.equal(wasmIntersectSegmentAabbHit(0, 1, 0, 20, 1, 0, 8, 0, -2, 12, 4, 2), 1);
+  assert.equal(wasmIsInsideViewCone(0, 0, 0, 0, 0, 0, 10, 0, 0, 500), 0);
+});
+
 
 
 

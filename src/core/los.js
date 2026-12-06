@@ -1,19 +1,22 @@
-import { intersectSegmentAABB } from "./ballistics.js";
+import {
+  wasmIntersectSegmentAabbHit,
+  wasmIsInsideViewCone,
+  wasmSegmentIntersectsSphereXz
+} from "./ballistics_wasm.js";
 
 export function isInsideView(observer, target, maxDistance = 2500) {
-  const dx = target.position.x - observer.position.x;
-  const dy = target.position.y - observer.position.y;
-  const dz = target.position.z - observer.position.z;
-  const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (!Number.isFinite(distance) || distance > maxDistance) return false;
-  if (distance < 1e-6) return true;
-
-  const forwardLength = Math.hypot(observer.forward.x, observer.forward.y, observer.forward.z);
-  // AUDIT Y5: Sıfır ileri vektörü fail-closed olarak kapatılır (360° görüş açığı engellenir)
-  if (!Number.isFinite(forwardLength) || forwardLength < 1e-6) return false;
-
-  const dot = (dx * observer.forward.x + dy * observer.forward.y + dz * observer.forward.z) / (distance * forwardLength);
-  return dot >= 0.35;
+  return wasmIsInsideViewCone(
+    observer.position.x,
+    observer.position.y ?? 0,
+    observer.position.z,
+    observer.forward.x,
+    observer.forward.y ?? 0,
+    observer.forward.z,
+    target.position.x,
+    target.position.y ?? 0,
+    target.position.z,
+    maxDistance
+  ) === 1;
 }
 
 function segmentIntersectsSphereXZ(p0, p1, center, radius) {
@@ -36,16 +39,19 @@ export function hasLineOfSight(fromPos, toPos, obstacles = [], smokeClouds = [])
   for (const obs of obstacles) {
     const halfX = obs.size.x * 0.5;
     const halfZ = obs.size.z * 0.5;
-    const min = { x: obs.position.x - halfX, y: obs.position.y, z: obs.position.z - halfZ };
-    const max = { x: obs.position.x + halfX, y: obs.position.y + obs.size.y, z: obs.position.z + halfZ };
-    if (intersectSegmentAABB(p0, p1, min, max)) {
+    if (wasmIntersectSegmentAabbHit(
+      p0.x, p0.y, p0.z,
+      p1.x, p1.y, p1.z,
+      obs.position.x - halfX, obs.position.y, obs.position.z - halfZ,
+      obs.position.x + halfX, obs.position.y + obs.size.y, obs.position.z + halfZ
+    ) === 1) {
       return false;
     }
   }
 
   // Aktif duman perdeleri sunucu otoriteli LoS'u keser (Anayasa §5.2)
   for (const smoke of smokeClouds) {
-    if (segmentIntersectsSphereXZ(p0, p1, smoke.position, smoke.radius)) {
+    if (wasmSegmentIntersectsSphereXz(p0.x, p0.z, p1.x, p1.z, smoke.position.x, smoke.position.z, smoke.radius) === 1) {
       return false;
     }
   }

@@ -1,4 +1,6 @@
 import {
+  wasmComputeRicochetProbability,
+  wasmComputeSpallFraction,
   wasmDeMarrePenetration,
   wasmLanzOdermattPenetration
 } from "./ballistics_wasm.js";
@@ -174,16 +176,11 @@ export function resolveImpact({
     : Math.min(MAX_ARMOR_EFFECTIVE_SCALE, 1 / Math.max(1e-4, Math.cos(angle * Math.PI / 180)));
   const effectiveArmor = armorThickness * effectiveScale;
 
-  const ricochetChance = overmatch
-    ? 0
-    : angle > 70
-      ? Math.min(0.95, (angle - 70) / 19)
-      : 0;
+  const ricochetChance = wasmComputeRicochetProbability(angle, projectileDiameter, armorThickness);
   const ricochet = ricochetChance > randomValue;
   const penetrated = !ricochet && penetration.effectivePenetration >= effectiveArmor;
-  const excess = penetrated ? penetration.effectivePenetration - effectiveArmor : 0;
   const spallFraction = penetrated
-    ? Math.min(0.9, Math.max(0.08, excess / Math.max(armorThickness, 1) * 0.45))
+    ? wasmComputeSpallFraction(penetration.effectivePenetration, effectiveArmor, armorThickness)
     : 0;
 
   return {

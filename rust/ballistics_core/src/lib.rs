@@ -114,6 +114,123 @@ pub extern "C" fn simulate_flight_impact_speed(
     (vx * vx + vy * vy + vz * vz).sqrt()
 }
 
+/// Anayasa §3.1: Aşırı kalibre (overmatch) dikkate alınarak sekme (ricochet) olasılığı.
+#[no_mangle]
+pub extern "C" fn compute_ricochet_probability(
+    effective_angle_deg: f64,
+    projectile_diameter: f64,
+    armor_thickness: f64,
+) -> f64 {
+    if !effective_angle_deg.is_finite() || !projectile_diameter.is_finite() || !armor_thickness.is_finite() {
+        return 0.0;
+    }
+    let overmatch = armor_thickness > 0.0 && projectile_diameter >= ARMOR_BREACH_K * armor_thickness;
+    if overmatch || effective_angle_deg <= 70.0 {
+        return 0.0;
+    }
+    ((effective_angle_deg - 70.0) / 19.0).min(0.95).max(0.0)
+}
+
+/// Deliş sonrası şarapnel (spall) hasar oranını hesaplar.
+#[no_mangle]
+pub extern "C" fn compute_spall_fraction(
+    effective_penetration: f64,
+    effective_armor: f64,
+    armor_thickness: f64,
+) -> f64 {
+    if !effective_penetration.is_finite() || !effective_armor.is_finite() || effective_penetration < effective_armor {
+        return 0.0;
+    }
+    let excess = effective_penetration - effective_armor;
+    let denom = armor_thickness.max(1.0);
+    ((excess / denom) * 0.45).clamp(0.08, 0.9)
+}
+
+/// 3B doğru parçası - AABB (eksen hizalı kutu) kesişim testi (LoS ve engel kontrolü).
+#[no_mangle]
+pub extern "C" fn intersect_segment_aabb_hit(
+    p0x: f64, p0y: f64, p0z: f64,
+    p1x: f64, p1y: f64, p1z: f64,
+    min_x: f64, min_y: f64, min_z: f64,
+    max_x: f64, max_y: f64, max_z: f64,
+) -> i32 {
+    let mut tmin = 0.0_f64;
+    let mut tmax = 1.0_f64;
+
+    let axes = [
+        (p0x, p1x - p0x, min_x, max_x),
+        (p0y, p1y - p0y, min_y, max_y),
+        (p0z, p1z - p0z, min_z, max_z),
+    ];
+
+    for (p0, d, bmin, bmax) in axes {
+        if d.abs() < 1e-8 {
+            if p0 < bmin || p0 > bmax {
+                return 0;
+            }
+        } else {
+            let inv = 1.0 / d;
+            let mut t1 = (bmin - p0) * inv;
+            let mut t2 = (bmax - p0) * inv;
+            if t1 > t2 {
+                core::mem::swap(&mut t1, &mut t2);
+            }
+            tmin = tmin.max(t1);
+            tmax = tmax.min(t2);
+            if tmin > tmax {
+                return 0;
+            }
+        }
+    }
+    1
+}
+
+/// XZ düzleminde doğru parçası - duman bulutu (daire) kesişim testi.
+#[no_mangle]
+pub extern "C" fn segment_intersects_sphere_xz(
+    p0x: f64, p0z: f64,
+    p1x: f64, p1z: f64,
+    cx: f64, cz: f64,
+    radius: f64,
+) -> i32 {
+    let dx = p1x - p0x;
+    let dz = p1z - p0z;
+    let len_sq = dx * dx + dz * dz;
+    if len_sq < 1e-6 {
+        return if (p0x - cx).hypot(p0z - cz) <= radius { 1 } else { 0 };
+    }
+    let t = (((cx - p0x) * dx + (cz - p0z) * dz) / len_sq).clamp(0.0, 1.0);
+    let closest_x = p0x + t * dx;
+    let closest_z = p0z + t * dz;
+    if (closest_x - cx).hypot(closest_z - cz) <= radius { 1 } else { 0 }
+}
+
+/// PVS görüş konisi kontrolü (AUDIT Y5: sıfır ileri vektörü fail-closed).
+#[no_mangle]
+pub extern "C" fn is_inside_view_cone(
+    ox: f64, oy: f64, oz: f64,
+    fx: f64, fy: f64, fz: f64,
+    tx: f64, ty: f64, tz: f64,
+    max_distance: f64,
+) -> i32 {
+    let dx = tx - ox;
+    let dy = ty - oy;
+    let dz = tz - oz;
+    let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+    if !dist.is_finite() || dist > max_distance {
+        return 0;
+    }
+    if dist < 1e-6 {
+        return 1;
+    }
+    let f_len = (fx * fx + fy * fy + fz * fz).sqrt();
+    if !f_len.is_finite() || f_len < 1e-6 {
+        return 0;
+    }
+    let dot = (dx * fx + dy * fy + dz * fz) / (dist * f_len);
+    if dot >= 0.35 { 1 } else { 0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +278,16 @@ mod tests {
         let far = simulate_flight_impact_speed(800.0, 1200.0, 0.00018, 0.0, 0.0);
         let headwind = simulate_flight_impact_speed(800.0, 1200.0, 0.00018, -15.0, 0.0);
         assert!(far < near && headwind < far);
+    }
+
+    #[test]
+    fn test_ricochet_spall_and_los_geometry() {
+        assert!(compute_ricochet_probability(75.0, 88.0, 100.0) > 0.2);
+        assert_eq!(compute_ricochet_probability(75.0, 150.0, 10.0), 0.0);
+        assert!(compute_spall_fraction(250.0, 150.0, 100.0) >= 0.44);
+        assert_eq!(intersect_segment_aabb_hit(0.0, 1.0, 0.0, 20.0, 1.0, 0.0, 8.0, 0.0, -2.0, 12.0, 4.0, 2.0), 1);
+        assert_eq!(segment_intersects_sphere_xz(0.0, 0.0, 20.0, 0.0, 10.0, 0.0, 3.0), 1);
+        assert_eq!(is_inside_view_cone(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 500.0), 0);
+        assert_eq!(is_inside_view_cone(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 10.0, 0.0, 0.0, 500.0), 1);
     }
 }

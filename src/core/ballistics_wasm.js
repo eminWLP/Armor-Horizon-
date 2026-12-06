@@ -8,5 +8,10 @@ export const {
   de_marre_penetration: wasmDeMarrePenetration,
   lanz_odermatt_penetration: wasmLanzOdermattPenetration,
   resolve_effective_armor: wasmResolveEffectiveArmor,
-  simulate_flight_impact_speed: wasmSimulateFlightImpactSpeed
+  simulate_flight_impact_speed: wasmSimulateFlightImpactSpeed,
+  compute_ricochet_probability: wasmComputeRicochetProbability,
+  compute_spall_fraction: wasmComputeSpallFraction,
+  intersect_segment_aabb_hit: wasmIntersectSegmentAabbHit,
+  segment_intersects_sphere_xz: wasmSegmentIntersectsSphereXz,
+  is_inside_view_cone: wasmIsInsideViewCone
 } = wasmInstance.exports;
