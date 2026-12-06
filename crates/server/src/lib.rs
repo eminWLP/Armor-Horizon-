@@ -27,6 +27,25 @@ pub const MAX_CONNECTIONS_PER_IP: usize = 8;
 pub const MAX_CLIENT_ERROR_BYTES: usize = 1024;
 /// `/api/client-error` IP başına dakikalık azami istek sayısı.
 pub const CLIENT_ERROR_RATE_LIMIT_PER_MIN: usize = 10;
+/// `/api/moderation/report` IP başına dakikalık azami rapor sayısı (B-117).
+pub const REPORT_RATE_LIMIT_PER_MIN: usize = 5;
+/// Moderasyon denetim günlüğü azami kayıt sayısı.
+pub const MAX_MODERATION_AUDIT_ENTRIES: usize = 256;
+
+/// Yapılandırılmış JSON log satırı yazar (B-118).
+pub fn log_structured(level: &str, event: &str, detail: &str) {
+    let clean_detail = sanitize_client_error(detail);
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    eprintln!(
+        "{{\"tsMs\":{},\"level\":\"{}\",\"event\":\"{}\",\"detail\":\"{}\"}}",
+        ts,
+        level,
+        event,
+        clean_detail.replace('"', "'")
+    );
+}
 
 /// Bağlanılan port ve `ALLOWED_ORIGINS` ortam değişkeninden izinli origin listesini üretir.
 pub fn allowed_origins_for_port(port: u16) -> Vec<String> {
@@ -179,6 +198,32 @@ struct RadioPayload<'a> {
     text: &'a str,
 }
 
+#[derive(Debug, Deserialize)]
+struct MuteBody {
+    #[serde(rename = "playerId")]
+    player_id: String,
+    #[serde(rename = "durationSec")]
+    duration_sec: Option<u64>,
+    reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReportBody {
+    #[serde(rename = "targetId")]
+    target_id: String,
+    reason: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ModerationAuditEntry {
+    #[serde(rename = "timestampMs")]
+    pub timestamp_ms: u64,
+    pub action: String,
+    #[serde(rename = "targetId")]
+    pub target_id: String,
+    pub detail: String,
+}
+
 struct ClientHandle {
     player_id: Option<String>,
     team: Option<Team>,
@@ -200,6 +245,11 @@ pub struct ServerState {
     next_client_id: u64,
     client_errors: Vec<String>,
     client_error_rates: BTreeMap<IpAddr, (Instant, usize)>,
+    muted_players: BTreeMap<String, u64>,
+    moderation_audit: Vec<ModerationAuditEntry>,
+    report_rates: BTreeMap<IpAddr, (Instant, usize)>,
+    http_requests_total: u64,
+    moderation_reports_total: u64,
 }
 
 impl ServerState {
@@ -218,7 +268,34 @@ impl ServerState {
             next_client_id: 1,
             client_errors: Vec::new(),
             client_error_rates: BTreeMap::new(),
+            muted_players: BTreeMap::new(),
+            moderation_audit: Vec::new(),
+            report_rates: BTreeMap::new(),
+            http_requests_total: 0,
+            moderation_reports_total: 0,
         })
+    }
+
+    pub fn is_player_muted(&mut self, player_id: &str, now_ms: u64) -> bool {
+        if let Some(&until) = self.muted_players.get(player_id) {
+            if now_ms < until {
+                return true;
+            }
+            self.muted_players.remove(player_id);
+        }
+        false
+    }
+
+    fn push_audit(&mut self, now_ms: u64, action: &str, target_id: &str, detail: &str) {
+        if self.moderation_audit.len() >= MAX_MODERATION_AUDIT_ENTRIES {
+            self.moderation_audit.remove(0);
+        }
+        self.moderation_audit.push(ModerationAuditEntry {
+            timestamp_ms: now_ms,
+            action: action.to_string(),
+            target_id: sanitize_client_error(target_id),
+            detail: sanitize_client_error(detail),
+        });
     }
 
     fn register_ip(&mut self, ip: IpAddr) -> bool {
@@ -344,6 +421,9 @@ fn handle_http_request(
     state: &Arc<Mutex<ServerState>>,
 ) -> (u16, &'static str, Vec<u8>) {
     let (path, query) = full_path.split_once('?').unwrap_or((full_path, ""));
+    if let Ok(mut guard) = state.lock() {
+        guard.http_requests_total = guard.http_requests_total.saturating_add(1);
+    }
 
     if method == "POST" && path == "/api/reset" {
         if !csrf_ok(origin, x_armor_client, allowed_origins) {
@@ -469,8 +549,100 @@ fn handle_http_request(
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
 
+    if method == "POST" && path == "/api/moderation/mute" {
+        if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
+        }
+        let Ok(body) = serde_json::from_str::<MuteBody>(req_body.trim()) else {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"invalid_json\"}".to_vec());
+        };
+        let target = sanitize_client_error(&body.player_id);
+        if target.trim().is_empty() {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"missing_player_id\"}".to_vec());
+        }
+        let duration_sec = body.duration_sec.unwrap_or(300).clamp(1, 86_400);
+        let reason = sanitize_client_error(body.reason.as_deref().unwrap_or("muted"));
+        if let Ok(mut guard) = state.lock() {
+            let now_ms = now_epoch_ms();
+            let until_ms = now_ms.saturating_add(duration_sec.saturating_mul(1000));
+            guard.muted_players.insert(target.clone(), until_ms);
+            guard.push_audit(now_ms, "mute", &target, &reason);
+            log_structured("info", "moderation_mute", &format!("{target}:{duration_sec}s"));
+            let json = format!("{{\"ok\":true,\"playerId\":\"{}\",\"untilMs\":{until_ms}}}", target.replace('"', "'"));
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if method == "POST" && path == "/api/moderation/report" {
+        if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
+        }
+        if req_body.len() > MAX_CLIENT_ERROR_BYTES {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"payload too large\"}".to_vec());
+        }
+        let Ok(body) = serde_json::from_str::<ReportBody>(req_body.trim()) else {
+            return (400, "application/json", b"{\"ok\":false,\"error\":\"invalid_json\"}".to_vec());
+        };
+        if let Ok(mut guard) = state.lock() {
+            let now = Instant::now();
+            let rate = guard.report_rates.entry(ip).or_insert((now, 0));
+            if now.duration_since(rate.0) >= Duration::from_secs(60) {
+                *rate = (now, 0);
+            }
+            if rate.1 >= REPORT_RATE_LIMIT_PER_MIN {
+                return (429, "application/json", b"{\"ok\":false,\"error\":\"rate limit exceeded\"}".to_vec());
+            }
+            rate.1 += 1;
+            let now_ms = now_epoch_ms();
+            let target = sanitize_client_error(&body.target_id);
+            let reason = sanitize_client_error(&body.reason);
+            guard.moderation_reports_total = guard.moderation_reports_total.saturating_add(1);
+            guard.push_audit(now_ms, "report", &target, &reason);
+            log_structured("info", "moderation_report", &format!("{target}:{reason}"));
+            return (200, "application/json", b"{\"ok\":true}".to_vec());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
     if method != "GET" {
         return (405, "application/json", b"{\"ok\":false,\"error\":\"Method Not Allowed\"}".to_vec());
+    }
+
+    if path == "/metrics" {
+        if let Ok(guard) = state.lock() {
+            let body = format!(
+                "# TYPE armor_sim_tick counter\narmor_sim_tick {}\n\
+                 # TYPE armor_active_vehicles gauge\narmor_active_vehicles {}\n\
+                 # TYPE armor_active_clients gauge\narmor_active_clients {}\n\
+                 # TYPE armor_last_tick_duration_ms gauge\narmor_last_tick_duration_ms {:.3}\n\
+                 # TYPE armor_http_requests_total counter\narmor_http_requests_total {}\n\
+                 # TYPE armor_moderation_reports_total counter\narmor_moderation_reports_total {}\n\
+                 # TYPE armor_muted_players gauge\narmor_muted_players {}\n",
+                guard.sim.tick(),
+                guard.sim.vehicle_count(),
+                guard.clients.len(),
+                guard.last_tick_ms,
+                guard.http_requests_total,
+                guard.moderation_reports_total,
+                guard.muted_players.len()
+            );
+            return (200, "text/plain; version=0.0.4; charset=utf-8", body.into_bytes());
+        }
+        return (500, "text/plain; charset=utf-8", b"# error\n".to_vec());
+    }
+
+    if path == "/api/moderation/audit" {
+        if let Ok(guard) = state.lock() {
+            if let Ok(body) = serde_json::to_vec(&serde_json::json!({
+                "ok": true,
+                "mutedCount": guard.muted_players.len(),
+                "entries": guard.moderation_audit
+            })) {
+                return (200, "application/json", body);
+            }
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
 
     if path == "/health" {
@@ -733,6 +905,9 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             let Some(sender_name) = guard.sim.vehicle(&pid).map(|v| v.display_name.clone()) else {
                 return;
             };
+            if guard.is_player_muted(&pid, now_epoch_ms()) {
+                return;
+            }
             let clean: String = text.unwrap_or_default().chars().take(64).collect();
             for handle in guard.clients.values_mut() {
                 if handle.team == Some(team) {

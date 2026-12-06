@@ -36,7 +36,7 @@
   <div id="hud" class="hidden">
     <header class="hud-top">
       <div class="ticket-block allies">
-        <span class="team-label">ALLIES</span>
+        <span class="team-label" data-i18n="hud.team.allies">ALLIES</span>
         <div class="ticket-bar"><div id="tickets-allies-bar" class="ticket-fill"></div></div>
         <span id="tickets-allies-val" class="ticket-val">1000</span>
       </div>
@@ -46,7 +46,7 @@
       <div class="ticket-block axis">
         <span id="tickets-axis-val" class="ticket-val">1000</span>
         <div class="ticket-bar"><div id="tickets-axis-bar" class="ticket-fill"></div></div>
-        <span class="team-label">AXIS</span>
+        <span class="team-label" data-i18n="hud.team.axis">AXIS</span>
       </div>
     </header>
 
@@ -54,7 +54,7 @@
       <span id="match-timer">10:00</span>
       <span id="compass-heading">HDG 000° N</span>
       <span id="wind-readout">WIND 2m/s</span>
-      <span id="net-status">30Hz AUTH</span>
+      <span id="net-status" data-i18n="hud.net.auth">30Hz AUTH</span>
     </div>
 
     <aside id="kill-feed" class="kill-feed"></aside>
@@ -273,6 +273,7 @@
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script type="module" src="/game.js"></script>
 </body>
 </html>

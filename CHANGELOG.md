@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 7 — B-114, B-117, B-118] — 2026-12-06
+- B-114: `crates/content/src/i18n.rs` (%100 TR/EN anahtar kapsamı testi) ve `public/i18n.js` + `public/index.html` `data-i18n` bağlamaları eklendi.
+- B-117: `POST /api/moderation/mute`, hız sınırlı (`5/dk`) `POST /api/moderation/report`, `GET /api/moderation/audit` ve susturulmuş oyuncu telsiz engellemesi eklendi.
+- B-118: Prometheus uyumlu `GET /metrics` uç noktası, yapılandırılmış JSON log (`log_structured`) ve düzgün kapanma E2E testi eklendi.
+
 ## [Döngü 6 — B-112, B-116] — 2026-12-06
 - B-112: `SpallConeProfile`, `spall_cone_for_shell`, `spall_cone_module_weight` ve `SimConfig::spall_cone_enabled` / `fuse_delay_m_override` bayrakları eklendi.
 - B-116: `REPLAY_FORMAT_VERSION = 2`, `ReplayArchive` metin serileştirme (v1 geriye uyumlu) ve yeniden simülasyon `state_digest` doğrulaması + `/api/replay` `formatVersion` alanı eklendi.

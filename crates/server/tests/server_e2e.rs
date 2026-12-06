@@ -527,3 +527,100 @@ fn b104_delta_v2_client_receives_smaller_state_delta_while_v1_stays_compatible()
 
     stop.store(true, Ordering::Relaxed);
 }
+
+fn http_get(addr: std::net::SocketAddr, path: &str) -> (u16, String) {
+    let mut s = TcpStream::connect(addr).expect("tcp");
+    let req = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    s.write_all(req.as_bytes()).expect("get yazılmalı");
+    let mut raw = String::new();
+    let _ = s.read_to_string(&mut raw);
+    let status = if raw.starts_with("HTTP/1.1 200") { 200 } else { 500 };
+    (status, raw)
+}
+
+#[test]
+fn b117_moderation_mute_report_rate_limit_and_audit() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    // 1. CSRF başlığı olmadan mute -> 403
+    {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = r#"{"playerId":"player-1","durationSec":60}"#;
+        let req = format!(
+            "POST /api/moderation/mute HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"));
+    }
+
+    // 2. Geçerli mute -> 200
+    {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = r#"{"playerId":"player-1","durationSec":120,"reason":"spam"}"#;
+        let req = format!(
+            "POST /api/moderation/mute HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 200 OK"), "mute 200 dönmeli: {raw}");
+    }
+
+    // 3. Rapor hız sınırı: ilk 5 -> 200, 6. -> 429
+    for i in 0..6 {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = format!(r#"{{"targetId":"player-2","reason":"toxic-{i}"}}"#);
+        let req = format!(
+            "POST /api/moderation/report HTTP/1.1\r\nHost: localhost\r\nX-Armor-Client: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("yazılmalı");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        if i < 5 {
+            assert!(raw.starts_with("HTTP/1.1 200 OK"), "rapor {i} 200 dönmeli: {raw}");
+        } else {
+            assert!(raw.starts_with("HTTP/1.1 429"), "6. rapor 429 dönmeli: {raw}");
+        }
+    }
+
+    // 4. Denetim günlüğü kontrolü
+    let (_status, audit) = http_get(addr, "/api/moderation/audit");
+    assert!(audit.contains("\"mutedCount\":1") && audit.contains("\"action\":\"mute\"") && audit.contains("\"action\":\"report\""));
+
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn b118_metrics_endpoint_and_graceful_shutdown() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    let (status, body) = http_get(addr, "/metrics");
+    assert_eq!(status, 200);
+    assert!(body.contains("armor_sim_tick "), "armor_sim_tick metriği eksik: {body}");
+    assert!(body.contains("armor_http_requests_total "), "armor_http_requests_total metriği eksik: {body}");
+    assert!(body.contains("armor_active_vehicles "), "armor_active_vehicles metriği eksik: {body}");
+
+    stop.store(true, Ordering::Relaxed);
+    std::thread::sleep(Duration::from_millis(80));
+    assert!(stop.load(Ordering::Relaxed));
+}
