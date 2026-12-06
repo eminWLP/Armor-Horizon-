@@ -830,6 +830,20 @@ function updateHUD(snap) {
     audio.updateEngine(me.speed ?? 0, me.alive);
     document.getElementById("hud-speed").textContent = Math.round(Math.abs(me.speed) * 3.6);
     document.getElementById("hud-vehicle-name").textContent = `${me.name} [${me.recoveryState ?? "OPERATIONAL"}]`;
+
+    // Zırh Açılandırma (Side-Scraping / Diamond Angle) Göstergesi (PE §4)
+    const angleEl = document.getElementById("angle-gauge");
+    if (angleEl) {
+      let relAngle = Math.abs((me.turretYaw - me.yaw) * 180 / Math.PI) % 360;
+      if (relAngle > 180) relAngle = 360 - relAngle;
+      if (relAngle > 90) relAngle = 180 - relAngle;
+      const tpl = state.catalog.vehicles.find(v => v.name === me.name);
+      const baseFront = tpl?.armor?.["hull-front"] ?? 60;
+      const effFront = Math.round(baseFront / Math.max(0.25, Math.cos(relAngle * Math.PI / 180)));
+      const optimal = relAngle >= 25 && relAngle <= 48;
+      angleEl.textContent = `AÇI: ${Math.round(relAngle)}° · ÖN ZIRH: ~${effFront} mm${optimal ? " [OPTİMAL]" : ""}`;
+      angleEl.className = `angle-gauge ${optimal ? "optimal" : ""}`;
+    }
     document.getElementById("respawn-overlay").classList.toggle("hidden", me.alive);
     document.getElementById("respawn-timer").textContent = me.respawnTimer.toFixed(1);
     const aarEl = document.getElementById("aar-xray");
