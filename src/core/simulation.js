@@ -175,6 +175,7 @@ export class MatchSimulation {
       hitHistory: [],
       spottedBy: null,
       repairProgress: 0,
+      hullDownTicks: 0,
       recoveryState: RECOVERY_STATES.OPERATIONAL,
       recoveryUsed: false,
       criticalWindowTimer: 0,
@@ -588,6 +589,8 @@ export class MatchSimulation {
         v.extinguisherCharges -= 1;
         events.push({ type: "extinguish", tick: this.tick, vehicleId: v.id });
       }
+
+      if (v.hullDownTicks > 0) v.hullDownTicks -= 1;
 
       if (v.fireTicks > 0) {
         v.fireTicks -= 1;
@@ -1007,7 +1010,16 @@ export class MatchSimulation {
       top: `${hit.part}-front`,
       bottom: `${hit.part}-front`
     };
-    const hitLocation = faceToLocation[hit.face] ?? `${hit.part}-front`;
+    let hitLocation = faceToLocation[hit.face] ?? `${hit.part}-front`;
+    const shooter = this.vehicles.get(proj.shooterId);
+    const shooterPos = proj.origin ?? shooter?.position;
+    let hullDown = false;
+    if (hit.part === "hull" && shooterPos && this.#isHullDownAgainst(target, shooterPos)) {
+      const turretFace = hit.face === "rear" ? "rear" : (hit.face === "left" || hit.face === "right") ? "side" : "front";
+      hitLocation = `turret-${turretFace}`;
+      hullDown = true;
+      target.hullDownTicks = 30;
+    }
 
     const speed = Math.hypot(proj.velocity.x, proj.velocity.y, proj.velocity.z);
     const vx = proj.velocity.x / Math.max(1e-6, speed);
@@ -1019,6 +1031,7 @@ export class MatchSimulation {
     let armorThickness = Object.hasOwn(target.armor, hitLocation)
       ? target.armor[hitLocation]
       : target.armor["hull-front"];
+    if (hullDown) armorThickness *= 1.2;
 
     // Patlayıcı Reaktif Zırh (ERA) blokları kimyasal/ATGM jetlerini tek seferlik emer (Anayasa §3.1)
     if (
@@ -1062,7 +1075,6 @@ export class MatchSimulation {
     }
 
     target.lastHitBy = proj.shooterId;
-    const shooter = this.vehicles.get(proj.shooterId);
     if (shooter && shooter.team !== target.team) {
       if (impact.penetrated) {
         shooter.score += 25;
@@ -1108,6 +1120,7 @@ export class MatchSimulation {
       shooterPosition: shooter ? { x: shooter.position.x, z: shooter.position.z } : null,
       targetId: target.id,
       hitLocation,
+      hullDown,
       position: hit.point,
       ricochet: impact.ricochet,
       penetrated: impact.penetrated,
@@ -1329,6 +1342,27 @@ export class MatchSimulation {
     };
   }
 
+  #isHullDownAgainst(target, shooterPos) {
+    const sx = shooterPos.x - target.position.x;
+    const sz = shooterPos.z - target.position.z;
+    const sDist = Math.hypot(sx, sz);
+    if (sDist < 1) return false;
+    const sDirX = sx / sDist;
+    const sDirZ = sz / sDist;
+    for (const obs of this.map?.obstacles ?? []) {
+      const h = obs.size?.y ?? 0;
+      if (h < 0.8 || h > 2.3) continue;
+      const ox = obs.position.x - target.position.x;
+      const oz = obs.position.z - target.position.z;
+      const oDist = Math.hypot(ox, oz);
+      const maxRadius = Math.max(obs.size?.x ?? 4, obs.size?.z ?? 4) * 0.5 + 14.0;
+      if (oDist < 0.5 || oDist > maxRadius || oDist >= sDist) continue;
+      const dot = (ox * sDirX + oz * sDirZ) / oDist;
+      if (dot > 0.45) return true;
+    }
+    return false;
+  }
+
   snapshot(viewerTeam = null) {
     const obstacles = this.map?.obstacles ?? [];
     const allVehicles = [...this.vehicles.values()];
@@ -1383,6 +1417,7 @@ export class MatchSimulation {
         reloadTimer: Math.round(v.reloadTimer * 100) / 100,
         reloadSeconds: v.mobility?.reloadSeconds ?? 5,
         fireTicks: v.fireTicks,
+        hullDown: (v.hullDownTicks ?? 0) > 0,
         extinguisherCharges: v.extinguisherCharges,
         smokeCharges: v.smokeCharges,
         droneCharges: v.droneCharges,

@@ -1079,6 +1079,7 @@ function updateHUD(snap) {
     const retRel = document.getElementById("reticle-reload");
     retRel.textContent = me.reloadTimer > 0 ? `${me.reloadTimer.toFixed(1)}s` : "READY";
     retRel.style.color = me.reloadTimer > 0 ? "var(--amber)" : "var(--ok)";
+    updateReticlePenetration(me, snap);
 
     const modGrid = document.getElementById("module-grid");
     modGrid.innerHTML = "";
@@ -1121,6 +1122,9 @@ function updateHUD(snap) {
     if (me.fireTicks > 0) {
       alerts.innerHTML += `<div class="alert-pill">YANGIN! [F] SÖNDÜR (${me.extinguisherCharges})</div>`;
     }
+    if (me.hullDown) {
+      alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--ok);color:#a7f3d0">GÖVDE SİPERİ (+%20 KULE)</div>`;
+    }
     if (me.spawnProtectionTimer > 0) {
       alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--allies);color:#d4ebff">DOĞUŞ KORUMASI (${me.spawnProtectionTimer}s)</div>`;
     }
@@ -1150,6 +1154,59 @@ function updateHUD(snap) {
 
   renderMinimap(snap, me);
   renderScoreboard(snap);
+}
+
+function updateReticlePenetration(me, snap) {
+  const penEl = document.getElementById("reticle-pen");
+  if (!penEl) return;
+  const dirX = Math.cos(state.aimYaw);
+  const dirZ = Math.sin(state.aimYaw);
+  let best = null;
+  let bestDist = Infinity;
+  for (const v of snap.vehicles ?? []) {
+    if (!v.alive || v.team === me.team) continue;
+    const dx = v.position.x - me.position.x;
+    const dz = v.position.z - me.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 800 || dist < 1) continue;
+    const dot = (dx * dirX + dz * dirZ) / dist;
+    if (dot > 0.94 && dist < bestDist) {
+      bestDist = dist;
+      best = v;
+    }
+  }
+  if (!best) {
+    penEl.textContent = "";
+    return;
+  }
+  const slot = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0];
+  const ammo = state.catalog.ammunition.find(a => a.id === slot?.ammunitionId);
+  if (!ammo) {
+    penEl.textContent = "";
+    return;
+  }
+  const speed = Math.max(120, (ammo.muzzleVelocity ?? 800) * Math.exp(-0.00045 * bestDist));
+  let penMm = ammo.normalizedPenetration ?? 100;
+  if (browserWasm) {
+    if (ammo.penetrator_type === "APFSDS" && ammo.length_mm && ammo.diameter) {
+      penMm = browserWasm.lanz_odermatt_penetration(ammo.length_mm, ammo.diameter, ammo.density_kgm3 ?? 17500, speed, 0, ammo.material === "du" ? 1 : 0);
+    } else if (ammo.diameter && ammo.mass_kg) {
+      penMm = browserWasm.de_marre_penetration(ammo.diameter, ammo.mass_kg, speed, 2000);
+    }
+  }
+  const tpl = state.catalog.vehicles.find(t => t.id === best.id || best.name === t.name);
+  const armorMm = tpl?.armor?.["hull-front"] ?? 100;
+  const ratio = penMm / Math.max(1, armorMm);
+  if (ratio >= 1.15) {
+    penEl.textContent = `DELER ${Math.round(penMm)}mm / ${armorMm}mm`;
+    penEl.style.color = "var(--ok)";
+  } else if (ratio >= 0.85) {
+    penEl.textContent = `RİSKLİ ${Math.round(penMm)}mm / ${armorMm}mm`;
+    penEl.style.color = "var(--amber)";
+  } else {
+    penEl.textContent = `ZIRH ${Math.round(penMm)}mm / ${armorMm}mm`;
+    penEl.style.color = "#ef4444";
+  }
 }
 
 function renderMinimap(snap, me) {

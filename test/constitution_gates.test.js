@@ -492,6 +492,42 @@ test("PE §1: Crew role destruction applies distinct driver, gunner, loader, and
   assert.equal(mods.commanderDisabled, true);
 });
 
+test("PE §1: Hull-down cover behind low obstacle redirects hull hit to turret with +20% cover bonus", async () => {
+  const { vehicles, ammunition } = await loadGameData();
+  const sim = new MatchSimulation({
+    vehicles: [vehicles[0], vehicles[1]],
+    ammunition,
+    map: {
+      id: "hull-down-test",
+      size: { width: 400, height: 400 },
+      obstacles: [{ id: "berm", position: { x: 27, y: 0, z: 0 }, size: { x: 4, y: 0.9, z: 12 } }],
+      capturePoints: []
+    },
+    seed: 77
+  });
+  const list = [...sim.vehicles.values()];
+  const shooter = list[0];
+  const target = list[1];
+  shooter.team = "allies";
+  target.team = "axis";
+  shooter.position = { x: 0, y: 0, z: 0 };
+  shooter.yaw = 0;
+  shooter.turretYaw = 0;
+  target.position = { x: 35, y: 0, z: 0 };
+  target.yaw = Math.PI;
+  target.turretYaw = Math.PI;
+  shooter.spawnProtectionTimer = 0;
+  target.spawnProtectionTimer = 0;
+
+  sim.setControl(shooter.id, { fire: true, aimYaw: 0, aimPitch: -0.04 });
+  const events = [];
+  for (let i = 0; i < 12; i++) events.push(...sim.step());
+  const hit = events.find(e => e.type === "impact" && e.targetId === target.id);
+  assert.ok(hit, "Target should be hit");
+  assert.equal(hit.hullDown, true, "Shot over low berm must trigger hull-down cover");
+  assert.ok(hit.hitLocation.startsWith("turret-"), "Hull hit must redirect to turret");
+});
+
 
 
 
