@@ -529,7 +529,8 @@ fn handle_http_request(
         if let Ok(guard) = state.lock() {
             let verified = guard.sim.verify_replay();
             let json = format!(
-                "{{\"tick\":{},\"ok\":{},\"verifiedEntries\":{}}}",
+                "{{\"formatVersion\":{},\"tick\":{},\"ok\":{},\"verifiedEntries\":{}}}",
+                sim::replay::REPLAY_FORMAT_VERSION,
                 guard.sim.tick(),
                 verified.is_ok(),
                 verified.unwrap_or(0)

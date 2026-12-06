@@ -242,3 +242,71 @@ pub fn resolve_impact(input: &ImpactInput) -> ImpactResult {
         spall_fraction: spall,
     }
 }
+
+/// Mühimmat türüne göre şarapnel konisi ve fuze gecikme profili (B-112).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpallConeProfile {
+    pub half_angle_deg: f64,
+    pub fuse_delay_m: f64,
+    pub fragment_count: u8,
+}
+
+/// Mühimmat türü ve patlayıcı kütlesine göre şarapnel konisi profilini döner.
+pub fn spall_cone_for_shell(shell_kind: &str, explosive_mass_kg: f64) -> SpallConeProfile {
+    match shell_kind {
+        "APFSDS" | "APCR" => SpallConeProfile {
+            half_angle_deg: 18.0,
+            fuse_delay_m: 0.0,
+            fragment_count: 8,
+        },
+        "APHE" | "APCBC" => SpallConeProfile {
+            half_angle_deg: 36.0,
+            fuse_delay_m: 0.9,
+            fragment_count: 14,
+        },
+        "AP" if explosive_mass_kg > 0.0 => SpallConeProfile {
+            half_angle_deg: 34.0,
+            fuse_delay_m: 0.8,
+            fragment_count: 12,
+        },
+        "AP" => SpallConeProfile {
+            half_angle_deg: 24.0,
+            fuse_delay_m: 0.0,
+            fragment_count: 10,
+        },
+        "HEAT" | "ATGM" => SpallConeProfile {
+            half_angle_deg: 14.0,
+            fuse_delay_m: 0.1,
+            fragment_count: 6,
+        },
+        _ => SpallConeProfile {
+            half_angle_deg: 75.0,
+            fuse_delay_m: 0.4,
+            fragment_count: 16,
+        },
+    }
+}
+
+/// Şarapnel konisi içindeki modülün hasar ağırlığını hesaplar (0.0 = koni dışı).
+pub fn spall_cone_module_weight(cone: SpallConeProfile, depth_m: f64, lateral_offset_m: f64) -> f64 {
+    if !depth_m.is_finite() || !lateral_offset_m.is_finite() || depth_m < 0.0 {
+        return 0.0;
+    }
+    let min_depth = if cone.fuse_delay_m > 0.0 {
+        cone.fuse_delay_m * 0.25
+    } else {
+        0.0
+    };
+    if depth_m < min_depth {
+        return 0.0;
+    }
+    let eff_depth = (depth_m - min_depth * 0.5).max(0.15);
+    let angle_deg = lateral_offset_m.abs().atan2(eff_depth).to_degrees();
+    let half_angle = cone.half_angle_deg.clamp(1.0, 89.0);
+    if angle_deg > half_angle {
+        return 0.0;
+    }
+    let angular_falloff = 1.0 - (angle_deg / half_angle) * 0.65;
+    let depth_falloff = (1.0 / (1.0 + depth_m * 0.35)).clamp(0.2, 1.0);
+    (angular_falloff * depth_falloff).clamp(0.0, 1.0)
+}

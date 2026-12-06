@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 6 — B-112, B-116] — 2026-12-06
+- B-112: `SpallConeProfile`, `spall_cone_for_shell`, `spall_cone_module_weight` ve `SimConfig::spall_cone_enabled` / `fuse_delay_m_override` bayrakları eklendi.
+- B-116: `REPLAY_FORMAT_VERSION = 2`, `ReplayArchive` metin serileştirme (v1 geriye uyumlu) ve yeniden simülasyon `state_digest` doğrulaması + `/api/replay` `formatVersion` alanı eklendi.
+
 ## [Döngü 5 — B-111, B-126, B-142] — 2026-12-06
 - B-111: `Matchmaker::enqueue_with_class` ve `MAX_SPG_PER_TEAM = 2` ile takım başına en fazla 2 SPG sınırı eklendi.
 - B-126: `cargo run --release -p xtask -- bench` eklendi (32 araç ortalama `0.098 ms`/tik, WASM `27.986` bayt).

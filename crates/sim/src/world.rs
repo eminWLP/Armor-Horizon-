@@ -136,6 +136,8 @@ pub struct SimConfig {
     pub crew_heal_enabled: bool,
     pub hit_markers_enabled: bool,
     pub mode_preset: GameModePreset,
+    pub spall_cone_enabled: bool,
+    pub fuse_delay_m_override: Option<f64>,
 }
 
 impl Default for SimConfig {
@@ -150,6 +152,8 @@ impl Default for SimConfig {
             crew_heal_enabled: true,
             hit_markers_enabled: true,
             mode_preset: GameModePreset::Realistic,
+            spall_cone_enabled: true,
+            fuse_delay_m_override: None,
         }
     }
 }
@@ -655,6 +659,8 @@ pub struct MatchSim {
     crew_heal_enabled: bool,
     hit_markers_enabled: bool,
     mode_preset: GameModePreset,
+    spall_cone_enabled: bool,
+    fuse_delay_m_override: Option<f64>,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -722,6 +728,8 @@ impl MatchSim {
             crew_heal_enabled: config.crew_heal_enabled,
             hit_markers_enabled: config.hit_markers_enabled,
             mode_preset: config.mode_preset,
+            spall_cone_enabled: config.spall_cone_enabled,
+            fuse_delay_m_override: config.fuse_delay_m_override,
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -1029,6 +1037,11 @@ impl MatchSim {
     /// Tutulan tekrar kayıtlarını çıpadan doğrular.
     pub fn verify_replay(&self) -> Result<usize, u64> {
         self.replay.verify()
+    }
+
+    /// Tekrar günlüğünü sürümlü arşiv olarak dışa aktarır (B-116).
+    pub fn export_replay_archive(&self) -> crate::replay::ReplayArchive {
+        self.replay.export_archive(self.seed, &self.map.id, self.state_digest())
     }
 
     pub fn tick(&self) -> u64 {
@@ -1870,7 +1883,21 @@ impl MatchSim {
             });
             let mut modules = Vec::new();
             if result.penetrated {
-                modules = apply_penetration(&mut target.modules, &location, result.spall_fraction, &mut self.rng);
+                if self.spall_cone_enabled {
+                    let mut cone = penetration::spall_cone_for_shell(&shell.kind, shell.explosive_mass_kg);
+                    if let Some(delay) = self.fuse_delay_m_override {
+                        cone.fuse_delay_m = delay.max(0.0);
+                    }
+                    modules = apply_penetration_with_cone(
+                        &mut target.modules,
+                        &location,
+                        result.spall_fraction,
+                        cone,
+                        &mut self.rng,
+                    );
+                } else {
+                    modules = apply_penetration(&mut target.modules, &location, result.spall_fraction, &mut self.rng);
+                }
                 if shell.explosive_mass_kg > 0.0 {
                     modules.extend(apply_he_splash(&mut target.modules, shell.explosive_mass_kg * 0.5, 0.2, 10.0));
                 }
@@ -2421,6 +2448,52 @@ fn apply_penetration(modules: &mut BTreeMap<String, Module>, location: &str, spa
     deltas
 }
 
+/// İç modül konumu: (derinlik_m, yanal_sapma_m).
+fn module_cone_coords(name: &str) -> (f64, f64) {
+    match name {
+        "driver" => (0.4, 0.25),
+        "gunner" | "breech" | "turret_ring" => (1.1, 0.2),
+        "loader" | "commander" => (1.25, 0.45),
+        "ammo_rack" | "ammo" => (1.4, 0.35),
+        "fuel" | "engine" => (2.1, 0.3),
+        "transmission" => (0.5, 0.4),
+        "tracks" | "track_left" | "track_right" => (0.3, 1.3),
+        _ => (1.0, 0.5),
+    }
+}
+
+fn apply_penetration_with_cone(
+    modules: &mut BTreeMap<String, Module>,
+    location: &str,
+    spall: f64,
+    cone: penetration::SpallConeProfile,
+    rng: &mut Lcg,
+) -> Vec<ModuleDelta> {
+    let names: Vec<String> = modules.keys().cloned().collect();
+    let mut deltas = Vec::new();
+    for name in names {
+        let max_health = modules.get(&name).map_or(0.0, |m| m.max_health);
+        let amount = if name == location {
+            spall * max_health
+        } else {
+            let (depth_m, lateral_m) = module_cone_coords(&name);
+            let weight = penetration::spall_cone_module_weight(cone, depth_m, lateral_m);
+            if weight > 0.0 && rng.next_f64() < (spall * 0.55 * weight).clamp(0.05, 0.95) {
+                spall * 0.45 * weight * max_health
+            } else {
+                continue;
+            }
+        };
+        if amount <= 0.0 {
+            continue;
+        }
+        if let Some(module) = modules.get_mut(&name) {
+            deltas.push(module.damage(&name, amount));
+        }
+    }
+    deltas
+}
+
 /// Basitleştirilmiş yüksek patlayıcı sıçraması (JS sürümüyle birebir değildir; bkz. KNOWN_GAPS).
 fn apply_he_splash(modules: &mut BTreeMap<String, Module>, explosive_kg: f64, distance: f64, min_armor: f64) -> Vec<ModuleDelta> {
     if !(explosive_kg > 0.0) {
@@ -2948,5 +3021,84 @@ mod tests {
         let snap = sim.snapshot(Viewer::Spectator);
         assert_eq!(snap.mode_preset, "simulator");
         assert!(!snap.hud_assists);
+    }
+
+    #[test]
+    fn b112_spall_cone_and_fuse_delay_vary_by_ammo_kind() {
+        let apfsds = penetration::spall_cone_for_shell("APFSDS", 0.0);
+        let aphe = penetration::spall_cone_for_shell("APHE", 0.15);
+        assert!(aphe.half_angle_deg > apfsds.half_angle_deg);
+        assert!(aphe.fuse_delay_m > apfsds.fuse_delay_m);
+        // Sığ modül APHE fuze mesafesi öncesinde düşük/sıfır ağırlık alırken iç modül etkilenir.
+        assert_eq!(penetration::spall_cone_module_weight(aphe, 0.1, 0.1), 0.0);
+        assert!(penetration::spall_cone_module_weight(aphe, 1.1, 0.2) > 0.0);
+        // Geniş açı dışı modül (paletler) APFSDS konisi dışında kalır.
+        assert_eq!(penetration::spall_cone_module_weight(apfsds, 0.3, 1.3), 0.0);
+    }
+
+    #[test]
+    fn b112_spall_cone_flag_can_be_disabled() {
+        let sim_catalog = catalog();
+        let cfg = SimConfig {
+            spall_cone_enabled: false,
+            ..SimConfig::default()
+        };
+        let mut sim = MatchSim::new(&sim_catalog, "map-test-range", cfg).expect("sim");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim.step();
+        assert_eq!(sim.verify_replay(), Ok(1));
+    }
+
+    #[test]
+    fn b116_replay_v1_v2_roundtrip_and_resim_state_digest_matches() {
+        let sim_catalog = catalog();
+        let cfg = SimConfig {
+            seed: 4242,
+            ..SimConfig::default()
+        };
+        let mut sim1 = MatchSim::new(&sim_catalog, "map-test-range", cfg.clone()).expect("sim1");
+        sim1.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim1.spawn_vehicle("b1", "vehicle-medium-tank-m4", Team::Axis, SpawnOptions::default()).expect("b1");
+
+        let mut inputs = Vec::new();
+        for t in 0..20 {
+            let ctrl = Control {
+                throttle: if t < 10 { 1.0 } else { 0.5 },
+                steer: if t % 2 == 0 { 0.2 } else { -0.1 },
+                input_seq: Some((t + 1) as u64),
+                ..Control::default()
+            };
+            sim1.set_control("a1", ctrl.clone()).expect("ctrl");
+            inputs.push(ctrl);
+            sim1.step();
+        }
+        let archive = sim1.export_replay_archive();
+        assert_eq!(archive.version, crate::replay::REPLAY_FORMAT_VERSION);
+        let encoded = archive.encode_text();
+        let decoded = crate::replay::ReplayArchive::decode_text(&encoded).expect("decode v2");
+        assert_eq!(decoded.version, 2);
+        assert_eq!(decoded.final_digest, sim1.state_digest());
+        assert!(crate::replay::ReplayLog::from_archive(&decoded, 3600).is_ok());
+
+        // Geriye dönük v1 (version= satırı olmayan) arşiv de okunabilmeli.
+        let v1_text: String = encoded
+            .lines()
+            .filter(|l| !l.starts_with("version="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let decoded_v1 = crate::replay::ReplayArchive::decode_text(&v1_text).expect("decode v1");
+        assert_eq!(decoded_v1.version, crate::replay::LEGACY_REPLAY_FORMAT_VERSION);
+        assert_eq!(decoded_v1.entries.len(), archive.entries.len());
+
+        // Aynı tohum ve girdilerle yeniden simülasyon state_digest eşleşmesini doğrular.
+        let mut sim2 = MatchSim::new(&sim_catalog, "map-test-range", cfg).expect("sim2");
+        sim2.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        sim2.spawn_vehicle("b1", "vehicle-medium-tank-m4", Team::Axis, SpawnOptions::default()).expect("b1");
+        for ctrl in inputs {
+            sim2.set_control("a1", ctrl).expect("ctrl2");
+            sim2.step();
+        }
+        assert_eq!(sim1.state_digest(), sim2.state_digest());
+        assert_eq!(sim1.replay_head(), sim2.replay_head());
     }
 }
