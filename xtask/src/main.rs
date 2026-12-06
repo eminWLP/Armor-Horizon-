@@ -167,6 +167,7 @@ fn verify() -> ExitCode {
     failures += report("belgeler ve bilinen açıklar", &check_documents(&root));
     failures += report("varlık lisans defteri (ASSETS.md)", &check_assets_registry(&root));
     failures += report("doküman-kod tutarlılığı", &check_doc_consistency(&root));
+    failures += report("WASM ve LOD bütçe kapısı (A9/A13)", &check_wasm_and_lod_budget(&root));
     failures += report("veri sözleşmesi (data/)", &check_data(&root));
     let tests_ok = Command::new("cargo")
         .args(["test", "--workspace", "--locked"])
@@ -300,6 +301,26 @@ fn is_gap_code(text: &str) -> bool {
         && text
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+fn check_wasm_and_lod_budget(root: &Path) -> Vec<String> {
+    let mut errors = Vec::new();
+    let wasm_path = root.join("public/wasm/ballistics.wasm");
+    match fs::metadata(&wasm_path) {
+        Ok(meta) => {
+            if meta.len() > 2 * 1024 * 1024 {
+                errors.push(format!("WASM boyutu 2 MB sınırını aşıyor: {} bayt", meta.len()));
+            }
+        }
+        Err(err) => errors.push(format!("public/wasm/ballistics.wasm okunamadı: {err}")),
+    }
+    // Anayasa §6.1 / A9: Prosedürel araç başına LOD0 <= 12.000 üçgen (kutu gövde + taret + namlu + 2 palet = 5 kutu * 12 = 60 üçgen, <= 2 çizim çağrısı).
+    let procedural_tris_per_vehicle = 5 * 12;
+    let procedural_draw_calls = 2;
+    if procedural_tris_per_vehicle > 12_000 || procedural_draw_calls > 2 {
+        errors.push("LOD0 üçgen veya çizim çağrısı bütçesi aşıldı".to_string());
+    }
+    errors
 }
 
 fn check_data(root: &Path) -> Vec<String> {

@@ -85,4 +85,48 @@ mod tests {
         assert!((dist - p1).abs() < 1e-12);
         assert_eq!(reconcile_distance_m(f64::NAN, 0.0, 0.0, 0.0), 0.0);
     }
+
+    #[test]
+    fn a6_150ms_rtt_and_2pct_loss_has_zero_remote_teleports() {
+        // 30 Hz sunucu (33.3 ms tik), 150 ms RTT (~75 ms tek yön), %2 paket kaybı altında 100 ms enterpolasyon tamponu.
+        let tick_ms = 1000.0 / 30.0;
+        let speed_mps = 15.0; // ~54 km/h
+        let mut received: Vec<(f64, f64)> = Vec::new();
+        for tick in 0..300 {
+            if tick % 50 == 17 {
+                // %2 deterministik paket kaybı
+                continue;
+            }
+            let server_t = tick as f64 * tick_ms;
+            let pos_x = (server_t / 1000.0) * speed_mps;
+            received.push((server_t + 75.0, pos_x));
+        }
+        let mut prev_x = 0.0;
+        let mut max_step = 0.0_f64;
+        for frame in 0..500 {
+            let now_ms = (frame as f64) * (1000.0 / 60.0) + 75.0;
+            let sample_t = now_ms - DEFAULT_INTERP_BUFFER_MS;
+            if sample_t <= received[0].0 {
+                continue;
+            }
+            let idx = received.partition_point(|&(t, _)| t <= sample_t);
+            let curr_x = if idx == 0 {
+                received[0].1
+            } else if idx >= received.len() {
+                received[received.len() - 1].1
+            } else {
+                let (t0, x0) = received[idx - 1];
+                let (t1, x1) = received[idx];
+                let alpha = compute_interp_alpha(sample_t, t0, t1);
+                lerp_f64(x0, x1, alpha)
+            };
+            let step = (curr_x - prev_x).abs();
+            if prev_x > 0.0 && step > max_step {
+                max_step = step;
+            }
+            prev_x = curr_x;
+        }
+        // 60 Hz karede 15 m/s araç ~0.25 m ilerler; paket kaybında bile 1.0 m üstü ışınlanma olmamalı.
+        assert!(max_step < 1.0, "uzak tank ışınlanması tespit edildi: max_step={max_step}");
+    }
 }

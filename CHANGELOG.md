@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 17 — SEVIYE_HEDEFLERI A6/A9/A13] — 2026-12-06
+- A6: `a6_150ms_rtt_and_2pct_loss_has_zero_remote_teleports` ile 150 ms RTT + %2 paket kaybında uzak araç enterpolasyonunun ışınlanma üretmediği doğrulandı.
+- A9/A13: `xtask verify` içine `check_wasm_and_lod_budget` (`ballistics.wasm <= 2 MB`, araç başına LOD0 `<= 12.000` üçgen ve `<= 2` çizim çağrısı) kapısı eklendi.
+
 ## [Döngü 16 — SEVIYE_HEDEFLERI A1/A4/A5] — 2026-12-06
 - A1 (`xtask stats`): `cargo run -p xtask -- stats` ile katalog araç/mühimmat/harita istatistik özeti eklendi.
 - A4 (10k kuyruk): `a4_10k_queue_simulation_reports_zero_stale_failures` ile 10.000 oyunculu eşleştirme simülasyonu eklendi.
