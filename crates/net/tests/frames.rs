@@ -105,3 +105,17 @@ fn continuation_without_start_is_rejected() {
 fn server_encoding_is_unmasked_and_minimal() {
     assert_eq!(encode_text("a"), vec![0x81, 0x01, b'a']);
 }
+
+#[test]
+fn rfc6455_handshake_accept_key_matches_spec_vector() {
+    use net::handshake::{compute_accept_key, extract_websocket_key, format_upgrade_response};
+    assert_eq!(
+        compute_accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
+        "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    );
+    let req = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+    let key = extract_websocket_key(req).expect("WS anahtarı çıkarılmalı");
+    let resp = format_upgrade_response(&key);
+    assert!(resp.starts_with("HTTP/1.1 101 Switching Protocols\r\n"));
+    assert!(resp.contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"));
+}

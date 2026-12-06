@@ -1,7 +1,9 @@
-//! RFC 6455 çerçeve katmanı: çerçeve ayrıştırma ve kodlama. El sıkışma sunucu crate'indedir.
+//! RFC 6455 çerçeve ve el sıkışma katmanı: ayrıştırma, kodlama ve HTTP Upgrade el sıkışması.
 //! Bellek sınırı: tampon en fazla bir başlık (14 bayt) ve azami yük boyutu kadar büyür.
 //! Azami boyut başlıkta, veri okunmadan denetlenir (AUDIT: sınırsız tampon).
 #![deny(unsafe_code)]
+
+pub mod handshake;
 
 /// Bağlantı başına sınırlar (bayt).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
