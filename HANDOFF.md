@@ -9,7 +9,8 @@
 3. **ADR-001:** Node/Wasm (`float64`) ve Godot (`float32`) arası `<= %0.1` tolerans politikası.
 
 ## Doğrulama Kanıtları
-- `cargo test`: **6 / 6** Rust testi geçti (`ballistics_core` → `src/core/ballistics.wasm`, De Marre, Lanz-Odermatt, birleşik deliş & sürükleme entegrasyonu, sekme/şarapnel/AABB/PVS LoS geometrisi, 100.000 atış NaN=0).
+- `cargo test`: **7 / 7** Rust testi (`ballistics_core` → `src/core/ballistics.wasm`: De Marre, Lanz-Odermatt, TDOA üçgenleme, BR/Çağ eşleştirici, modül/mürettebat hasar çarpanları, sekme/şarapnel/AABB/PVS LoS geometrisi, 100.000 atış NaN=0) + **1 / 1** `rust/armor_server` yerel Rust HTTP/balistik sunucu testi geçti.
+- `npm run ai:audit`: Otonom yapay zekâ doğrulama hattı (`tools/ai_dev_loop.mjs`) ile **12 / 12** çok dilli kapı tek komutta doğrulandı.
 - `npm run check` + `node --check public/game.js`: Başarılı (tüm Node çekirdek/test/araç dosyaları ve `public/game.js` sözdizimi temiz).
 - `npm run validate`: **10 araç, 10 mühimmat, 3 harita** doğrulandı (`0` doğma LoS ihlali).
 - `npm run replay:verify`: Bit-birebir SHA-256 tekrar zinciri doğrulandı (`b42c4558dc39ba90...`).
