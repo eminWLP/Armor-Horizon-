@@ -5,8 +5,9 @@
 - Faz 2 (`crates/net` + `crates/sim/src/ai.rs` + `crates/server`):
   - `crates/net/src/handshake.rs`: sıfır dış bağımlılıklı RFC 6455 SHA-1 + Base64 WebSocket el sıkışması (RFC test vektörüyle doğrulandı).
   - `crates/sim/src/ai.rs`: taktik bot yapay zekâsı (öngörülü nişan, elmas açı, engel kaçınma, kurtarma).
-  - `crates/sim`: Hard-Kill APS (`try_aps_intercept`), Koaksiyel MG (`coax_fire` / `Event::CoaxFire`), `STAB_2AXIS` hareket halindeki namlu salınımı, duman perdesi (`SmokeCloud` PVS LoS kesmesi), dinamik hava durumu (`WeatherPreset`), yangın/FPE ve takım içi pingler eklendi.
-  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping`, `/api/replay`, IP bağlantı sınırı, gerçek TCP soket E2E testi).
+  - `crates/sim`: Hard-Kill APS (`try_aps_intercept`), Koaksiyel MG (`coax_fire` / `Event::CoaxFire`), `STAB_2AXIS` hareket halindeki namlu salınımı, duman perdesi (`SmokeCloud` PVS LoS kesmesi), dinamik hava durumu (`WeatherPreset`), yangın/FPE, takım içi pingler, `105mm+` `CounterBatteryEntry` (CEP `250m -> 60m -> 15m`), SPG İleri Gözetleyici (`FoPing`), 2 aşamalı Ammo Cook-Off (`cook_off_timer = 1.2s`), `ReconDrone` (`120 m` PVS görüş + LWR uyarısı) ve 16v16 (32 araç) 300-tik fuzz testi (`qa_fuzz_16v16.rs`) eklendi.
+  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping`, `/api/replay`, `/api/federation`, `POST /api/reset`, WS `set_weather`, IP bağlantı sınırı, gerçek TCP soket + PVS hava durumu E2E testleri).
+  - `src/core/ballistics.wasm`: `crates/ballistics` üzerinden `wasm32-unknown-unknown` ile yeniden üretildi.
 - Balistik: typed API ve eski wasm sözleşmesi (`ffi.rs`). Kalibrasyon kapıları (KwK43, KwK36, M61, DM53) ve NaN taraması geçiyor.
 - Veri: schemaVersion 2.0 modelleri, yükleyici, doğrulayıcı. Depodaki veri, bilinen açıklar dışında kurallara uyuyor (LoS kuralı legacy ile birebir).
 - Ağ çerçevesi: RFC 6455 ayrıştırıcı; başlıkta bellek sınırı, maskesiz ve rezerv bit reddi.
@@ -45,11 +46,11 @@
 4. Faz 3 ve Faz 4 (yalnızca ilgili RFC onaylanınca).
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
-- `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, veri: 5 bilinen açık hariç hata yok, `cargo test --workspace --locked`).
-- Rust testleri: **58 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 1 E2E, `sim` 12 birim + 2 ai + 3 combat_systems + 3 deterministik + 2 çevre/duman + 6 eşleştirici, `xtask` 1).
-- Legacy Node: `npm run check` çıkış 0; `node --check public/game.js` çıkış 0; `npm test` **45/45**.
-- Godot 4.7 (`godot_console.exe --headless`): `main.gd` ve `server.gd` `--check-only` temiz; `tests/godot/test_server_security.gd` **`PASSED (12/12)`**.
-- Çalıştırılamadı / yapılmadı: `wasm32-unknown-unknown` ile `src/core/ballistics.wasm` yeniden üretimi.
+- `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, veri: 6 bilinen açık satırı hariç hata yok, `cargo test --workspace --locked`).
+- Rust testleri: **64 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 2 E2E, `sim` 12 birim + 2 ai + 2 artillery_and_cookoff + 3 combat_systems + 3 deterministik + 2 çevre/duman + 6 eşleştirici + 2 qa_fuzz_16v16, `xtask` 1).
+- Wasm: `cargo build -p ballistics --release --target wasm32-unknown-unknown` ile `src/core/ballistics.wasm` güncellendi.
+- Legacy Node: `npm run check` çıkış 0; `npm test` **45/45**.
+- Godot 4.7 (`godot_console.exe --headless`): `tests/godot/test_server_security.gd` **`PASSED (12/12)`**.
 
 ## Önemli sınır (dürüst durum)
 Yukarıdaki "düzeltilen bulgular" Rust karşılığında düzeltilmiş ve testle korunuyor. **Legacy JS sunucusu (`src/`) ve Godot kodu bu düzeltmeleri henüz taşımıyor**; oyun hâlâ eski sunucuyla çalışır. Yeni sunucu (Faz 2) protokol uyumluluğu kapısını geçene kadar bu bulgular üretimde açıktır.
