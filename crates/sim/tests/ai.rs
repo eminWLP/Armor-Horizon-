@@ -57,3 +57,56 @@ fn bot_requests_recovery_when_critical_disabled() {
     let ctrl = sim::ai::compute_bot_control(&crit_bot, &[], &[], &[], 619.0);
     assert!(ctrl.recover, "kritik felçte bot kurtarma başlatmalı");
 }
+
+#[test]
+fn bot_deploys_smoke_on_lwr_warning() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita kurulmalı");
+    sim.spawn_vehicle(
+        "bot-lwr",
+        "vehicle-medium-tank-m4",
+        Team::Allies,
+        SpawnOptions { is_bot: true, ..Default::default() },
+    )
+    .expect("bot doğmalı");
+    let mut bot_state = sim.vehicle("bot-lwr").expect("bot bulunmalı").clone();
+    bot_state.lwr_warning = true;
+    let ctrl = sim::ai::compute_bot_control(&bot_state, &[], &[], &[], 619.0);
+    assert!(ctrl.smoke, "LWR uyarısında bot sis perdesi atmalı");
+}
+
+#[test]
+fn recon_bot_launches_drone_when_enemy_occluded() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita kurulmalı");
+    sim.spawn_vehicle(
+        "bot-recon",
+        "vehicle-mbt-m1a2-abrams",
+        Team::Allies,
+        SpawnOptions { is_bot: true, ..Default::default() },
+    )
+    .expect("recon bot doğmalı");
+    sim.spawn_vehicle(
+        "enemy-hidden",
+        "vehicle-heavy-tank-tiger",
+        Team::Axis,
+        SpawnOptions::default(),
+    )
+    .expect("düşman doğmalı");
+
+    let bot_state = sim.vehicle("bot-recon").expect("bot bulunmalı").clone();
+    let enemy_state = sim.vehicle("enemy-hidden").expect("düşman bulunmalı").clone();
+    // Düşmanla bot arasına kalın engel koyarak görüş hattını kes
+    let wall = content::Obstacle {
+        id: "wall-1".to_string(),
+        kind: "rock".to_string(),
+        position: content::Point3 {
+            x: (bot_state.position.x + enemy_state.position.x) * 0.5,
+            y: 0.0,
+            z: (bot_state.position.z + enemy_state.position.z) * 0.5,
+        },
+        size: content::Point3 { x: 40.0, y: 12.0, z: 40.0 },
+    };
+    let ctrl = sim::ai::compute_bot_control(&bot_state, &[&enemy_state], &[], &[wall], 1500.0);
+    assert!(ctrl.launch_drone, "görüş kesildiğinde termal/keşif botu İHA fırlatmalı");
+}

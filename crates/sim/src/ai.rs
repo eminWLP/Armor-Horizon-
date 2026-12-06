@@ -94,6 +94,9 @@ pub fn compute_bot_control(
                 steer = (angle_diff * 1.5).clamp(-1.0, 1.0);
             }
         }
+    } else if bot.class == "spg" && actual_dist < 220.0 {
+        // Kundağı motorlu topçu yakın temastan kaçınır
+        throttle = -0.5;
     } else {
         let to_goal_yaw = (goal.z - bot.position.z).atan2(goal.x - bot.position.x);
         let mut diff = normalize_angle(to_goal_yaw - bot.yaw);
@@ -135,7 +138,9 @@ pub fn compute_bot_control(
         aim_pitch = ((0.5 * GRAVITY * lead_dist) / (v0 * v0)).min(0.35);
 
         let yaw_err = normalize_angle(aim_yaw - bot.turret_yaw).abs();
-        if has_los && yaw_err < 0.09 && actual_dist < 320.0 && bot.reload_timer <= 0.0 {
+        let max_fire_range = if bot.class == "spg" { 520.0 } else { 320.0 };
+        let can_indirect = bot.class == "spg" && actual_dist < max_fire_range;
+        if (has_los || can_indirect) && yaw_err < 0.09 && actual_dist < max_fire_range && bot.reload_timer <= 0.0 {
             fire = true;
         }
     }
@@ -151,8 +156,19 @@ pub fn compute_bot_control(
     let repair = !has_los && (engine_broken || turret_broken);
     let recover = bot.recovery == Recovery::CriticalDisabled;
     let extinguish = bot.fire_ticks > 0 && bot.extinguisher_charges > 0;
-    let smoke = bot.smoke_charges > 0 && bot.smoke_cooldown <= 0.0 && (bot.fire_ticks > 0 || (engine_broken && has_los));
+    let smoke = bot.smoke_charges > 0
+        && bot.smoke_cooldown <= 0.0
+        && (bot.lwr_warning || bot.fire_ticks > 0 || (engine_broken && has_los));
     let coax_fire = best_target.is_some() && has_los && actual_dist < 120.0 && bot.reload_timer > 0.5;
+    let launch_drone = !has_los
+        && best_target.is_some()
+        && bot.drone_charges > 0
+        && bot.drone_cooldown <= 0.0
+        && (bot.class == "light"
+            || bot
+                .capabilities
+                .iter()
+                .any(|c| c == "RECON_DRONE" || c == "OPTICS_THERMAL" || c == "FLIR_THERMAL"));
 
     Control {
         throttle,
@@ -166,6 +182,6 @@ pub fn compute_bot_control(
         smoke,
         extinguish,
         coax_fire,
-        launch_drone: false,
+        launch_drone,
     }
 }
