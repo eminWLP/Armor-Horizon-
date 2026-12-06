@@ -258,6 +258,43 @@ test("PE §1 & §6: Armor blocked awards +15 micro-reward and Mission Kill award
   assert.ok(tiger.score >= 15);
 });
 
+test("Anayasa §4.3: Recon Drone spots enemies for PVS, triggers LWR, and is jammed by ECM", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const fulda = maps.find(m => m.id === "map-fulda-frontline") ?? maps[0];
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 101 });
+  sim.vehicleTemplates = vehicles;
+
+  const bradley = sim.spawnVehicleFromTemplate("vehicle-ifv-bradley-m3", { id: "d-a1", team: "allies", isBot: false });
+  const tiger = sim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: "d-x1", team: "axis", isBot: false });
+  // İki araç arası duvar/tepe engeli arkasında doğrudan LoS yok
+  bradley.position = { x: -240, y: 0, z: 0 };
+  tiger.position = { x: 240, y: 0, z: 0 };
+  assert.equal(sim.snapshot("allies").vehicles.some(v => v.id === "d-x1"), false);
+
+  // Keşif İHA'yı Tiger'ın 60m yakınına yerleştir
+  sim.drones.push({
+    id: "drone-test-1",
+    ownerId: "d-a1",
+    team: "allies",
+    position: { x: 195, y: 28, z: 0 },
+    yaw: 0,
+    speed: 0,
+    ttl: 20,
+    hp: 30,
+    jammed: false
+  });
+  sim.step(1 / 30);
+  assert.equal(tiger.lwrWarning, true);
+  assert.equal(sim.snapshot("allies").vehicles.some(v => v.id === "d-x1"), true);
+
+  // ECM Jammer'lı Leopard 2A6 yaklaşınca İHA karıştırılır (jammed=true)
+  const leo = sim.spawnVehicleFromTemplate("vehicle-mbt-leopard2a6", { id: "d-x2", team: "axis", isBot: false });
+  leo.position = { x: 195, y: 0, z: 10 };
+  sim.step(1 / 30);
+  assert.equal(sim.drones[0].jammed, true);
+});
+
+
 
 
 
