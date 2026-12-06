@@ -81,6 +81,27 @@ func _init() -> void:
 	assert(server.compute_ricochet_probability(76.0, 88.0, 100.0) > 0.25, "76 derecede sekme olasılığı > 0.25 olmalı")
 	assert(server.compute_ricochet_probability(76.0, 150.0, 10.0) == 0.0, "Aşırı kalibrede (7x) sekme 0 olmalı")
 
-	print("Godot headless security & ballistics tests PASSED (11/11)")
+	# 12. 60 Hz hız kapısı (move_budget_m) testi: 2 saniyede toplam kabul edilen mesafe <= 50.0 m
+	assert(server.register_peer(102, "127.0.0.2"), "İkinci eş kaydı başarılı olmalı")
+	server.peers[102]["last_time_ms"] = 1000
+	server.peers[102]["move_budget_m"] = 5.5
+	var sim_ms: int = 1000
+	var accepted_dist: float = 0.0
+	for i in range(120):
+		var dt_ms: int = 17 if (i % 3) != 0 else 16
+		sim_ms += dt_ms
+		var cur_pos: Vector3 = server.peers[102]["position"]
+		# Her mesajda 60 Hz hız sınırının hemen altında (veya sabit 0.45 m) adım dene
+		var try_pos: Vector3 = cur_pos + Vector3(0.45, 0.0, 0.0)
+		var inp := {
+			"sequence": i + 1,
+			"position": try_pos,
+			"forward": Vector3(1.0, 0.0, 0.0)
+		}
+		if server.validate_and_apply_input(102, inp, sim_ms):
+			accepted_dist = (server.peers[102]["position"] as Vector3).x
+	assert(accepted_dist <= 50.0, "60 Hz 2s toplam mesafe <= 50.0m olmalı, ölçülen=%.2f" % accepted_dist)
+
+	print("Godot headless security & ballistics tests PASSED (12/12)")
 	server.free()
 	quit(0)

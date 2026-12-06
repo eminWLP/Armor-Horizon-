@@ -86,7 +86,8 @@ func register_peer(peer_id: int, ip: String = "127.0.0.1") -> bool:
 		"position": Vector3.ZERO,
 		"forward": Vector3.FORWARD,
 		"last_input_tick": 0,
-		"last_time_ms": Time.get_ticks_msec()
+		"last_time_ms": Time.get_ticks_msec(),
+		"move_budget_m": MAX_SPEED_MPS * 0.25
 	}
 	return true
 
@@ -136,17 +137,20 @@ func validate_and_apply_input(peer_id: int, input: Dictionary, now_ms: int = -1)
 	if absf(position.x) > MAP_HALF_EXTENT or absf(position.z) > MAP_HALF_EXTENT or absf(position.y) > 50.0:
 		return false
 
-	var current_ms := now_ms if now_ms >= 0 else Time.get_ticks_msec()
-	var elapsed_sec := maxf(0.033, float(current_ms - peers[peer_id].last_time_ms) / 1000.0)
-	var max_dist := MAX_SPEED_MPS * elapsed_sec + 1.5
+	var current_ms: int = now_ms if now_ms >= 0 else Time.get_ticks_msec()
+	var elapsed_sec: float = maxf(0.0, float(current_ms - int(peers[peer_id].last_time_ms)) / 1000.0)
+	var max_budget: float = MAX_SPEED_MPS * 0.25
+	var budget: float = minf(max_budget, float(peers[peer_id].get("move_budget_m", max_budget)) + MAX_SPEED_MPS * elapsed_sec)
 	var previous_position: Vector3 = peers[peer_id].position
-	if position.distance_to(previous_position) > max_dist:
+	var step_dist: float = position.distance_to(previous_position)
+	if step_dist > budget:
 		return false
 
-	peers[peer_id].position = position
-	peers[peer_id].forward = forward.normalized()
-	peers[peer_id].last_input_tick = sequence
-	peers[peer_id].last_time_ms = current_ms
+	peers[peer_id]["position"] = position
+	peers[peer_id]["forward"] = forward.normalized()
+	peers[peer_id]["last_input_tick"] = sequence
+	peers[peer_id]["last_time_ms"] = current_ms
+	peers[peer_id]["move_budget_m"] = budget - step_dist
 	return true
 
 var submit_input_count: int = 0
