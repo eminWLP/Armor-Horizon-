@@ -24,18 +24,24 @@ const FORBIDDEN_PATTERNS: [&str; 8] = [
 const FORBIDDEN_WORDS: [&str; 4] = ["TODO", "FIXME", "stub", "mock"];
 
 /// Her zaman güncel tutulması gereken belgeler ve kapı betikleri.
-const REQUIRED_DOCS: [&str; 16] = [
+const REQUIRED_DOCS: [&str; 22] = [
     "AGENTS.md",
     "ARCHITECTURE.md",
+    "ASSETS.md",
     "HANDOFF.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
+    "deny.toml",
     "docs/MIGRATION.md",
     "docs/KNOWN_GAPS.md",
     "docs/PLAN_SONSUZ_GELISTIRME.md",
     "docs/BACKLOG.md",
+    "docs/BACKLOG_V2.md",
     "docs/ONAY_KAYITLARI.md",
     "docs/SECURITY.md",
+    "docs/OPERASYON_MODELI.md",
+    "docs/SEVIYE_HEDEFLERI.md",
+    "docs/ARASTIRMA_TUR.md",
     "rfc/ADR-002.md",
     "tests/godot/run_godot_gates.ps1",
     "tests/godot/test_rust_server_match.gd",
@@ -62,6 +68,7 @@ fn verify() -> ExitCode {
     let mut failures = 0usize;
     failures += report("kaynak kuralları (crates/)", &scan_sources(&root));
     failures += report("belgeler ve bilinen açıklar", &check_documents(&root));
+    failures += report("varlık lisans defteri (ASSETS.md)", &check_assets_registry(&root));
     failures += report("doküman-kod tutarlılığı", &check_doc_consistency(&root));
     failures += report("veri sözleşmesi (data/)", &check_data(&root));
     let tests_ok = Command::new("cargo")
@@ -301,6 +308,75 @@ fn count_cargo_list_tests(stdout: &str) -> usize {
     stdout.lines().filter(|line| line.ends_with(": test")).count()
 }
 
+fn check_assets_registry(root: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let text = match fs::read_to_string(root.join("ASSETS.md")) {
+        Ok(t) => t,
+        Err(err) => return vec![format!("ASSETS.md okunamadı: {err}")],
+    };
+    let entries = parse_assets_rows(&text);
+    let mut registered = BTreeSet::new();
+    for (path, source, license) in &entries {
+        if source.is_empty() || license.is_empty() {
+            problems.push(format!("ASSETS.md: `{path}` için kaynak veya lisans boş"));
+        }
+        registered.insert(path.as_str());
+    }
+    let mut bins = Vec::new();
+    for dir in ["public", "assets"] {
+        collect_binary_assets(&root.join(dir), &mut bins);
+    }
+    for bin in bins {
+        let rel = bin
+            .strip_prefix(root)
+            .unwrap_or(bin.as_path())
+            .display()
+            .to_string()
+            .replace('\\', "/");
+        if !registered.contains(rel.as_str()) {
+            problems.push(format!("ASSETS.md içinde kayıtlı olmayan ikili varlık: `{rel}`"));
+        }
+    }
+    problems
+}
+
+fn parse_assets_rows(text: &str) -> Vec<(String, String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if !trimmed.starts_with('|') {
+                return None;
+            }
+            let inner = trimmed.trim_start_matches('|').trim_end_matches('|');
+            let cells: Vec<&str> = inner.split('|').map(str::trim).collect();
+            if cells.len() < 3 || cells[0].is_empty() || cells[0] == "Yol" || cells[0].chars().all(|c| c == '-') {
+                return None;
+            }
+            let path = cells[0].trim_matches('`').to_string();
+            let source = cells[1].trim_matches('`').to_string();
+            let license = cells[2].trim_matches('`').to_string();
+            Some((path, source, license))
+        })
+        .collect()
+}
+
+fn collect_binary_assets(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    let exts = ["wasm", "png", "jpg", "jpeg", "ogg", "wav", "mp3", "glb", "gltf", "ttf", "otf", "woff2"];
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_binary_assets(&path, out);
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map_or(false, |e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
+        {
+            out.push(path);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,5 +403,14 @@ mod tests {
         assert!(is_checkable_repo_path("docs/BACKLOG.md"));
         assert!(!is_checkable_repo_path("crates/*/src"));
         assert!(!is_checkable_repo_path("sim::MatchSim"));
+    }
+
+    #[test]
+    fn parses_assets_rows_and_detects_missing_license() {
+        let md = "| Yol | Kaynak | Lisans | Atıf |\n|---|---|---|---|\n| `public/wasm/ballistics.wasm` | yerel | MIT | yazar |\n| `assets/a.ogg` | url |  | - |";
+        let rows = parse_assets_rows(md);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].2, "MIT");
+        assert!(rows[1].2.is_empty());
     }
 }

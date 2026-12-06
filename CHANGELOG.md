@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 1 — B-101, B-102, B-103] — 2026-12-06
+- B-101: Yerel commit'ler (`06d0799`, `b1fe2a1`) + Döngü 1 değişiklikleri uzak depoya (`origin/main`) gönderilip tüm kapılar doğrulandı.
+- B-102: `ASSETS.md` varlık lisans defteri ve `xtask verify` ikili varlık lisans kapısı (`check_assets_registry`) eklendi.
+- B-103: `deny.toml`, `.github/dependabot.yml` ve `.github/workflows/ci.yml` (`cargo-deny` + `cargo-audit` + Rust/live kapıları) eklendi.
+
 ## [Faz 1 — Güvenlik Sertleştirme] — 2026-12-06
 - S1: WebSocket el sıkışmasında `Origin` doğrulaması (`ALLOWED_ORIGINS` veya bağlanılan portla `127.0.0.1`/`localhost`; izinsiz Origin → `403`).
 - S2: `POST /api/reset` ve `/api/matchmaker/*` için `X-Armor-Client` + `Origin` CSRF koruması (`403`); `public/game.js` başlık eklendi.

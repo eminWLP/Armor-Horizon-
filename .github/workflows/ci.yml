@@ -9,22 +9,29 @@ permissions:
 
 jobs:
   rust:
-    name: Rust doğrulama kapısı
+    name: Rust doğrulama ve canlı sunucu kapısı
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo run -p xtask -- verify
-
-  legacy-node:
-    name: Legacy Node (geçiş tamamlanana kadar)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts
+      - run: cargo run -p xtask -- verify
+      - run: cargo test --workspace --locked
       - run: npm run check
-      - run: npm test
+      - run: node tools/verify_live_rust_server.mjs
+
+  security:
+    name: Bağımlılık ve lisans denetimi (cargo-deny + cargo-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: check advisories licenses bans sources
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
