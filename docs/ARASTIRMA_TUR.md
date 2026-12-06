@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-06 (Döngü 5 güncellemesi) · Baz: `main` (`ce2ceeb`+)
+Tarih: 2026-12-06 (Döngü 10 güncellemesi) · Baz: `main` (`4672ef8`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları ve depo taraması (anahtar kelime ve dosya varlığı).
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -10,8 +10,8 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | # | Sistem | Genre'de ne var | Armor Horizon durumu (kanıt) | Öncelik |
 |---|---|---|---|---|
 | 1 | Zırh–deliş–şarapnel zinciri | Zırh delinince içerideki modüller sırayla kontrol edilir; delme gücü tükenince durur (WT) | Var: De Marre, Lanz-Odermatt, sekme, şarapnel oranı (`crates/ballistics`) | Bakım |
-| 2 | Şarapnel konisi | Kinetik mermiler koni içinde mürettebat ve modülü hasarlar (WT: 76 mm örneği) | Yok (yalnızca şarapnel oranı var) | P1 |
-| 3 | Fuze mesafesi ve HE küre hasarı | Fuze 0,5–1,5 m; küre içindeki modül ve mürettebat hasar alır (WT) | Kısmi: HE sıçraması basit, fuze mesafesi yok | P1 |
+| 2 | Şarapnel konisi | Kinetik mermiler koni içinde mürettebat ve modülü hasarlar (WT: 76 mm örneği) | Var: `B-112` (`SpallConeProfile`, `spall_cone_for_shell`, `spall_cone_module_weight`) | Bakım |
+| 3 | Fuze mesafesi ve HE küre hasarı | Fuze 0,5–1,5 m; küre içindeki modül ve mürettebat hasar alır (WT) | Var: `B-112` (`fuse_delay_m`, `fuse_delay_m_override`) + HE sıçraması | Bakım |
 | 4 | Modül hasarı | Motor, şanzıman, namlu, mühimmat rafı; mühimmat rafı imhası ciddi sonuç (WT) | Var: modül sistemi, cook-off (`d2cd6a5`) | Bakım |
 | 5 | Bireysel mürettebat | Her mürettebat ayrı birim (WT) | Var: sürücü, nişancı, yükleyici, komutan | Bakım |
 | 6 | Mürettebat otomatik iyileşmesi | Hasarsız süre sonunda minimum işlevsel seviyeye dönüş (WT yol haritası) | Var: `B-108` (`CREW_HEAL_DELAY_S = 45.0`, `crew_heal_enabled`) | Bakım |
@@ -29,11 +29,11 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 18 | Bölge yakalama | Yeniden yükleme, oyuncu hareket etmeyince başlar (WT) | Var: bölge ve bilet; yeniden yükleme kuralı yok | P3 |
 | 19 | Mürettebat becerileri ve eğitim | Beceri ve perk; mürettebat araçlar arası taşınabilir (WoT) | Yok | P2 |
 | 20 | Yalnızca kazanımla ilerleme | Ücretli hızlandırma genre'de yaygın (WoT); biz ücretsiz kalacağız | Yok | P2 |
-| 21 | Replay ve sürümleme | Format değişince eski replay'ler oynatılamaz (WoT 7.2) | Kısmi: `/api/replay` var, sürümleme yok | P1 |
+| 21 | Replay ve sürümleme | Format değişince eski replay'ler oynatılamaz (WoT 7.2) | Var: `B-116` (`REPLAY_FORMAT_VERSION = 2`, v1/v2 `ReplayArchive`, yeniden simülasyon `state_digest`) | Bakım |
 | 22 | Liderlik ve istatistik | Genre standardı | Var: `GET /api/leaderboard` (`a01a88e`) | Bakım |
 | 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Yok | P2 |
-| 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: taktik bot (`c9e97d3`) | P1 (navigasyon) |
-| 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Yok (`pathfind`, `astar`, `navmesh` araması boş) | P1 |
+| 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: `B-122` (`QueueMode::Training` dolgu, `Public` kapalı) + taktik bot (`crates/sim/src/ai.rs`) | Bakım |
+| 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Var: `B-121` (`grid_astar_next_waypoint`, `BotRole::Recon \| Flank \| Support`) | Bakım |
 | 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`) | Bakım |
 | 27 | Enterpolasyon | Gambetta, Bölüm III | Var: `B-105` (WASM `100 ms` tampon) | Bakım |
 | 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
@@ -41,9 +41,9 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
 | 31 | Ses | Genre standardı | Kısmi: tek `AudioContext` (`public/game.js`); isabet türüne göre ses bulunamadı | P1 |
 | 32 | HUD | Genre standardı | Kısmi: temel HUD; modül hasar şeması bulunamadı | P1 |
-| 33 | Erişilebilirlik | Anayasa §7 | Kısmi: renk körü geçişi var (`body.colorblind`); `aria` niteliği bulunamadı | P1 |
-| 34 | Yerelleştirme | Genre standardı | Yok | P1 |
-| 35 | Moderasyon | Topluluk gereği | Yok | P1 |
+| 33 | Erişilebilirlik | Anayasa §7 | Var: `B-115` (`aria-label`, `role`, `tabindex`, `prefers-reduced-motion`, `.font-large`) | Bakım |
+| 34 | Yerelleştirme | Genre standardı | Var: `B-114` (`crates/content/src/i18n.rs`, `public/i18n.js`, TR/EN %100 kapsam) | Bakım |
+| 35 | Moderasyon | Topluluk gereği | Var: `B-117` (`/api/moderation/mute`, `/api/moderation/report`, `/api/moderation/audit`) | Bakım |
 | 36 | Kalite kapıları | Güvenlik ve sürdürülebilirlik | Var: `B-103` (`ci.yml`, `deny.toml`, `dependabot.yml`, `xtask verify/bench`) | Bakım |
 | 37 | Varlık lisans defteri | Hukuk | Var: `B-102` (`ASSETS.md` + `xtask` kapısı) | Bakım |
 

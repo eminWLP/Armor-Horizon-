@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 10 — B-139, B-140, B-142 + Tam Denetim] — 2026-12-06
+- B-139: `CONTRIBUTING.md` ve `docs/PLAYER_GUIDE.md` (TR/EN oyuncu kılavuzu) eklendi.
+- B-140: `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1, CC BY 4.0) eklendi.
+- B-142: `docs/ARASTIRMA_TUR.md` 10. döngü kanıtlarıyla güncellendi; 10 döngü tam denetimi tamamlandı.
+
 ## [Döngü 9 — B-122, B-123, B-124, B-125] — 2026-12-06
 - B-122: `QueueMode` (`Public`/`Training`) ve `fill_empty_slots_with_bots` (yalnızca antrenman modunda açık) eklendi.
 - B-123, B-124, B-125: `.github/workflows/qa-nightly.yml` (`cargo-llvm-cov` `sim`/`ballistics` ≥ %80, `cargo-mutants` haftalık rapor, `ARMOR_FUZZ_ITERS=1000000` HTTP/WS fuzz) eklendi.

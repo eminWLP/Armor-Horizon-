@@ -58,6 +58,24 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 10 Raporu ve 10-Döngü Tam Denetim Özeti (`B-139`, `B-140`, `B-142`)
+- **Tarih:** 2026-12-06 · **Baz commit:** `4672ef8`
+- **Tamamlanan ID'ler:** `B-139`, `B-140`, `B-142`
+- **Kapılar (10. Döngü Tam Denetimi):**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (105 test, 0 uyarı, `ASSETS.md` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `105 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+  - `cargo run --release -p xtask -- bench` → `{"avgTickMs":1.046313,"deltaSnapshotBytes":47892,"fullSnapshotBytes":48478,"maxTickMs":1.7306,"ticks":100,"vehicles":32,"wasmBytes":27986}`
+- **10-Döngü Özet Doğrulaması:**
+  - `Faz 0..1` + `Döngü 1..10`: P0 tamamen kapandı (`B-101..B-110`), P1 (`B-111..B-112`, `B-114..B-118`, `B-120..B-126`, `B-142`) ve P2 (`B-139`, `B-140`) teslim edildi; test sayısı `78`'den `105`'e yükseldi (`0` başarısız, `0` `#[ignore]`).
+  - Belge doğruluğu: `xtask verify` tüm belge bağlantılarını, `ASSETS.md` lisanslarını ve `HANDOFF.md` test sayısını (`105`) doğruladı; `docs/KNOWN_GAPS.md` = `0` bilinen açık.
+- **Değişen dosyalar:** `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `docs/PLAYER_GUIDE.md`, `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Bloke işler:** Yok (`B-113` CC0 harici ses varlıkları, `B-119` SQLite, `B-127` istemci FPS profili, `B-129..B-138` sonraki döngülere kaldı).
+- **Varsayılan uygulanan kararlar:** `docs/ONAY_KAYITLARI.md` güncel (`B-104`, `B-107..B-112`, `B-122`, `RFC-2026-003..007`).
+- **Sonraki üç iş:** `B-131` (kazanımla ilerleme: kredi/XP), `B-133` (ventilasyon paneli), `B-134` (kamuflaj tespit çarpanı).
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 9 Raporu (`B-122`, `B-123`, `B-124`, `B-125`)
 - **Tarih:** 2026-12-06 · **Baz commit:** `9f43330`
 - **Tamamlanan ID'ler:** `B-122`, `B-123`, `B-124`, `B-125`
