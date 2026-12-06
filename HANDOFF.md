@@ -5,7 +5,8 @@
 - Faz 2 (`crates/net` + `crates/sim/src/ai.rs` + `crates/server`):
   - `crates/net/src/handshake.rs`: sıfır dış bağımlılıklı RFC 6455 SHA-1 + Base64 WebSocket el sıkışması (RFC test vektörüyle doğrulandı).
   - `crates/sim/src/ai.rs`: taktik bot yapay zekâsı (öngörülü nişan, elmas açı, engel kaçınma, kurtarma).
-  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, IP bağlantı sınırı, gerçek TCP soket E2E testi).
+  - `crates/sim`: duman perdesi (`SmokeCloud` PVS LoS kesmesi), dinamik hava durumu (`WeatherPreset`: `Clear`, `WindyGusts`, `HeavyFog`, `Sandstorm`, `NightCombat`), yangın/FPE (`fire_ticks`, `extinguisher_charges`) ve takım içi pingler eklendi.
+  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping`, `/api/replay`, IP bağlantı sınırı, gerçek TCP soket E2E testi).
 - Balistik: typed API ve eski wasm sözleşmesi (`ffi.rs`). Kalibrasyon kapıları (KwK43, KwK36, M61, DM53) ve NaN taraması geçiyor.
 - Veri: schemaVersion 2.0 modelleri, yükleyici, doğrulayıcı. Depodaki veri, bilinen açıklar dışında kurallara uyuyor (LoS kuralı legacy ile birebir).
 - Ağ çerçevesi: RFC 6455 ayrıştırıcı; başlıkta bellek sınırı, maskesiz ve rezerv bit reddi.
@@ -45,7 +46,7 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, veri: 5 bilinen açık hariç hata yok, `cargo test --workspace --locked`).
-- Rust testleri: **53 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 1 E2E, `sim` 12 birim + 2 ai + 3 deterministik + 6 eşleştirici, `xtask` 1).
+- Rust testleri: **55 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 1 E2E, `sim` 12 birim + 2 ai + 3 deterministik + 2 çevre/duman + 6 eşleştirici, `xtask` 1).
 - Legacy Node: `npm run check` çıkış 0; `node --check public/game.js` çıkış 0; `npm test` **45/45**.
 - Godot 4.7 (`godot_console.exe --headless`): `main.gd` ve `server.gd` `--check-only` temiz; `tests/godot/test_server_security.gd` **`PASSED (12/12)`**.
 - Çalıştırılamadı / yapılmadı: `wasm32-unknown-unknown` ile `src/core/ballistics.wasm` yeniden üretimi.

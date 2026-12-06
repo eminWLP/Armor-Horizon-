@@ -150,6 +150,8 @@ pub fn compute_bot_control(
         .map_or(false, |m| m.state == DamageState::Destroyed);
     let repair = !has_los && (engine_broken || turret_broken);
     let recover = bot.recovery == Recovery::CriticalDisabled;
+    let extinguish = bot.fire_ticks > 0 && bot.extinguisher_charges > 0;
+    let smoke = bot.smoke_charges > 0 && bot.smoke_cooldown <= 0.0 && (bot.fire_ticks > 0 || (engine_broken && has_los));
 
     Control {
         throttle,
@@ -160,5 +162,7 @@ pub fn compute_bot_control(
         ammo_index: None,
         repair,
         recover,
+        smoke,
+        extinguish,
     }
 }

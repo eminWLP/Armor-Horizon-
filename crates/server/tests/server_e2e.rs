@@ -92,11 +92,21 @@ fn http_health_and_websocket_join_control_pvs_e2e() {
     assert!(initial_state.contains("\"type\":\"state\""), "state beklenir");
     assert!(initial_state.contains("ammoCounts"), "kendi takım mühimmatı görünmeli");
 
-    let ctrl = r#"{"type":"control","throttle":1.0,"steer":0.0,"fire":true}"#;
+    let ctrl = r#"{"type":"control","throttle":1.0,"steer":0.0,"fire":true,"smoke":true}"#;
     ws.write_all(&encode_frame(true, 0x1, ctrl.as_bytes(), Some([5, 6, 7, 8])))
         .expect("control yazılmalı");
     let next_state = read_server_ws_text(&mut ws);
     assert!(next_state.contains("\"type\":\"state\""));
+
+    // 3. /api/replay doğrulaması
+    {
+        let mut rep = TcpStream::connect(addr).expect("replay bağlantısı kurulmalı");
+        rep.write_all(b"GET /api/replay HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("replay isteği yazılmalı");
+        let mut raw = String::new();
+        let _ = rep.read_to_string(&mut raw);
+        assert!(raw.contains("\"ok\":true"), "replay doğrulaması geçmeli: {raw}");
+    }
 
     stop.store(true, Ordering::Relaxed);
 }

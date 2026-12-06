@@ -41,6 +41,9 @@ pub struct VehicleView {
     pub gun_pitch: f64,
     pub speed: f64,
     pub reload_timer: f64,
+    pub fire_ticks: u32,
+    pub extinguisher_charges: u32,
+    pub smoke_charges: u32,
     pub br_tenths: Option<i32>,
     pub modules: BTreeMap<String, ModuleStatus>,
     /// Yalnızca kendi takımında dolu; düşman mühimmat sayısı gizlidir.
@@ -73,6 +76,26 @@ pub struct CapturePointView {
     pub owner: Option<Team>,
 }
 
+/// Duman perdesi görünümü.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SmokeCloudView {
+    pub id: String,
+    pub position: Pos,
+    pub radius: f64,
+    pub ttl: f64,
+}
+
+/// Hava durumu görünümü.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeatherView {
+    pub preset: String,
+    pub wind_speed_mps: f64,
+    pub wind_bearing_deg: f64,
+    pub visibility_m: f64,
+    pub fog_density: f64,
+}
+
 /// Bilet durumu.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TicketsView {
@@ -90,6 +113,8 @@ pub struct Snapshot {
     pub finished: bool,
     pub winner: Option<Team>,
     pub tickets: TicketsView,
+    pub weather: WeatherView,
+    pub smoke_clouds: Vec<SmokeCloudView>,
     pub capture_points: Vec<CapturePointView>,
     pub vehicles: Vec<VehicleView>,
     pub projectiles: Vec<ProjectileView>,

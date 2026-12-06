@@ -104,6 +104,22 @@ pub enum Event {
         capture_point_id: String,
         owner: Team,
     },
+    SmokeDeployed {
+        tick: u64,
+        vehicle_id: String,
+        position: Pos,
+    },
+    Extinguished {
+        tick: u64,
+        vehicle_id: String,
+    },
+    Ping {
+        tick: u64,
+        author_id: String,
+        team: Team,
+        kind: String,
+        position: Pos,
+    },
     MatchEnd {
         tick: u64,
         winner: Option<Team>,

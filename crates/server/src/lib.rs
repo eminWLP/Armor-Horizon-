@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ballistics::geometry::Vec3;
 use content::{Catalog, Team};
 use net::handshake::{extract_websocket_key, format_upgrade_response, MAX_UPGRADE_HEADER_BYTES};
 use net::{encode_text, Event as NetEvent, FrameDecoder, Limits};
@@ -48,11 +49,24 @@ pub enum ClientMessage {
         ammo_index: Option<usize>,
         repair: Option<bool>,
         recover: Option<bool>,
+        smoke: Option<bool>,
+        extinguish: Option<bool>,
+    },
+    Ping {
+        position: Option<PingPos>,
+        kind: Option<String>,
     },
     Radio {
         text: Option<String>,
     },
     Reset,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PingPos {
+    pub x: f64,
+    pub y: Option<f64>,
+    pub z: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -230,6 +244,20 @@ fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
 
+    if path == "/api/replay" {
+        if let Ok(guard) = state.lock() {
+            let verified = guard.sim.verify_replay();
+            let json = format!(
+                "{{\"tick\":{},\"ok\":{},\"verifiedEntries\":{}}}",
+                guard.sim.tick(),
+                verified.is_ok(),
+                verified.unwrap_or(0)
+            );
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
     if path == "/api/catalog" {
         if let Ok(guard) = state.lock() {
             let vehicles: Vec<_> = guard.catalog.vehicles.values().collect();
@@ -351,6 +379,8 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             ammo_index,
             repair,
             recover,
+            smoke,
+            extinguish,
         } => {
             if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
                 let ctrl = Control {
@@ -362,8 +392,19 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
                     ammo_index,
                     repair: repair.unwrap_or(false),
                     recover: recover.unwrap_or(false),
+                    smoke: smoke.unwrap_or(false),
+                    extinguish: extinguish.unwrap_or(false),
                 };
                 let _ = guard.sim.set_control(&pid, ctrl);
+            }
+        }
+        ClientMessage::Ping { position, kind } => {
+            if let Some(pid) = guard.clients.get(&client_id).and_then(|c| c.player_id.clone()) {
+                if let Some(pos) = position {
+                    let vec = Vec3::new(pos.x, pos.y.unwrap_or(0.0), pos.z);
+                    let k = kind.unwrap_or_else(|| "waypoint".to_string());
+                    guard.sim.add_ping(&pid, &k, vec);
+                }
             }
         }
         ClientMessage::Radio { text } => {

@@ -15,7 +15,10 @@ use serde::Serialize;
 use crate::event::{DamageState, Event, ModuleDelta};
 use crate::matchmaker::br_to_tenths;
 use crate::replay::{self, Hash, ReplayLog};
-use crate::snapshot::{CapturePointView, ModuleStatus, ProjectileView, Snapshot, TicketsView, VehicleView, Viewer};
+use crate::snapshot::{
+    CapturePointView, ModuleStatus, ProjectileView, SmokeCloudView, Snapshot, TicketsView, VehicleView, Viewer,
+    WeatherView,
+};
 use crate::Lcg;
 
 /// Harita sınırından içeride tutulan hull payı (m).
@@ -135,6 +138,8 @@ pub struct Control {
     pub ammo_index: Option<usize>,
     pub repair: bool,
     pub recover: bool,
+    pub smoke: bool,
+    pub extinguish: bool,
 }
 
 impl Control {
@@ -148,6 +153,8 @@ impl Control {
             ammo_index: self.ammo_index,
             repair: self.repair,
             recover: self.recover,
+            smoke: self.smoke,
+            extinguish: self.extinguish,
         }
     }
 }
@@ -258,6 +265,10 @@ pub struct VehicleState {
     pub afk_anchor: Vec3,
     pub hull_down_ticks: u32,
     pub repair_progress: f64,
+    pub smoke_charges: u32,
+    pub smoke_cooldown: f64,
+    pub fire_ticks: u32,
+    pub extinguisher_charges: u32,
     pub kills: u32,
     pub deaths: u32,
     pub score: i64,
@@ -323,6 +334,10 @@ impl VehicleState {
             afk_anchor: position,
             hull_down_ticks: 0,
             repair_progress: 0.0,
+            smoke_charges: 2,
+            smoke_cooldown: 0.0,
+            fire_ticks: 0,
+            extinguisher_charges: 2,
             kills: 0,
             deaths: 0,
             score: 0,
@@ -388,6 +403,81 @@ struct Modifiers {
     drive_locked: bool,
 }
 
+/// Duman perdesi çalışma zamanı durumu.
+#[derive(Clone, Debug)]
+pub struct SmokeCloud {
+    pub id: String,
+    pub position: Vec3,
+    pub radius: f64,
+    pub ttl: f64,
+}
+
+/// Dinamik hava durumu ön ayarları.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WeatherPreset {
+    Clear,
+    WindyGusts,
+    HeavyFog,
+    Sandstorm,
+    NightCombat,
+}
+
+#[derive(Clone, Debug)]
+struct WeatherState {
+    preset: &'static str,
+    wind_speed_mps: f64,
+    wind_bearing_deg: f64,
+    visibility_m: f64,
+    fog_density: f64,
+}
+
+impl WeatherState {
+    fn from_preset(p: WeatherPreset) -> Self {
+        match p {
+            WeatherPreset::Clear => WeatherState {
+                preset: "clear",
+                wind_speed_mps: 2.0,
+                wind_bearing_deg: 45.0,
+                visibility_m: DEFAULT_VISIBILITY_M,
+                fog_density: 0.0022,
+            },
+            WeatherPreset::WindyGusts => WeatherState {
+                preset: "windy_gusts",
+                wind_speed_mps: 14.0,
+                wind_bearing_deg: 115.0,
+                visibility_m: 1200.0,
+                fog_density: 0.0032,
+            },
+            WeatherPreset::HeavyFog => WeatherState {
+                preset: "heavy_fog",
+                wind_speed_mps: 4.5,
+                wind_bearing_deg: 210.0,
+                visibility_m: 260.0,
+                fog_density: 0.0085,
+            },
+            WeatherPreset::Sandstorm => WeatherState {
+                preset: "sandstorm",
+                wind_speed_mps: 18.0,
+                wind_bearing_deg: 95.0,
+                visibility_m: 340.0,
+                fog_density: 0.0072,
+            },
+            WeatherPreset::NightCombat => WeatherState {
+                preset: "night_combat",
+                wind_speed_mps: 3.0,
+                wind_bearing_deg: 180.0,
+                visibility_m: 310.0,
+                fog_density: 0.0065,
+            },
+        }
+    }
+
+    fn wind_vec(&self) -> Vec3 {
+        let rad = self.wind_bearing_deg.to_radians();
+        Vec3::new(rad.cos() * self.wind_speed_mps, 0.0, rad.sin() * self.wind_speed_mps)
+    }
+}
+
 /// Yetkili maç durumu.
 #[derive(Debug)]
 pub struct MatchSim {
@@ -398,6 +488,9 @@ pub struct MatchSim {
     match_time: f64,
     rng: Lcg,
     wind: Vec3,
+    weather: WeatherState,
+    smoke_clouds: Vec<SmokeCloud>,
+    next_smoke_id: u64,
     map: MapDef,
     templates: BTreeMap<String, Vehicle>,
     ammo: BTreeMap<String, Ammunition>,
@@ -451,6 +544,9 @@ impl MatchSim {
             match_time: 0.0,
             rng: Lcg::new(config.seed),
             wind: config.wind,
+            weather: WeatherState::from_preset(WeatherPreset::Clear),
+            smoke_clouds: Vec::new(),
+            next_smoke_id: 1,
             map,
             templates: catalog.vehicles.clone(),
             ammo: catalog.ammunition.clone(),
@@ -564,6 +660,23 @@ impl MatchSim {
                 allies: self.tickets_of(Team::Allies),
                 axis: self.tickets_of(Team::Axis),
             },
+            weather: WeatherView {
+                preset: self.weather.preset.to_string(),
+                wind_speed_mps: self.weather.wind_speed_mps,
+                wind_bearing_deg: self.weather.wind_bearing_deg,
+                visibility_m: self.weather.visibility_m,
+                fog_density: self.weather.fog_density,
+            },
+            smoke_clouds: self
+                .smoke_clouds
+                .iter()
+                .map(|s| SmokeCloudView {
+                    id: s.id.clone(),
+                    position: s.position.into(),
+                    radius: s.radius,
+                    ttl: s.ttl,
+                })
+                .collect(),
             capture_points,
             vehicles,
             projectiles,
@@ -578,6 +691,7 @@ impl MatchSim {
         self.match_time = 0.0;
         self.rng = Lcg::new(self.seed);
         self.projectiles.clear();
+        self.smoke_clouds.clear();
         self.controls.clear();
         self.recent_events.clear();
         self.outcome = Outcome::Active;
@@ -683,6 +797,27 @@ impl MatchSim {
         self.tickets.get(&team).copied().unwrap_or(0.0)
     }
 
+    pub fn set_weather(&mut self, preset: WeatherPreset) {
+        self.weather = WeatherState::from_preset(preset);
+        self.wind = self.weather.wind_vec();
+    }
+
+    /// Takım içi bağlamsal ping olayı ekler.
+    pub fn add_ping(&mut self, author_id: &str, kind: &str, position: Vec3) -> bool {
+        let Some(author) = self.vehicles.get(author_id) else { return false };
+        if !author.alive || !position.is_finite() {
+            return false;
+        }
+        self.recent_events.push(Event::Ping {
+            tick: self.tick,
+            author_id: author.id.clone(),
+            team: author.team,
+            kind: kind.chars().take(32).collect(),
+            position: position.into(),
+        });
+        true
+    }
+
     pub fn vehicle(&self, id: &str) -> Option<&VehicleState> {
         self.vehicles.get(id)
     }
@@ -733,6 +868,11 @@ impl MatchSim {
     }
 
     fn advance_world(&mut self, dt: f64, events: &mut Vec<Event>) {
+        for cloud in &mut self.smoke_clouds {
+            cloud.ttl -= dt;
+        }
+        self.smoke_clouds.retain(|c| c.ttl > 0.0);
+
         let ids: Vec<String> = self.vehicles.keys().cloned().collect();
         let allies: Vec<(String, Team, Vec3)> = self
             .vehicles
@@ -844,6 +984,44 @@ impl MatchSim {
             v.repair_progress = 0.0;
         }
 
+        if v.smoke_cooldown > 0.0 {
+            v.smoke_cooldown = (v.smoke_cooldown - dt).max(0.0);
+        }
+        let mut deployed_smoke: Option<Vec3> = None;
+        if ctrl.smoke && v.smoke_charges > 0 && v.smoke_cooldown <= 0.0 {
+            v.smoke_charges -= 1;
+            v.smoke_cooldown = 15.0;
+            let sx = v.position.x + v.turret_yaw.cos() * 10.0;
+            let sz = v.position.z + v.turret_yaw.sin() * 10.0;
+            deployed_smoke = Some(Vec3::new(sx, 0.0, sz));
+        }
+
+        if ctrl.extinguish && v.fire_ticks > 0 && v.extinguisher_charges > 0 {
+            v.fire_ticks = 0;
+            v.extinguisher_charges -= 1;
+            events.push(Event::Extinguished {
+                tick,
+                vehicle_id: id.to_string(),
+            });
+        }
+
+        if v.fire_ticks > 0 {
+            v.fire_ticks -= 1;
+            if tick % 10 == 0 {
+                if let Some(crew) = v.modules.get_mut("crew") {
+                    let dmg = crew.max_health * 0.06;
+                    crew.damage("crew", dmg);
+                }
+                if let Some(engine) = v.modules.get_mut("engine") {
+                    let dmg = engine.max_health * 0.05;
+                    engine.damage("engine", dmg);
+                }
+                if is_vehicle_destroyed(v) {
+                    return true;
+                }
+            }
+        }
+
         let mods = modifiers(v);
         if mods.drive_locked {
             v.speed = 0.0;
@@ -902,6 +1080,21 @@ impl MatchSim {
                 let max_p = v.mobility.gun_elevation_max.to_radians();
                 v.gun_pitch = pitch.max(min_p).min(max_p);
             }
+        }
+        if let Some(smoke_pos) = deployed_smoke {
+            let sid = format!("smoke-{}", self.next_smoke_id);
+            self.next_smoke_id += 1;
+            self.smoke_clouds.push(SmokeCloud {
+                id: sid,
+                position: smoke_pos,
+                radius: 14.0,
+                ttl: 12.0,
+            });
+            events.push(Event::SmokeDeployed {
+                tick,
+                vehicle_id: id.to_string(),
+                position: smoke_pos.into(),
+            });
         }
         if v.reload_timer > 0.0 {
             v.reload_timer = (v.reload_timer - dt).max(0.0);
@@ -1338,8 +1531,13 @@ impl MatchSim {
             }
             let target_eye = eye(target.position);
             let spotted = spotters.iter().any(|s| {
-                s.horizontal_distance(target.position) <= DEFAULT_VISIBILITY_M
-                    && geometry::line_of_sight_clear(eye(*s), target_eye, &boxes)
+                let s_eye = eye(*s);
+                s.horizontal_distance(target.position) <= self.weather.visibility_m
+                    && geometry::line_of_sight_clear(s_eye, target_eye, &boxes)
+                    && !self
+                        .smoke_clouds
+                        .iter()
+                        .any(|sc| geometry::segment_hits_circle_xz(s_eye, target_eye, sc.position, sc.radius))
             });
             if spotted {
                 set.insert(target.id.clone());
@@ -1374,6 +1572,9 @@ impl MatchSim {
             gun_pitch: v.gun_pitch,
             speed: v.speed,
             reload_timer: v.reload_timer,
+            fire_ticks: v.fire_ticks,
+            extinguisher_charges: v.extinguisher_charges,
+            smoke_charges: v.smoke_charges,
             br_tenths: v.br_tenths,
             modules: v
                 .modules
@@ -1681,7 +1882,10 @@ fn event_visible(event: &Event, viewer: Viewer, visible: &BTreeSet<String>) -> b
         | Event::Recovered { vehicle_id, .. }
         | Event::CriticalDisabled { vehicle_id, .. }
         | Event::Repaired { vehicle_id, .. }
+        | Event::SmokeDeployed { vehicle_id, .. }
+        | Event::Extinguished { vehicle_id, .. }
         | Event::Respawn { vehicle_id, .. } => is_team && visible.contains(vehicle_id),
+        Event::Ping { team, .. } => matches!(viewer, Viewer::Team(t) if t == *team),
         Event::Kill { .. } | Event::MissionKill { .. } | Event::Capture { .. } | Event::MatchEnd { .. } => true,
     }
 }
