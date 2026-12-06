@@ -172,6 +172,22 @@ func submit_fire(direction: Vector3) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	validate_and_apply_fire(peer_id, direction)
 
+func validate_and_apply_extinguish(peer_id: int) -> bool:
+	if not peers.has(peer_id):
+		return false
+	var charges: int = int(peers[peer_id].get("extinguisher_charges", 2))
+	var fire_ticks: int = int(peers[peer_id].get("fire_ticks", 0))
+	if fire_ticks <= 0 or charges <= 0:
+		return false
+	peers[peer_id]["fire_ticks"] = 0
+	peers[peer_id]["extinguisher_charges"] = charges - 1
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func submit_extinguish() -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	validate_and_apply_extinguish(peer_id)
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func sync_world_state(_snapshot: Dictionary) -> void:
 	return

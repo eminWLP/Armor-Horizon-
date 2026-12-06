@@ -60,6 +60,23 @@ func _init() -> void:
 	assert(not server.validate_and_apply_fire(101, Vector3(NAN, 0.0, 0.0), 8000), "NaN atış yönü reddedilmeli")
 	assert(server.validate_and_apply_fire(101, Vector3(1.0, 0.0, 0.0), 7500), "5 saniye dolduktan sonra atış kabul edilmeli")
 
-	print("Godot headless security & ballistics tests PASSED (8/8)")
+	# 9. Harita sınırı dışı konum reddi doğrulaması
+	var oob_input := {
+		"sequence": 10,
+		"position": Vector3(9999.0, 0.0, 0.0),
+		"forward": Vector3(1.0, 0.0, 0.0)
+	}
+	assert(not server.validate_and_apply_input(101, oob_input, 8000), "Harita sınırı dışı konum reddedilmeli")
+
+	# 10. Yangın söndürme (FPE) hak ve durum doğrulaması
+	assert(not server.validate_and_apply_extinguish(101), "Yangın yokken söndürme reddedilmeli")
+	server.peers[101]["fire_ticks"] = 90
+	assert(server.validate_and_apply_extinguish(101), "Yangın varken ilk FPE hakkı kabul edilmeli")
+	assert(int(server.peers[101]["extinguisher_charges"]) == 1, "FPE hakkı 1 azalmalı")
+	server.peers[101]["fire_ticks"] = 60
+	server.peers[101]["extinguisher_charges"] = 0
+	assert(not server.validate_and_apply_extinguish(101), "FPE hakkı 0 iken söndürme reddedilmeli")
+
+	print("Godot headless security & ballistics tests PASSED (10/10)")
 	server.free()
 	quit(0)
