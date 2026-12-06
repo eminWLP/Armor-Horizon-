@@ -54,6 +54,12 @@ func _init() -> void:
 	var dm53: float = server.compute_lanz_odermatt_penetration(685.0, 23.0, 17500.0, 1750.0, 0.0)
 	assert(absf(dm53 - 652.78) / 652.78 <= 0.005, "Godot DM53 Lanz-Odermatt sapması")
 
-	print("Godot headless security & ballistics tests PASSED (7/7)")
+	# 8. Godot sunucu atış hızı sınırı (5.0s) ve NaN yön reddi doğrulaması
+	assert(server.validate_and_apply_fire(101, Vector3(0.0, 0.0, 1.0), 2000), "Geçerli ilk atış kabul edilmeli")
+	assert(not server.validate_and_apply_fire(101, Vector3(0.0, 0.0, 1.0), 2500), "5 saniye içindeki hızlı ikinci atış reddedilmeli")
+	assert(not server.validate_and_apply_fire(101, Vector3(NAN, 0.0, 0.0), 8000), "NaN atış yönü reddedilmeli")
+	assert(server.validate_and_apply_fire(101, Vector3(1.0, 0.0, 0.0), 7500), "5 saniye dolduktan sonra atış kabul edilmeli")
+
+	print("Godot headless security & ballistics tests PASSED (8/8)")
 	server.free()
 	quit(0)

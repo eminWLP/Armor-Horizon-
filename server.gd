@@ -154,6 +154,24 @@ func submit_input(input: Dictionary) -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	validate_and_apply_input(peer_id, input)
 
+func validate_and_apply_fire(peer_id: int, direction: Vector3, now_ms: int = -1) -> bool:
+	if not peers.has(peer_id):
+		return false
+	if not direction.is_finite() or direction.length_squared() < 0.0001:
+		return false
+	var current_ms: int = now_ms if now_ms >= 0 else Time.get_ticks_msec()
+	var last_fire_ms: int = int(peers[peer_id].get("last_fire_ms", -10000))
+	if current_ms - last_fire_ms < 5000:
+		return false
+	peers[peer_id]["last_fire_ms"] = current_ms
+	peers[peer_id]["forward"] = direction.normalized()
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func submit_fire(direction: Vector3) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	validate_and_apply_fire(peer_id, direction)
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func sync_world_state(_snapshot: Dictionary) -> void:
 	return
