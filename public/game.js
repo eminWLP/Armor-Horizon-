@@ -139,6 +139,8 @@ const state = {
   snapshot: null,
   opticActive: false,
   binocularsActive: false,
+  droneCamActive: false,
+  launchDroneQueued: false,
   binoYaw: 0,
   binoPitch: 0.02,
   flirActive: false,
@@ -154,6 +156,7 @@ const state = {
   projMeshes: new Map(),
   smokeMeshes: new Map(),
   craterMeshes: new Map(),
+  droneMeshes: new Map(),
   pingMeshes: new Map(),
   zoneRings: new Map(),
   crackedProjectiles: new Set(),
@@ -420,6 +423,11 @@ function handleServerEvents(events) {
       showHitBanner("ZIRH DUVARI (BLOCKED) +15", "ok");
     } else if (ev.type === "capture_assist" && ev.vehicleId === state.playerId) {
       showHitBanner("BÖLGE ELE GEÇİRİLDİ +100", "ok");
+    } else if (ev.type === "drone_launched" && ev.ownerId === state.playerId) {
+      showHitBanner("KEŞİF İHA FIRLATILDI [Y: KAMERA]", "ok");
+    } else if (ev.type === "drone_destroyed") {
+      spawnBurst(ev.position, 0xffaa33, 14, 15);
+      if (ev.shooterId === state.playerId) showHitBanner("DÜŞMAN İHA İMHA +50", "ok");
     } else if (ev.type === "terrain_hit") {
       spawnBurst(ev.position, 0x8b7d6b, 8, 9);
     } else if (ev.type === "cookoff_start") {
@@ -720,10 +728,21 @@ window.addEventListener("keydown", ev => {
     state.binocularsActive = !state.binocularsActive;
     if (state.binocularsActive) {
       state.opticActive = false;
+      state.droneCamActive = false;
       state.binoYaw = state.aimYaw;
       state.binoPitch = state.aimPitch;
     }
     document.getElementById("optic-zoom").textContent = state.binocularsActive ? "BINO 6.0x" : "OPTIC 3.5x";
+  }
+  if (ev.code === "KeyU" && state.playerId) {
+    state.launchDroneQueued = true;
+  }
+  if (ev.code === "KeyY" && state.playerId) {
+    state.droneCamActive = !state.droneCamActive;
+    if (state.droneCamActive) {
+      state.opticActive = false;
+      state.binocularsActive = false;
+    }
   }
   if (ev.code === "KeyT" && state.playerId) {
     document.exitPointerLock?.();
@@ -866,8 +885,10 @@ setInterval(() => {
     extinguish: state.keys.has("KeyF"),
     recover: state.keys.has("KeyR"),
     smoke: state.keys.has("KeyG"),
-    coaxFire: state.keys.has("KeyE")
+    coaxFire: state.keys.has("KeyE"),
+    launchDrone: state.launchDroneQueued
   }));
+  state.launchDroneQueued = false;
 }, 33);
 
 // --- HUD, Mini Harita ve Render Döngüsü ---
@@ -1018,6 +1039,9 @@ function updateHUD(snap) {
     if (me.cookOffTimer > 0) {
       alerts.innerHTML += `<div class="alert-pill">MÜHİMMAT PİŞMESİ!</div>`;
     }
+    if (me.lwrWarning) {
+      alerts.innerHTML += `<div class="alert-pill">LWR: İHA İŞARETLEMESİ!</div>`;
+    }
     if (me.recoveryState === "CRITICAL_DISABLED") {
       alerts.innerHTML += `<div class="alert-pill">KRİTİK FELÇ! [R] KURTARMA BAŞLAT</div>`;
     } else if (me.recoveryState === "RECOVERY_IN_PROGRESS") {
@@ -1096,6 +1120,12 @@ function renderMinimap(snap, me) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, Math.max(4, (cb.radius / mapW) * size), 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  for (const d of snap.drones ?? []) {
+    const p = toCanvas(d.position.x, d.position.z);
+    ctx.fillStyle = d.jammed ? "#8b9bb0" : d.team === "allies" ? "#56B4E9" : "#D55E00";
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
   }
 }
 
@@ -1250,6 +1280,28 @@ function animate(now) {
       }
     }
 
+    const activeDrones = new Set();
+    for (const d of snap.drones ?? []) {
+      activeDrones.add(d.id);
+      let mesh = state.droneMeshes.get(d.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.35, 1.8),
+          new THREE.MeshBasicMaterial({ color: d.team === "allies" ? 0x56b4e9 : 0xff574d })
+        );
+        scene.add(mesh);
+        state.droneMeshes.set(d.id, mesh);
+      }
+      mesh.position.set(d.position.x, d.position.y, d.position.z);
+      mesh.rotation.y = -d.yaw;
+    }
+    for (const [id, mesh] of state.droneMeshes.entries()) {
+      if (!activeDrones.has(id)) {
+        scene.remove(mesh);
+        state.droneMeshes.delete(id);
+      }
+    }
+
     const me = snap.vehicles.find(v => v.id === state.playerId);
     if (me) {
       const showOverlay = state.opticActive || state.binocularsActive;
@@ -1269,7 +1321,17 @@ function animate(now) {
         Math.sin(viewYaw) * Math.cos(viewPitch)
       );
 
-      if (state.binocularsActive) {
+      const myDrone = state.droneCamActive
+        ? (snap.drones ?? []).find(d => d.ownerId === me.id && !d.jammed)
+        : null;
+      if (myDrone) {
+        camera.position.set(myDrone.position.x, myDrone.position.y - 1.5, myDrone.position.z);
+        camera.lookAt(
+          myDrone.position.x + Math.cos(myDrone.yaw) * 45,
+          0,
+          myDrone.position.z + Math.sin(myDrone.yaw) * 45
+        );
+      } else if (state.binocularsActive) {
         const cupolaPos = new THREE.Vector3(me.position.x, (me.position.y ?? 0) + 3.6, me.position.z);
         camera.position.copy(cupolaPos);
         camera.lookAt(cupolaPos.clone().addScaledVector(lookDir, 60));
