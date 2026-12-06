@@ -289,6 +289,14 @@ const ws = attachWebSocketServer(server, {
       return;
     }
 
+    if (msg.type === "select_respawn" && client.playerId && typeof msg.vehicleTemplateId === "string") {
+      const requested = vehicles.find(v => v.id === msg.vehicleTemplateId);
+      if (requested && (requested.period ?? "WWII") === (activeMap.period ?? "WWII")) {
+        match.setNextVehicle(client.playerId, requested.id);
+      }
+      return;
+    }
+
     if (msg.type === "ping" && client.playerId) {
       match.addPing({
         authorId: client.playerId,

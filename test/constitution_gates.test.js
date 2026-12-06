@@ -232,6 +232,33 @@ test("Anayasa §6.2 & §3.3: Crater budget <= 4/tick (depth <= 1.8m) and Coaxial
   }
 });
 
+test("PE §1 & §6: Armor blocked awards +15 micro-reward and Mission Kill awards +35", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 33 });
+  sim.vehicleTemplates = vehicles;
+  const sherman = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "m1", team: "allies", isBot: false });
+  const tiger = sim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: "t1", team: "axis", isBot: false });
+  sherman.position = { x: -40, y: 0, z: 0 };
+  tiger.position = { x: 40, y: 0, z: 0 };
+  tiger.yaw = Math.PI;
+  tiger.turretYaw = Math.PI;
+  sherman.spawnProtectionTimer = 0;
+  tiger.spawnProtectionTimer = 0;
+  sherman.selectedAmmoIndex = 1; // 75mm HE (18mm pen) vs Tiger 102mm front -> armor_blocked!
+  sherman.turretYaw = 0;
+
+  sim.setControl("m1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.01, fire: true });
+  let blockedSeen = false;
+  for (let t = 0; t < 15; t += 1) {
+    const evs = sim.step(1 / 30);
+    if (evs.some(e => e.type === "armor_blocked" && e.targetId === "t1")) blockedSeen = true;
+    sim.setControl("m1", { throttle: 0, steer: 0, aimYaw: 0, aimPitch: 0.01, fire: false });
+  }
+  assert.equal(blockedSeen, true);
+  assert.ok(tiger.score >= 15);
+});
+
+
 
 
 

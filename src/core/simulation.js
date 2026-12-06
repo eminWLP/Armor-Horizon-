@@ -167,6 +167,7 @@ export class MatchSimulation {
       kills: 0,
       deaths: 0,
       score: 0,
+      nextTemplateId: v.id,
       lastHitBy: null,
       ...overrides
     };
@@ -247,6 +248,15 @@ export class MatchSimulation {
   removeVehicle(id) {
     this.vehicles.delete(id);
     this.controls.delete(id);
+  }
+
+  setNextVehicle(vehicleId, templateId) {
+    const v = this.vehicles.get(vehicleId);
+    if (!v) return false;
+    const tpl = this.vehicleTemplates.find(t => t.id === templateId);
+    if (!tpl) return false;
+    v.nextTemplateId = tpl.id;
+    return true;
   }
 
   #pickSpawnPoint(team) {
@@ -890,14 +900,26 @@ export class MatchSimulation {
 
     target.lastHitBy = proj.shooterId;
     const shooter = this.vehicles.get(proj.shooterId);
-    if (shooter && impact.penetrated && shooter.team !== target.team) {
-      shooter.score += 25;
-      if (target.spottedBy && target.spottedBy.expiresAt >= this.matchTime && target.spottedBy.playerId !== shooter.id) {
-        const spotter = this.vehicles.get(target.spottedBy.playerId);
-        if (spotter) {
-          spotter.score += 40;
-          events.push({ type: "spotter_assist", tick: this.tick, spotterId: spotter.id, targetId: target.id });
+    if (shooter && shooter.team !== target.team) {
+      if (impact.penetrated) {
+        shooter.score += 25;
+        const missionKillMod = modules.find(
+          m => m.state === DAMAGE_STATES.DESTROYED && (m.module === "engine" || m.module === "transmission" || m.module === "breech")
+        );
+        if (missionKillMod) {
+          shooter.score += 35;
+          events.push({ type: "mission_kill", tick: this.tick, shooterId: shooter.id, targetId: target.id, module: missionKillMod.module });
         }
+        if (target.spottedBy && target.spottedBy.expiresAt >= this.matchTime && target.spottedBy.playerId !== shooter.id) {
+          const spotter = this.vehicles.get(target.spottedBy.playerId);
+          if (spotter) {
+            spotter.score += 40;
+            events.push({ type: "spotter_assist", tick: this.tick, spotterId: spotter.id, targetId: target.id });
+          }
+        }
+      } else if (!proj.coax) {
+        target.score += 15;
+        events.push({ type: "armor_blocked", tick: this.tick, targetId: target.id, shooterId: shooter.id });
       }
     }
 
@@ -920,6 +942,7 @@ export class MatchSimulation {
       tick: this.tick,
       projectileId: proj.id,
       shooterId: proj.shooterId,
+      shooterPosition: shooter ? { x: shooter.position.x, z: shooter.position.z } : null,
       targetId: target.id,
       hitLocation,
       position: hit.point,
@@ -980,7 +1003,9 @@ export class MatchSimulation {
   }
 
   #respawnVehicle(vehicle) {
-    const tpl = this.vehicleTemplates.find(t => t.name === vehicle.name || t.id === vehicle.id) ?? this.vehicleTemplates[0];
+    const tpl = this.vehicleTemplates.find(t => t.id === vehicle.nextTemplateId)
+      ?? this.vehicleTemplates.find(t => t.name === vehicle.name || t.id === vehicle.id)
+      ?? this.vehicleTemplates[0];
     const spawn = this.#pickSpawnPoint(vehicle.team);
     const fresh = this.#initVehicleState(tpl, {
       id: vehicle.id,
@@ -1027,6 +1052,15 @@ export class MatchSimulation {
 
       if (cp.owner && cp.owner !== prevOwner) {
         events.push({ type: "capture", tick: this.tick, capturePointId: cp.id, owner: cp.owner });
+        for (const v of this.vehicles.values()) {
+          if (v.alive && v.team === cp.owner) {
+            const d = Math.hypot(v.position.x - cp.position.x, v.position.z - cp.position.z);
+            if (d <= cp.radius) {
+              v.score += 100;
+              events.push({ type: "capture_assist", tick: this.tick, vehicleId: v.id, capturePointId: cp.id });
+            }
+          }
+        }
       }
 
       if (cp.owner === "allies") alliesCaps += 1;
