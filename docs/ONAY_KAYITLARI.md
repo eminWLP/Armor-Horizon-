@@ -23,6 +23,8 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-132 (Crew Skills) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `CrewSkills` (0..=5), +%3/-%3 kademeli | `reload/mobility/repair/spotting` çarpanları | Kullanıcı isterse oranları değiştirir |
 | B-135 (Rangefinder) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `rangefinder_enabled = true` | LRF `3000 m`, optik `800 m` menzil | Kullanıcı isterse sınırları değiştirir |
 | B-136 (Crew Replacement) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `crew_replacement_enabled = true`, `CREW_REPLACEMENT_DELAY_S = 20.0` | Yedek mürettebat 20 sn sonra `%50` can | Kullanıcı isterse süreyi değiştirir |
+| B-130 (Mod Pack Loader) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `load_mod_pack` (`manifest.json` + `Catalog`) | Şema doğrulamalı mod yükleme | Kullanıcı isterse giriş noktalarını değiştirir |
+| B-141 (Capture Resupply) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `capture_resupply_enabled = true` | Dost bölgede duran araç 1.5x yükler ve kit yeniler | Kullanıcı isterse bayrağı değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

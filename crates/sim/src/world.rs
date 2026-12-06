@@ -145,6 +145,7 @@ pub struct SimConfig {
     pub camo_visibility_multiplier: f64,
     pub rangefinder_enabled: bool,
     pub crew_replacement_enabled: bool,
+    pub capture_resupply_enabled: bool,
 }
 
 impl Default for SimConfig {
@@ -166,6 +167,7 @@ impl Default for SimConfig {
             camo_visibility_multiplier: 0.80,
             rangefinder_enabled: true,
             crew_replacement_enabled: true,
+            capture_resupply_enabled: true,
         }
     }
 }
@@ -682,6 +684,7 @@ pub struct MatchSim {
     camo_visibility_multiplier: f64,
     rangefinder_enabled: bool,
     crew_replacement_enabled: bool,
+    capture_resupply_enabled: bool,
     tick: u64,
     match_time: f64,
     rng: Lcg,
@@ -756,6 +759,7 @@ impl MatchSim {
             camo_visibility_multiplier: config.camo_visibility_multiplier.clamp(0.2, 1.0),
             rangefinder_enabled: config.rangefinder_enabled,
             crew_replacement_enabled: config.crew_replacement_enabled,
+            capture_resupply_enabled: config.capture_resupply_enabled,
             tick: 0,
             match_time: 0.0,
             rng: Lcg::new(config.seed),
@@ -2164,6 +2168,29 @@ impl MatchSim {
             .map(|v| (v.team, v.position))
             .collect();
         let tick = self.tick;
+        if self.capture_resupply_enabled {
+            let zone_owners: Vec<(Vec3, f64, Team)> = self
+                .captures
+                .iter()
+                .filter_map(|c| c.owner.map(|o| (c.position, c.radius, o)))
+                .collect();
+            for v in self.vehicles.values_mut() {
+                if !v.alive || v.speed.abs() >= 0.5 {
+                    continue;
+                }
+                let in_friendly_cap = zone_owners
+                    .iter()
+                    .any(|(pos, rad, owner)| *owner == v.team && v.position.horizontal_distance(*pos) <= *rad);
+                if in_friendly_cap {
+                    if v.reload_timer > 0.0 {
+                        v.reload_timer = (v.reload_timer - dt * 0.5).max(0.0);
+                    }
+                    if v.repair_kits < MAX_REPAIR_KITS && tick % (u64::from(self.tick_rate) * 10).max(1) == 0 {
+                        v.repair_kits += 1;
+                    }
+                }
+            }
+        }
         let mut allies_points = 0_u32;
         let mut axis_points = 0_u32;
         for capture in self.captures.iter_mut() {
@@ -3265,5 +3292,33 @@ mod tests {
         let v = sim.vehicle("a1").expect("a1");
         assert_ne!(v.modules.get("crew").map(|m| m.state), Some(DamageState::Destroyed));
         assert_eq!(v.crew_replacement_charges, 0);
+    }
+
+    #[test]
+    fn b141_stationary_vehicle_in_friendly_cap_zone_resupplies_and_reloads_faster() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        let cap_pos = sim.captures[0].position;
+        sim.captures[0].progress = 1.0;
+        sim.captures[0].owner = Some(Team::Allies);
+        {
+            let v = sim.vehicles.get_mut("a1").expect("a1");
+            v.position = cap_pos;
+            v.speed = 0.0;
+            v.reload_timer = 3.0;
+            v.repair_kits = 1;
+        }
+        // 1 saniye (30 tik): normalde 1.0 sn azalır, dost bölgede dururken 1.5 sn azalır -> <= 1.55
+        for _ in 0..30 {
+            sim.step();
+        }
+        let v = sim.vehicle("a1").expect("a1");
+        assert!(v.reload_timer <= 1.55, "dost bölgede dururken yükleme hızlanmalı: {}", v.reload_timer);
+        for _ in 0..(9 * 30) {
+            sim.step();
+        }
+        let v_after = sim.vehicle("a1").expect("a1");
+        assert!(v_after.repair_kits >= 2, "dost bölgede dururken tamir kiti yenilenmeli");
     }
 }

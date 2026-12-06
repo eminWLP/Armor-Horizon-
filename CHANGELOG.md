@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 13 — B-130, B-137, B-141] — 2026-12-06
+- B-130: `crates/content/src/plugin.rs` içine şema doğrulamalı `load_mod_pack` veri paketi yükleyici eklendi.
+- B-137: `public/index.html` ve `public/styles.css` içine renk körü güvenli (`Okabe-Ito` + kenarlık deseni) HUD modül şeması (`#module-diagram`) eklendi.
+- B-141: `SimConfig::capture_resupply_enabled` ile dost bölgede duran araçların 1.5x yükleme hızı ve tamir kiti yenilemesi eklendi.
+
 ## [Döngü 12 — B-132, B-135, B-136] — 2026-12-06
 - B-132: `CrewSkills` (`loader`, `driver`, `repair`, `keen_vision` 0..=5 seviyeleri ve deterministik çarpanlar) eklendi.
 - B-135: `MatchSim::measure_range_m` ve `SimConfig::rangefinder_enabled` (LRF `3000 m`, optik `800 m`) eklendi.

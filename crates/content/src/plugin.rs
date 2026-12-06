@@ -79,6 +79,18 @@ pub fn validate_plugin_manifest(manifest: &PluginManifest) -> Result<(), PluginE
     Ok(())
 }
 
+/// Veri paketi (mod) klasöründen `manifest.json` ve `Catalog` yükleyip doğrular (B-130).
+pub fn load_mod_pack(mod_dir: &std::path::Path) -> Result<(PluginManifest, crate::Catalog), String> {
+    let manifest_path = mod_dir.join("manifest.json");
+    let raw = std::fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    let manifest: PluginManifest = serde_json::from_str(&raw)
+        .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    validate_plugin_manifest(&manifest).map_err(|e| e.to_string())?;
+    let catalog = crate::Catalog::load_dir(mod_dir).map_err(|e| e.to_string())?;
+    Ok((manifest, catalog))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,5 +140,22 @@ mod tests {
             validate_plugin_manifest(&bad_ep),
             Err(PluginError::UnsupportedEntrypoint("kernel".to_string()))
         );
+    }
+
+    #[test]
+    fn b130_valid_mod_pack_loads_and_validates_schema() {
+        let dir = std::env::temp_dir().join("armor_horizon_b130_mod_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("vehicles")).expect("mkdir");
+        std::fs::create_dir_all(dir.join("ammunition")).expect("mkdir");
+        std::fs::create_dir_all(dir.join("maps")).expect("mkdir");
+        std::fs::write(
+            dir.join("manifest.json"),
+            r#"{"id":"mod-sample","apiVersion":"1.0","contentSchemaVersion":"2.0","entrypoints":["vehicles"]}"#,
+        )
+        .expect("manifest");
+        let (manifest, _cat) = load_mod_pack(&dir).expect("mod pack yuklenmeli");
+        assert_eq!(manifest.id, "mod-sample");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
