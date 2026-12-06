@@ -1,4 +1,5 @@
 import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+import { escapeHtml } from "./text_guard.js";
 
 const SPEED_OF_SOUND = 343.0;
 
@@ -428,7 +429,11 @@ function connectWebSocket() {
       if (log) {
         const div = document.createElement("div");
         div.className = "radio-msg";
-        div.innerHTML = `<strong class="${msg.team}-text">${msg.senderName}:</strong> ${msg.text}`;
+        const strong = document.createElement("strong");
+        strong.className = msg.team === "axis" ? "axis-text" : "allies-text";
+        strong.textContent = `${msg.senderName ?? "Bilinmeyen"}:`;
+        div.appendChild(strong);
+        div.appendChild(document.createTextNode(` ${msg.text ?? ""}`));
         log.prepend(div);
         while (log.children.length > 5) log.lastChild.remove();
       }
@@ -563,11 +568,11 @@ function renderHangarCatalog() {
     const gunPct = Math.min(100, Math.round(((mainAmmo?.normalizedPenetration ?? 60) / 650) * 100));
     const mobPct = Math.min(100, Math.round(((v.mobility?.maxSpeed ?? 12) / 20) * 100));
     card.innerHTML = `
-      <h3><span>${v.name}</span><span class="class-tag">BR ${v.br ?? 3.7} · ${v.class ?? "tank"}</span></h3>
+      <h3><span>${escapeHtml(v.name)}</span><span class="class-tag">BR ${Number(v.br ?? 3.7)} · ${escapeHtml(v.class ?? "tank")}</span></h3>
       <div class="veh-stats">
-        <div>Front Armor<strong>${v.armor["hull-front"] ?? 0} mm</strong></div>
-        <div>Main Gun<strong>${mainAmmo?.caliber ?? 75} mm</strong></div>
-        <div>Reload<strong>${v.mobility?.reloadSeconds ?? 5} s</strong></div>
+        <div>Front Armor<strong>${Number(v.armor["hull-front"] ?? 0)} mm</strong></div>
+        <div>Main Gun<strong>${Number(mainAmmo?.caliber ?? 75)} mm</strong></div>
+        <div>Reload<strong>${Number(v.mobility?.reloadSeconds ?? 5)} s</strong></div>
       </div>
       <div class="veh-bars">
         <div class="veh-bar-row"><span>ZIRH</span><div class="veh-bar-track"><div class="veh-bar-fill" style="width:${armorPct}%"></div></div></div>
@@ -1073,11 +1078,19 @@ function updateHUD(snap) {
   }
 
   const kf = document.getElementById("kill-feed");
-  kf.innerHTML = "";
+  kf.replaceChildren();
   for (const item of (snap.killFeed ?? []).slice(0, 5)) {
     const row = document.createElement("div");
     row.className = "kill-item";
-    row.innerHTML = `<span class="${item.killerTeam}-text">${item.killerName}</span><span>[${item.weapon}]</span><span class="${item.targetTeam}-text">${item.targetName}</span>`;
+    const kSpan = document.createElement("span");
+    kSpan.className = item.killerTeam === "axis" ? "axis-text" : "allies-text";
+    kSpan.textContent = item.killerName ?? "";
+    const wSpan = document.createElement("span");
+    wSpan.textContent = `[${item.weapon ?? ""}]`;
+    const tSpan = document.createElement("span");
+    tSpan.className = item.targetTeam === "axis" ? "axis-text" : "allies-text";
+    tSpan.textContent = item.targetName ?? "";
+    row.append(kSpan, wSpan, tSpan);
     kf.appendChild(row);
   }
 
@@ -1133,9 +1146,22 @@ function updateHUD(snap) {
     }
     const aarEl = document.getElementById("aar-xray");
     if (!me.alive && aarEl) {
-      aarEl.innerHTML = (me.hitHistory ?? []).map(h =>
-        `<div class="aar-row">${h.shooterName} [${h.ammoName}] -> ${h.hitLocation} (${h.impactAngle}°) | ${h.penetrated ? "DELİŞ" : h.ricochet ? "SEKME" : "DURDURULDU"} (${h.effectivePenetration}mm vs ${h.effectiveArmor}mm)</div>`
-      ).join("") || "<div class='aar-row'>İsabet kaydı yok.</div>";
+      aarEl.replaceChildren();
+      const history = me.hitHistory ?? [];
+      if (history.length === 0) {
+        const emptyRow = document.createElement("div");
+        emptyRow.className = "aar-row";
+        emptyRow.textContent = "İsabet kaydı yok.";
+        aarEl.appendChild(emptyRow);
+      } else {
+        for (const h of history) {
+          const row = document.createElement("div");
+          row.className = "aar-row";
+          const outcome = h.penetrated ? "DELİŞ" : h.ricochet ? "SEKME" : "DURDURULDU";
+          row.textContent = `${h.shooterName ?? ""} [${h.ammoName ?? ""}] -> ${h.hitLocation ?? ""} (${h.impactAngle ?? 0}°) | ${outcome} (${h.effectivePenetration ?? 0}mm vs ${h.effectiveArmor ?? 0}mm)`;
+          aarEl.appendChild(row);
+        }
+      }
     }
 
     const reloadPct = me.reloadSeconds > 0 ? Math.max(0, Math.min(100, (1 - me.reloadTimer / me.reloadSeconds) * 100)) : 100;
@@ -1172,39 +1198,53 @@ function updateHUD(snap) {
     }
 
     const ammoSlots = document.getElementById("ammo-slots");
-    ammoSlots.innerHTML = "";
+    ammoSlots.replaceChildren();
     (me.ammoLoadout ?? []).forEach((slot, idx) => {
       const ammoMeta = state.catalog.ammunition.find(a => a.id === slot.ammunitionId);
       const div = document.createElement("div");
       div.className = `ammo-slot ${idx === me.selectedAmmoIndex ? "active" : ""}`;
-      div.innerHTML = `<span><kbd>${idx + 1}</kbd>${ammoMeta?.name ?? slot.ammunitionId}</span><strong>${me.ammoCounts?.[slot.ammunitionId] ?? 0}</strong>`;
+      const labelSpan = document.createElement("span");
+      const kbd = document.createElement("kbd");
+      kbd.textContent = String(idx + 1);
+      labelSpan.append(kbd, document.createTextNode(ammoMeta?.name ?? slot.ammunitionId ?? ""));
+      const countStrong = document.createElement("strong");
+      countStrong.textContent = String(me.ammoCounts?.[slot.ammunitionId] ?? 0);
+      div.append(labelSpan, countStrong);
       ammoSlots.appendChild(div);
     });
 
     const alerts = document.getElementById("action-alerts");
-    alerts.innerHTML = "";
+    alerts.replaceChildren();
+    const pushAlert = (text, borderColor = "", textColor = "") => {
+      const pill = document.createElement("div");
+      pill.className = "alert-pill";
+      if (borderColor) pill.style.borderColor = borderColor;
+      if (textColor) pill.style.color = textColor;
+      pill.textContent = text;
+      alerts.appendChild(pill);
+    };
     if (me.fireTicks > 0) {
-      alerts.innerHTML += `<div class="alert-pill">YANGIN! [F] SÖNDÜR (${me.extinguisherCharges})</div>`;
+      pushAlert(`YANGIN! [F] SÖNDÜR (${me.extinguisherCharges})`);
     }
     if (me.hullDown) {
-      alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--ok);color:#a7f3d0">GÖVDE SİPERİ (+%20 KULE)</div>`;
+      pushAlert("GÖVDE SİPERİ (+%20 KULE)", "var(--ok)", "#a7f3d0");
     }
     if (me.class === "spg" && (me.smokeBarrageCharges ?? 0) > 0) {
-      alerts.innerHTML += `<div class="alert-pill" style="border-color:#56B4E9;color:#d4ebff">[B] SİS TOPÇUSU (${me.smokeBarrageCharges})</div>`;
+      pushAlert(`[B] SİS TOPÇUSU (${me.smokeBarrageCharges})`, "#56B4E9", "#d4ebff");
     }
     if (me.spawnProtectionTimer > 0) {
-      alerts.innerHTML += `<div class="alert-pill" style="border-color:var(--allies);color:#d4ebff">DOĞUŞ KORUMASI (${me.spawnProtectionTimer}s)</div>`;
+      pushAlert(`DOĞUŞ KORUMASI (${me.spawnProtectionTimer}s)`, "var(--allies)", "#d4ebff");
     }
     if (me.cookOffTimer > 0) {
-      alerts.innerHTML += `<div class="alert-pill">MÜHİMMAT PİŞMESİ!</div>`;
+      pushAlert("MÜHİMMAT PİŞMESİ!");
     }
     if (me.lwrWarning) {
-      alerts.innerHTML += `<div class="alert-pill">LWR: İHA İŞARETLEMESİ!</div>`;
+      pushAlert("LWR: İHA İŞARETLEMESİ!");
     }
     if (me.recoveryState === "CRITICAL_DISABLED") {
-      alerts.innerHTML += `<div class="alert-pill">KRİTİK FELÇ! [R] KURTARMA BAŞLAT</div>`;
+      pushAlert("KRİTİK FELÇ! [R] KURTARMA BAŞLAT");
     } else if (me.recoveryState === "RECOVERY_IN_PROGRESS") {
-      alerts.innerHTML += `<div class="alert-pill">KURTARMA SÜRÜYOR...</div>`;
+      pushAlert("KURTARMA SÜRÜYOR...");
     }
   }
 
@@ -1221,14 +1261,25 @@ function updateHUD(snap) {
       const acc = st.shotsFired > 0 ? Math.round((st.hits / st.shotsFired) * 100) : 0;
       const penPct = st.hits > 0 ? Math.round((st.penetrations / st.hits) * 100) : 0;
       const mvp = [...(snap.vehicles ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
-      statsEl.innerHTML = `
-        <div class="stat-box"><span>İsabet</span><strong>${acc}% (${st.hits}/${st.shotsFired})</strong></div>
-        <div class="stat-box"><span>Deliş</span><strong>${penPct}% (${st.penetrations})</strong></div>
-        <div class="stat-box"><span>Zırh Duvarı</span><strong>${st.armorBlocked}</strong></div>
-        <div class="stat-box"><span>K/D</span><strong>${me.kills}/${me.deaths}</strong></div>
-        <div class="stat-box"><span>Puan</span><strong>${me.score}</strong></div>
-        <div class="stat-box"><span>MVP</span><strong>${mvp?.playerName ?? "-"}</strong></div>
-      `;
+      statsEl.replaceChildren();
+      const boxes = [
+        ["İsabet", `${acc}% (${st.hits}/${st.shotsFired})`],
+        ["Deliş", `${penPct}% (${st.penetrations})`],
+        ["Zırh Duvarı", String(st.armorBlocked)],
+        ["K/D", `${me.kills}/${me.deaths}`],
+        ["Puan", String(me.score)],
+        ["MVP", mvp?.playerName ?? "-"]
+      ];
+      for (const [label, val] of boxes) {
+        const box = document.createElement("div");
+        box.className = "stat-box";
+        const sp = document.createElement("span");
+        sp.textContent = label;
+        const stEl = document.createElement("strong");
+        stEl.textContent = val;
+        box.append(sp, stEl);
+        statsEl.appendChild(box);
+      }
     }
     const hashEl = document.getElementById("match-end-hash");
     if (hashEl) hashEl.textContent = `SHA-256 Chain: ${snap.replayHash ?? "verified"}`;
@@ -1392,14 +1443,27 @@ function renderMinimap(snap, me) {
 function renderScoreboard(snap) {
   const alliesTbl = document.getElementById("score-allies");
   const axisTbl = document.getElementById("score-axis");
-  const header = "<tr><th>Komutan</th><th>Araç</th><th>K</th><th>D</th><th>Puan</th></tr>";
-  alliesTbl.innerHTML = header;
-  axisTbl.innerHTML = header;
+  const buildHeader = () => {
+    const tr = document.createElement("tr");
+    for (const h of ["Komutan", "Araç", "K", "D", "Puan"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      tr.appendChild(th);
+    }
+    return tr;
+  };
+  alliesTbl.replaceChildren(buildHeader());
+  axisTbl.replaceChildren(buildHeader());
 
   for (const v of [...(snap.vehicles ?? [])].sort((a, b) => b.score - a.score)) {
-    const row = `<tr><td>${v.playerName}</td><td>${v.name}</td><td>${v.kills}</td><td>${v.deaths}</td><td>${v.score}</td></tr>`;
-    if (v.team === "allies") alliesTbl.innerHTML += row;
-    else axisTbl.innerHTML += row;
+    const tr = document.createElement("tr");
+    for (const cell of [v.playerName ?? "", v.name ?? "", String(v.kills ?? 0), String(v.deaths ?? 0), String(v.score ?? 0)]) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      tr.appendChild(td);
+    }
+    if (v.team === "allies") alliesTbl.appendChild(tr);
+    else axisTbl.appendChild(tr);
   }
 }
 
