@@ -1143,6 +1143,23 @@ function renderScoreboard(snap) {
   }
 }
 
+document.getElementById("minimap")?.addEventListener("click", ev => {
+  const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
+  if (!me || me.class !== "spg") return;
+  const rect = ev.currentTarget.getBoundingClientRect();
+  const mapW = state.catalog.map?.size?.width ?? 600;
+  const worldX = ((ev.clientX - rect.left) / rect.width - 0.5) * mapW;
+  const worldZ = ((ev.clientY - rect.top) / rect.height - 0.5) * mapW;
+  const dx = worldX - me.position.x;
+  const dz = worldZ - me.position.z;
+  const dist = Math.hypot(dx, dz);
+  state.aimYaw = Math.atan2(dz, dx);
+  const v0 = 472;
+  const ratio = Math.min(0.95, (9.81 * dist) / (v0 * v0));
+  state.aimPitch = Math.min(0.75, 0.5 * Math.asin(ratio) + 0.36);
+  showHitBanner(`SPG ÇÖZÜMÜ: ${Math.round(dist)}m`, "ok");
+});
+
 let lastFrame = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);

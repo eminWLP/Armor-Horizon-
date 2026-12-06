@@ -846,6 +846,32 @@ export class MatchSimulation {
       z: vehicle.position.z + dirZ * muzzleOffset
     };
 
+    // Anayasa §4.1: İleri Gözetleyici (FO) veya Karşı-Batarya olmadan kör dolaylı atışa dağılım cezası
+    let blindIndirect = false;
+    let launchYaw = vehicle.turretYaw;
+    let launchPitch = vehicle.gunPitch;
+    if (vehicle.class === "spg" && vehicle.gunPitch > 0.35) {
+      const hasFO = this.pings.some(p => {
+        if (p.team !== vehicle.team) return false;
+        const pYaw = Math.atan2(p.position.z - vehicle.position.z, p.position.x - vehicle.position.x);
+        return Math.abs(normalizeAngle(pYaw - vehicle.turretYaw)) < 0.25;
+      }) || this.counterBattery.some(cb => {
+        if (cb.team !== vehicle.team) return false;
+        const cYaw = Math.atan2(cb.position.z - vehicle.position.z, cb.position.x - vehicle.position.x);
+        return Math.abs(normalizeAngle(cYaw - vehicle.turretYaw)) < 0.25;
+      });
+      if (!hasFO) {
+        blindIndirect = true;
+        launchYaw += (this.random() - 0.5) * 0.22;
+        launchPitch += (this.random() - 0.5) * 0.14;
+      }
+    }
+
+    const lCosP = Math.cos(launchPitch);
+    const lDirX = Math.cos(launchYaw) * lCosP;
+    const lDirY = Math.sin(launchPitch);
+    const lDirZ = Math.sin(launchYaw) * lCosP;
+
     const proj = {
       id: `proj-${this.nextProjectileId++}`,
       shooterId: vehicle.id,
@@ -854,12 +880,13 @@ export class MatchSimulation {
       tracerColor: ammo.tracerColor ?? "#ffaa33",
       caliber: ammo.caliber,
       dragCoefficient: ammo.dragCoefficient,
+      blindIndirect,
       origin: { ...startPos },
       position: startPos,
       velocity: {
-        x: dirX * ammo.muzzleVelocity,
-        y: dirY * ammo.muzzleVelocity,
-        z: dirZ * ammo.muzzleVelocity
+        x: lDirX * ammo.muzzleVelocity,
+        y: lDirY * ammo.muzzleVelocity,
+        z: lDirZ * ammo.muzzleVelocity
       },
       age: 0
     };
@@ -871,8 +898,9 @@ export class MatchSimulation {
       shooterId: vehicle.id,
       projectileId: proj.id,
       ammunitionId: ammo.id,
+      blindIndirect: proj.blindIndirect,
       position: startPos,
-      direction: { x: dirX, y: dirY, z: dirZ }
+      direction: { x: lDirX, y: lDirY, z: lDirZ }
     };
   }
 

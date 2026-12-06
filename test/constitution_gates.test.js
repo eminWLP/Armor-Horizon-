@@ -294,6 +294,29 @@ test("Anayasa §4.3: Recon Drone spots enemies for PVS, triggers LWR, and is jam
   assert.equal(sim.drones[0].jammed, true);
 });
 
+test("Anayasa §4.1: Blind SPG indirect fire incurs dispersion penalty; FO ping clears it", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 404 });
+  sim.vehicleTemplates = vehicles;
+  const spg = sim.spawnVehicleFromTemplate("vehicle-spg-m7-priest", { id: "spg-fo", team: "allies", isBot: false });
+  spg.turretYaw = 0;
+
+  // Kör atış (ping/CB yok)
+  sim.setControl("spg-fo", { aimYaw: 0, aimPitch: 0.55, fire: true });
+  const blindEvs = sim.step(1 / 30);
+  const blindShot = blindEvs.find(e => e.type === "fire" && e.shooterId === "spg-fo");
+  assert.equal(blindShot.blindIndirect, true);
+
+  // FO Ping ile destekli atış
+  spg.reloadTimer = 0;
+  sim.addPing({ authorId: "spg-fo", position: { x: 120, y: 0, z: 0 }, kind: "enemy_armor" });
+  sim.setControl("spg-fo", { aimYaw: 0, aimPitch: 0.55, fire: true });
+  const foEvs = sim.step(1 / 30);
+  const foShot = foEvs.find(e => e.type === "fire" && e.shooterId === "spg-fo");
+  assert.equal(foShot.blindIndirect, false);
+});
+
+
 
 
 
