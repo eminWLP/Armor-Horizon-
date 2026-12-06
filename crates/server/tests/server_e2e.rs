@@ -6,11 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use content::Catalog;
+use content::{Catalog, Team};
 use net::encode_frame;
 use net::handshake::compute_accept_key;
 use server::{start_server, ServerState};
-use sim::SimConfig;
+use sim::{SimConfig, SpawnOptions};
 
 fn read_until_double_crlf(stream: &mut TcpStream) -> String {
     let mut buf = Vec::new();
@@ -106,6 +106,89 @@ fn http_health_and_websocket_join_control_pvs_e2e() {
         let mut raw = String::new();
         let _ = rep.read_to_string(&mut raw);
         assert!(raw.contains("\"ok\":true"), "replay doğrulaması geçmeli: {raw}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn pvs_weather_hides_distant_enemy_and_http_reset_federation_e2e() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    {
+        let mut guard = state.lock().expect("kilit alınmalı");
+        guard
+            .sim
+            .spawn_vehicle(
+                "axis-far",
+                "vehicle-heavy-tank-tiger",
+                Team::Axis,
+                SpawnOptions::default(),
+            )
+            .expect("düşman doğmalı");
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    let mut ws = TcpStream::connect(addr).expect("ws bağlantısı kurulmalı");
+    ws.set_read_timeout(Some(Duration::from_secs(3)))
+        .expect("zaman aşımı ayarlanmalı");
+    let key = "dGhlIHNhbXBsZSBub25jZQ==";
+    let req = format!(
+        "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n\r\n"
+    );
+    ws.write_all(req.as_bytes()).expect("upgrade yazılmalı");
+    let headers = read_until_double_crlf(&mut ws);
+    assert!(headers.starts_with("HTTP/1.1 101 Switching Protocols"));
+
+    let join = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"FogTester"}"#;
+    ws.write_all(&encode_frame(true, 0x1, join.as_bytes(), Some([1, 2, 3, 4])))
+        .expect("join yazılmalı");
+    let _welcome = read_server_ws_text(&mut ws);
+    let _initial_state = read_server_ws_text(&mut ws);
+
+    let set_weather = r#"{"type":"set_weather","preset":"heavy_fog"}"#;
+    ws.write_all(&encode_frame(true, 0x1, set_weather.as_bytes(), Some([2, 3, 4, 5])))
+        .expect("set_weather yazılmalı");
+
+    // 30 Hz döngüsünden gelen state mesajları arasında heavy_fog içeren kareyi doğrula
+    let mut saw_fog = false;
+    for _ in 0..10 {
+        let msg = read_server_ws_text(&mut ws);
+        if msg.contains("\"preset\":\"heavy_fog\"") {
+            assert!(
+                !msg.contains("\"axis-far\""),
+                "ağır siste uzaktaki düşman PVS snapshot'ına sızmamalı: {msg}"
+            );
+            saw_fog = true;
+            break;
+        }
+    }
+    assert!(saw_fog, "heavy_fog hava durumu istemciye iletilmeli");
+
+    // GET /api/federation
+    {
+        let mut fed = TcpStream::connect(addr).expect("federation bağlantısı kurulmalı");
+        fed.write_all(b"GET /api/federation HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("federation isteği yazılmalı");
+        let mut raw = String::new();
+        let _ = fed.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "federation 200 beklenir: {raw}");
+        assert!(raw.contains("authoritative-rust-shard"), "shard kimliği beklenir: {raw}");
+    }
+
+    // POST /api/reset
+    {
+        let mut rst = TcpStream::connect(addr).expect("reset bağlantısı kurulmalı");
+        rst.write_all(b"POST /api/reset HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+            .expect("reset isteği yazılmalı");
+        let mut raw = String::new();
+        let _ = rst.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "reset 200 beklenir: {raw}");
+        assert!(raw.contains("\"ok\":true"), "reset ok beklenir: {raw}");
     }
 
     stop.store(true, Ordering::Relaxed);

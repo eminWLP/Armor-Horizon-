@@ -17,7 +17,7 @@ use content::{Catalog, Team};
 use net::handshake::{extract_websocket_key, format_upgrade_response, MAX_UPGRADE_HEADER_BYTES};
 use net::{encode_text, Event as NetEvent, FrameDecoder, Limits};
 use serde::{Deserialize, Serialize};
-use sim::{Control, MatchSim, SimConfig, SpawnOptions, Viewer};
+use sim::{Control, MatchSim, SimConfig, SpawnOptions, Viewer, WeatherPreset};
 
 /// IP başına azami eşzamanlı bağlantı.
 pub const MAX_CONNECTIONS_PER_IP: usize = 8;
@@ -62,6 +62,9 @@ pub enum ClientMessage {
     },
     Radio {
         text: Option<String>,
+    },
+    SetWeather {
+        preset: String,
     },
     Reset,
 }
@@ -215,10 +218,20 @@ fn content_type_for(path: &str) -> &'static str {
 }
 
 fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &Arc<Mutex<ServerState>>) -> (u16, &'static str, Vec<u8>) {
+    let (path, _) = full_path.split_once('?').unwrap_or((full_path, ""));
+
+    if method == "POST" && path == "/api/reset" {
+        if let Ok(mut guard) = state.lock() {
+            guard.sim.reset_match();
+            let json = format!("{{\"ok\":true,\"tick\":{}}}", guard.sim.tick());
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
     if method != "GET" {
         return (405, "application/json", b"{\"ok\":false,\"error\":\"Method Not Allowed\"}".to_vec());
     }
-    let (path, _) = full_path.split_once('?').unwrap_or((full_path, ""));
 
     if path == "/health" {
         if let Ok(guard) = state.lock() {
@@ -256,6 +269,20 @@ fn handle_http_request(method: &str, full_path: &str, repo_root: &Path, state: &
                 guard.sim.tick(),
                 verified.is_ok(),
                 verified.unwrap_or(0)
+            );
+            return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if path == "/api/federation" {
+        if let Ok(guard) = state.lock() {
+            let json = format!(
+                "{{\"ok\":true,\"mode\":\"authoritative-rust-shard\",\"shards\":[{{\"id\":\"shard-1\",\"map\":\"{}\",\"vehicles\":{},\"clients\":{},\"tick\":{}}}]}}",
+                guard.map_id,
+                guard.sim.vehicle_count(),
+                guard.clients.len(),
+                guard.sim.tick()
             );
             return (200, "application/json", json.into_bytes());
         }
@@ -439,6 +466,31 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
                         },
                     );
                 }
+            }
+        }
+        ClientMessage::SetWeather { preset } => {
+            let w = match preset.as_str() {
+                "windy_gusts" => WeatherPreset::WindyGusts,
+                "heavy_fog" => WeatherPreset::HeavyFog,
+                "sandstorm" => WeatherPreset::Sandstorm,
+                "night_combat" => WeatherPreset::NightCombat,
+                _ => WeatherPreset::Clear,
+            };
+            guard.sim.set_weather(w);
+            let snap_allies = guard.sim.snapshot(Viewer::Team(Team::Allies));
+            let snap_axis = guard.sim.snapshot(Viewer::Team(Team::Axis));
+            for handle in guard.clients.values_mut() {
+                let snap = match handle.team {
+                    Some(Team::Axis) => snap_axis.clone(),
+                    _ => snap_allies.clone(),
+                };
+                send_ws_json(
+                    &mut handle.stream,
+                    &StatePayload {
+                        kind: "state",
+                        snapshot: snap,
+                    },
+                );
             }
         }
         ClientMessage::Reset => {
