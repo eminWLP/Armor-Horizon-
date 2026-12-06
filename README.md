@@ -47,7 +47,7 @@ godot_console.exe --headless --path . --script res://tests/godot/test_server_sec
 - `src/core/` — Simulation loop, Recovery FSM, AI bots, PVS LoS, and Wasm bridge
 - `src/net/` — Zero-dependency RFC 6455 WebSocket server
 - `public/` — Playable 3D Three.js client, HUD, Armor Lab, and AAA Settings
-- `data/` & `schemas/` — Versioned JSON vehicles (`9`), ammunition (`9`), and maps (`3`)
+- `data/` & `schemas/` — Versioned JSON vehicles (`10`), ammunition (`10`), and maps (`3`)
 - `tools/` — Automated schema & spawn-line-of-sight validator (`validate_assets.mjs`)
 - `test/` & `tests/godot/` — Node, WebSocket E2E, 16v16 QA Bot, and Godot security tests
 - `rfc/` — Architecture Decision Records (`ADR-001`) and Constitutional RFCs (`RFC-001`, `RFC-002`)

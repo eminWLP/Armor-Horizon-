@@ -458,6 +458,13 @@ function handleServerEvents(events) {
       if (ev.targetId === state.playerId) {
         showHitBanner("APS THREAT INTERCEPTED", "ok");
       }
+    } else if (ev.type === "era_detonated") {
+      const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
+      audio.playCannon(dist);
+      spawnBurst(ev.position, 0xffcc44, 18, 16);
+      if (ev.targetId === state.playerId) {
+        showHitBanner(`ERA BLOĞU TETİKLENDİ (${ev.hitLocation})`, "ok");
+      }
     } else if (ev.type === "spotter_assist" && ev.spotterId === state.playerId) {
       showHitBanner("GÖZCÜ KOORDİNASYON +40", "ok");
       audio.playRadioPing();
@@ -1176,26 +1183,42 @@ function renderScoreboard(snap) {
 
 document.getElementById("minimap")?.addEventListener("click", ev => {
   const me = state.snapshot?.vehicles?.find(v => v.id === state.playerId);
-  if (!me || me.class !== "spg") return;
+  if (!me) return;
   const rect = ev.currentTarget.getBoundingClientRect();
   const mapW = state.catalog.map?.size?.width ?? 600;
   const worldX = ((ev.clientX - rect.left) / rect.width - 0.5) * mapW;
   const worldZ = ((ev.clientY - rect.top) / rect.height - 0.5) * mapW;
-  const dx = worldX - me.position.x;
-  const dz = worldZ - me.position.z;
-  const dist = Math.hypot(dx, dz);
-  state.aimYaw = Math.atan2(dz, dx);
-  const v0 = 472;
-  const ratio = Math.min(0.95, (9.81 * dist) / (v0 * v0));
-  state.aimPitch = Math.min(0.75, 0.5 * Math.asin(ratio) + 0.36);
-  showHitBanner(`SPG ÇÖZÜMÜ: ${Math.round(dist)}m`, "ok");
+  if (me.class === "spg") {
+    const dx = worldX - me.position.x;
+    const dz = worldZ - me.position.z;
+    const dist = Math.hypot(dx, dz);
+    state.aimYaw = Math.atan2(dz, dx);
+    const v0 = 472;
+    const ratio = Math.min(0.95, (9.81 * dist) / (v0 * v0));
+    state.aimPitch = Math.min(0.75, 0.5 * Math.asin(ratio) + 0.36);
+    showHitBanner(`SPG ÇÖZÜMÜ: ${Math.round(dist)}m`, "ok");
+  } else {
+    state.ws?.send(JSON.stringify({ type: "ping", position: { x: worldX, y: 0, z: worldZ }, kind: "waypoint" }));
+    audio.playRadioPing();
+  }
 });
 
 let lastFrame = performance.now();
+let fpsFrames = 0;
+let fpsLastTime = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+
+  fpsFrames += 1;
+  if (now - fpsLastTime >= 1000) {
+    const fps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
+    const netEl = document.getElementById("net-status");
+    if (netEl) netEl.textContent = `${fps} FPS · 30Hz AUTH`;
+    fpsFrames = 0;
+    fpsLastTime = now;
+  }
 
   const snap = state.snapshot;
   if (snap) {
