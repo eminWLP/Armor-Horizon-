@@ -103,3 +103,15 @@ test("zero-length forward vector fails closed in LoS", () => {
   const target = { position: { x: 50, y: 0, z: 0 } };
   assert.equal(isInsideView(observer, target), false);
 });
+
+test("Anayasa §5.2: repeated >90deg/tick aim snaps flag session for replay audit", () => {
+  const match = new MatchSimulation({ vehicles, ammunition, seed: 11 });
+  match.setControl("shooter", { aimYaw: 0 });
+  assert.equal(match.vehicles.get("shooter").aimAuditFlagged, false);
+
+  match.setControl("shooter", { aimYaw: 2.2 });
+  match.setControl("shooter", { aimYaw: -1.8 });
+  match.setControl("shooter", { aimYaw: 1.9 });
+  assert.equal(match.vehicles.get("shooter").aimAuditFlagged, true);
+});
+

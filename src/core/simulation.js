@@ -154,6 +154,9 @@ export class MatchSimulation {
       afkTimer: 0,
       afkFlagged: false,
       lastAfkPos: { x: v.position?.x ?? 0, z: v.position?.z ?? 0 },
+      lastAimYaw: yaw,
+      aimSnapCount: 0,
+      aimAuditFlagged: false,
       hitHistory: [],
       spottedBy: null,
       repairProgress: 0,
@@ -315,9 +318,20 @@ export class MatchSimulation {
   }
 
   setControl(vehicleId, input) {
-    if (!this.vehicles.has(vehicleId)) return false;
+    const v = this.vehicles.get(vehicleId);
+    if (!v) return false;
     const rawYaw = Number(input.aimYaw);
     const rawPitch = Number(input.aimPitch);
+    if (Number.isFinite(rawYaw)) {
+      const yawDelta = Math.abs(normalizeAngle(rawYaw - (v.lastAimYaw ?? rawYaw)));
+      if (yawDelta > 1.57) {
+        v.aimSnapCount = (v.aimSnapCount ?? 0) + 1;
+        if (v.aimSnapCount >= 3) v.aimAuditFlagged = true;
+      } else {
+        v.aimSnapCount = Math.max(0, (v.aimSnapCount ?? 0) - 1);
+      }
+      v.lastAimYaw = rawYaw;
+    }
     const clamped = {
       throttle: clamp(Number(input.throttle ?? 0) || 0, -1, 1),
       steer: clamp(Number(input.steer ?? 0) || 0, -1, 1),
