@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 14 — B-129, B-138] — 2026-12-06
+- B-129: `crates/content/src/load.rs` içine `parse_and_validate_map_json` harita şema doğrulayıcısı eklendi.
+- B-138: `SimConfig::training_range_preset` (poligon/öğretici ön ayarı) ve uçtan uca poligon atış akışı testi eklendi.
+
 ## [Döngü 13 — B-130, B-137, B-141] — 2026-12-06
 - B-130: `crates/content/src/plugin.rs` içine şema doğrulamalı `load_mod_pack` veri paketi yükleyici eklendi.
 - B-137: `public/index.html` ve `public/styles.css` içine renk körü güvenli (`Okabe-Ito` + kenarlık deseni) HUD modül şeması (`#module-diagram`) eklendi.

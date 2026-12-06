@@ -25,6 +25,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-136 (Crew Replacement) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `crew_replacement_enabled = true`, `CREW_REPLACEMENT_DELAY_S = 20.0` | Yedek mürettebat 20 sn sonra `%50` can | Kullanıcı isterse süreyi değiştirir |
 | B-130 (Mod Pack Loader) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `load_mod_pack` (`manifest.json` + `Catalog`) | Şema doğrulamalı mod yükleme | Kullanıcı isterse giriş noktalarını değiştirir |
 | B-141 (Capture Resupply) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `capture_resupply_enabled = true` | Dost bölgede duran araç 1.5x yükler ve kit yeniler | Kullanıcı isterse bayrağı değiştirir |
+| B-129 (Map Editor Schema) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `parse_and_validate_map_json` | `schemaVersion = 2.0` + doğuş + sınır denetimi | Kullanıcı isterse kuralları genişletir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

@@ -51,12 +51,27 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **113 geçti** (`armor-server` 1, `ballistics` 3 `netcode` + 12 `physics` = 15, `content` 5 birim + 3 `repo_data` = 8, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 11 E2E + 1 `fuzz_http` = 12, `sim` 29 birim + 1 `snapshot` + 5 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 8 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 58, `xtask` 4).
+- Rust testleri: **115 geçti** (`armor-server` 1, `ballistics` 3 `netcode` + 12 `physics` = 15, `content` 6 birim + 3 `repo_data` = 9, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 11 E2E + 1 `fuzz_http` = 12, `sim` 30 birim + 1 `snapshot` + 5 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 8 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 59, `xtask` 4).
 - Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
 - Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
 - `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü 14 Raporu (`B-129`, `B-138`)
+- **Tarih:** 2026-12-06 · **Baz commit:** `2e8e659`
+- **Tamamlanan ID'ler:** `B-129`, `B-138`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (115 test, 0 uyarı, `ASSETS.md` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `115 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `crates/content/src/load.rs`, `crates/sim/src/world.rs`, `docs/ONAY_KAYITLARI.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `115` Rust testi geçer; harita JSON şema doğrulaması ve poligon öğretici akışı doğrulandı.
+- **Bloke işler:** `B-113` (harici CC0 ses dosyaları), `B-119` (SQLite bağımlılığı), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** `B-129` (`parse_and_validate_map_json`).
+- **Sonraki üç iş:** `B-142` (15. döngü araştırma güncellemesi) ve `SEVIYE_HEDEFLERI.md` üzerinden yeni döngü işleri türetilmesi (`B-113` / `B-119` ADR hazırlığı).
+- `DÖNGÜ_TAMAM`
 
 ## Döngü 13 Raporu (`B-130`, `B-137`, `B-141`)
 - **Tarih:** 2026-12-06 · **Baz commit:** `33d2376`

@@ -172,6 +172,18 @@ impl Default for SimConfig {
     }
 }
 
+impl SimConfig {
+    /// B-138: Poligon ve 5 dakikalık kısa öğretici ön ayarı.
+    pub fn training_range_preset() -> Self {
+        SimConfig {
+            mode_preset: GameModePreset::Arcade,
+            hit_markers_enabled: true,
+            spall_cone_enabled: true,
+            ..SimConfig::default()
+        }
+    }
+}
+
 /// Sim hataları.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SimError {
@@ -3320,5 +3332,25 @@ mod tests {
         }
         let v_after = sim.vehicle("a1").expect("a1");
         assert!(v_after.repair_kits >= 2, "dost bölgede dururken tamir kiti yenilenmeli");
+    }
+
+    #[test]
+    fn b138_training_range_tutorial_flow_completes() {
+        let sim_catalog = catalog();
+        let cfg = SimConfig::training_range_preset();
+        let mut sim = MatchSim::new(&sim_catalog, "map-test-range", cfg).expect("poligon");
+        sim.spawn_vehicle("cadet", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("cadet");
+        sim.spawn_vehicle("target", "vehicle-medium-tank-m4", Team::Axis, SpawnOptions::default()).expect("target");
+        sim.vehicles.get_mut("cadet").expect("c").position = Vec3::new(0.0, 0.0, -180.0);
+        sim.vehicles.get_mut("target").expect("t").position = Vec3::new(60.0, 0.0, -180.0);
+        sim.vehicles.get_mut("target").expect("t").spawn_protection = 0.0;
+
+        sim.set_control("cadet", Control { throttle: 0.5, aim_yaw: Some(0.0), aim_pitch: Some(0.0), fire: true, ..Control::default() }).expect("fire");
+        for _ in 0..12 {
+            sim.step();
+        }
+        let snap = sim.snapshot(Viewer::Team(Team::Allies));
+        assert!(!snap.hit_markers.is_empty(), "öğretici atışında isabet işaretçisi oluşmalı");
+        assert!(sim.verify_replay().is_ok());
     }
 }
