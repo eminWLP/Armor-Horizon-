@@ -566,6 +566,33 @@ test("Anayasa §4.1: SPG smoke barrage shell deploys 22m smoke screen that block
   assert.equal(losBlocked, true, "Deployed SPG smoke screen must block LoS");
 });
 
+test("PE §6: Match telemetry tracks shotsFired, hits, penetrations, and armorBlocked", async () => {
+  const { vehicles, ammunition } = await loadGameData();
+  const sim = new MatchSimulation({
+    vehicles: [vehicles[0], vehicles[1]],
+    ammunition,
+    map: { id: "stats-test", size: { width: 400, height: 400 }, obstacles: [], capturePoints: [] },
+    seed: 123
+  });
+  const [shooter, target] = [...sim.vehicles.values()];
+  shooter.team = "allies";
+  target.team = "axis";
+  shooter.position = { x: 0, y: 0, z: 0 };
+  shooter.yaw = 0;
+  shooter.turretYaw = 0;
+  target.position = { x: 40, y: 0, z: 0 };
+  target.yaw = Math.PI;
+  target.turretYaw = Math.PI;
+  shooter.spawnProtectionTimer = 0;
+  target.spawnProtectionTimer = 0;
+
+  sim.setControl(shooter.id, { fire: true, aimYaw: 0, aimPitch: -0.015 });
+  for (let i = 0; i < 15; i++) sim.step();
+  assert.equal(shooter.stats.shotsFired, 1);
+  assert.equal(shooter.stats.hits, 1);
+  assert.equal(shooter.stats.penetrations + target.stats.armorBlocked, 1);
+});
+
 
 
 

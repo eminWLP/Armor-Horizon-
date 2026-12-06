@@ -187,6 +187,7 @@ export class MatchSimulation {
       kills: 0,
       deaths: 0,
       score: 0,
+      stats: { shotsFired: 0, hits: 0, penetrations: 0, ricochets: 0, armorBlocked: 0 },
       nextTemplateId: v.id,
       lastHitBy: null,
       ...overrides
@@ -853,6 +854,7 @@ export class MatchSimulation {
 
     if (!opts.smokeShell) {
       vehicle.ammoCounts[ammoId] -= 1;
+      vehicle.stats.shotsFired += 1;
     }
     vehicle.reloadTimer = vehicle.mobility.reloadSeconds * mods.reloadFactor;
     vehicle.spawnProtectionTimer = 0;
@@ -1098,7 +1100,9 @@ export class MatchSimulation {
 
     target.lastHitBy = proj.shooterId;
     if (shooter && shooter.team !== target.team) {
+      if (!proj.coax) shooter.stats.hits += 1;
       if (impact.penetrated) {
+        if (!proj.coax) shooter.stats.penetrations += 1;
         shooter.score += 25;
         const missionKillMod = modules.find(
           m => m.state === DAMAGE_STATES.DESTROYED && (m.module === "engine" || m.module === "transmission" || m.module === "breech")
@@ -1115,6 +1119,8 @@ export class MatchSimulation {
           }
         }
       } else if (!proj.coax) {
+        if (impact.ricochet) shooter.stats.ricochets += 1;
+        target.stats.armorBlocked += 1;
         target.score += 15;
         events.push({ type: "armor_blocked", tick: this.tick, targetId: target.id, shooterId: shooter.id });
       }
@@ -1459,7 +1465,8 @@ export class MatchSimulation {
         modules: v.modules,
         kills: v.kills,
         deaths: v.deaths,
-        score: v.score
+        score: v.score,
+        stats: v.stats
       })),
       projectiles: this.projectiles.map(p => ({
         id: p.id,

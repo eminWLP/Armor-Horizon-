@@ -1162,6 +1162,21 @@ function updateHUD(snap) {
     document.getElementById("match-end-title").textContent =
       snap.winner === me?.team ? "ZAFER (VICTORY)" : snap.winner === "draw" ? "BERABERE" : "YENİLGİ (DEFEAT)";
     document.getElementById("match-end-sub").textContent = `Allies ${snap.tickets.allies} — Axis ${snap.tickets.axis}`;
+    const statsEl = document.getElementById("match-end-stats");
+    if (statsEl && me?.stats) {
+      const st = me.stats;
+      const acc = st.shotsFired > 0 ? Math.round((st.hits / st.shotsFired) * 100) : 0;
+      const penPct = st.hits > 0 ? Math.round((st.penetrations / st.hits) * 100) : 0;
+      const mvp = [...(snap.vehicles ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
+      statsEl.innerHTML = `
+        <div class="stat-box"><span>İsabet</span><strong>${acc}% (${st.hits}/${st.shotsFired})</strong></div>
+        <div class="stat-box"><span>Deliş</span><strong>${penPct}% (${st.penetrations})</strong></div>
+        <div class="stat-box"><span>Zırh Duvarı</span><strong>${st.armorBlocked}</strong></div>
+        <div class="stat-box"><span>K/D</span><strong>${me.kills}/${me.deaths}</strong></div>
+        <div class="stat-box"><span>Puan</span><strong>${me.score}</strong></div>
+        <div class="stat-box"><span>MVP</span><strong>${mvp?.playerName ?? "-"}</strong></div>
+      `;
+    }
     const hashEl = document.getElementById("match-end-hash");
     if (hashEl) hashEl.textContent = `SHA-256 Chain: ${snap.replayHash ?? "verified"}`;
   }
