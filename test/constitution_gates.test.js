@@ -387,6 +387,27 @@ test("Anayasa §3.1 & §3.2: M1A2 Abrams Iron Fist APS (120m min) & ERA single-u
   assert.ok(m1.era["hull-front"] === 0 || m1.era["turret-front"] === 0);
 });
 
+test("Anayasa §3.2: Moving unstabilized WWII tank incurs gun bounce; STAB_2AXIS Modern MBT stays stabilized", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 707 });
+  sim.vehicleTemplates = vehicles;
+
+  const sherman = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "s1", team: "allies", isBot: false });
+  const leo = sim.spawnVehicleFromTemplate("vehicle-mbt-leopard2a6", { id: "l1", team: "axis", isBot: false });
+  sherman.speed = 8.0;
+  leo.speed = 12.0;
+
+  sim.setControl("s1", { throttle: 1, aimYaw: 0, aimPitch: 0.01, fire: true });
+  sim.setControl("l1", { throttle: 1, aimYaw: Math.PI, aimPitch: 0.01, fire: true });
+  const evs = sim.step(1 / 30);
+
+  const shermanShot = evs.find(e => e.type === "fire" && e.shooterId === "s1");
+  const leoShot = evs.find(e => e.type === "fire" && e.shooterId === "l1");
+  assert.equal(shermanShot.unstabilizedMove, true);
+  assert.equal(leoShot.unstabilizedMove, false);
+});
+
+
 
 
 

@@ -870,6 +870,15 @@ export class MatchSimulation {
       }
     }
 
+    // Anayasa §3.2: Çift eksenli stabilizatör (STAB_2AXIS) olmayan araçlarda hareket halinde namlu salınımı
+    const hasStab = vehicle.capabilities?.includes("STAB_2AXIS");
+    let unstabilizedMove = false;
+    if (!hasStab && Math.abs(vehicle.speed) > 2.5) {
+      unstabilizedMove = true;
+      launchYaw += (this.random() - 0.5) * 0.04;
+      launchPitch += (this.random() - 0.5) * 0.06;
+    }
+
     const lCosP = Math.cos(launchPitch);
     const lDirX = Math.cos(launchYaw) * lCosP;
     const lDirY = Math.sin(launchPitch);
@@ -902,6 +911,7 @@ export class MatchSimulation {
       projectileId: proj.id,
       ammunitionId: ammo.id,
       blindIndirect: proj.blindIndirect,
+      unstabilizedMove,
       position: startPos,
       direction: { x: lDirX, y: lDirY, z: lDirZ }
     };
