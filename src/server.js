@@ -86,7 +86,8 @@ const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8"
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm"
 };
 
 const server = http.createServer(async (request, response) => {
@@ -206,6 +207,18 @@ const server = http.createServer(async (request, response) => {
     match.resetMatch();
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ ok: true, tick: match.tick }));
+    return;
+  }
+
+  if (urlPath === "/ballistics.wasm") {
+    try {
+      const wasmBytes = await readFile(path.resolve(__dirname, "core/ballistics.wasm"));
+      response.writeHead(200, { "content-type": "application/wasm" });
+      response.end(wasmBytes);
+    } catch {
+      response.writeHead(404, { "content-type": "text/plain" });
+      response.end("Wasm binary not found");
+    }
     return;
   }
 

@@ -167,6 +167,10 @@ const state = {
 scene.add(state.worldGroup);
 
 const audio = new TacticalAudio();
+let browserWasm = null;
+WebAssembly.instantiateStreaming(fetch("/ballistics.wasm"), {})
+  .then(res => { browserWasm = res.instance.exports; })
+  .catch(() => { browserWasm = null; });
 
 // --- Three.js Sahne Kurulumu ---
 const canvas = document.getElementById("battlefield");
@@ -558,7 +562,18 @@ async function updateArmorLab() {
     const data = await res.json();
     const out = document.getElementById("lab-result");
     const status = data.ricochet ? "SEKME (RICOCHET)" : data.penetrated ? "DELİŞ BAŞARILI" : "ZIRH DURDURDU";
-    out.textContent = `${status} | Deliş: ${data.effectivePenetration.toFixed(1)} mm vs Eşdeğer Zırh: ${data.effectiveArmor.toFixed(1)} mm | Hız: ${data.impactSpeed} m/s (${data.timeOfFlight}s)`;
+    let wasmTag = "";
+    if (browserWasm) {
+      const aMeta = state.catalog.ammunition.find(a => a.id === ammoId);
+      if (aMeta?.penetrator_type === "APFSDS" && aMeta.length_mm && aMeta.density_kgm3) {
+        const wPen = browserWasm.lanz_odermatt_penetration(aMeta.length_mm, aMeta.diameter, aMeta.density_kgm3, data.impactSpeed, Number(angle), aMeta.material === "du" ? 1 : 0);
+        wasmTag = ` [Wasm: ${wPen.toFixed(1)}mm]`;
+      } else if (aMeta?.mass_kg) {
+        const wPen = browserWasm.de_marre_penetration(aMeta.diameter, aMeta.mass_kg, data.impactSpeed, 2000);
+        wasmTag = ` [Wasm: ${wPen.toFixed(1)}mm]`;
+      }
+    }
+    out.textContent = `${status} | Deliş: ${data.effectivePenetration.toFixed(1)} mm${wasmTag} vs Eşdeğer Zırh: ${data.effectiveArmor.toFixed(1)} mm | Hız: ${data.impactSpeed} m/s (${data.timeOfFlight}s)`;
     out.style.color = data.penetrated ? "var(--ok)" : "var(--crit)";
   } catch {
     document.getElementById("lab-result").textContent = "Analiz alınamadı.";
