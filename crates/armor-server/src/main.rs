@@ -1,5 +1,5 @@
 //! Armor Horizon — Yerel Rust HTTP, Balistik Analiz ve Telemetri Sunucusu.
-//! Harici crate bağımlılığı olmadan `std::net` ve `ballistics_core` üzerinde çalışır.
+//! Harici crate bağımlılığı olmadan `std::net` ve `ballistics` üzerinde çalışır.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -7,10 +7,8 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use ballistics_core::{
-    compute_ricochet_probability, compute_spall_fraction, estimate_effective_penetration,
-    resolve_effective_armor, simulate_flight_impact_speed, solve_tdoa_3, SPEED_OF_SOUND,
-};
+use ballistics::ffi::{compute_ricochet_probability, compute_spall_fraction, estimate_effective_penetration, resolve_effective_armor, simulate_flight_impact_speed, solve_tdoa_3};
+use ballistics::SPEED_OF_SOUND;
 
 fn parse_query_f64(query: &str, key: &str, default: f64) -> f64 {
     for pair in query.split('&') {
@@ -64,7 +62,7 @@ pub fn route_request(method: &str, full_path: &str, repo_root: &Path) -> (u16, &
     let (path, query) = full_path.split_once('?').unwrap_or((full_path, ""));
 
     if path == "/health" {
-        let body = "{\"status\":\"ok\",\"engine\":\"rust-native\",\"ballistics\":\"ballistics_core\"}";
+        let body = "{\"status\":\"ok\",\"engine\":\"rust-native\",\"ballistics\":\"ballistics\"}";
         return (200, "application/json", body.as_bytes().to_vec());
     }
 
@@ -168,7 +166,7 @@ fn main() {
     let port = std::env::var("RUST_PORT").unwrap_or_else(|_| "8081".to_string());
     let addr = format!("127.0.0.1:{}", port);
     let repo_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let listener = TcpListener::bind(&addr).expect("Rust HTTP sunucusu porta bağlanamadı");
+    let listener = TcpListener::bind(&addr).unwrap_or_else(|err| { eprintln!("{}: {err}", "Rust HTTP sunucusu porta bağlanamadı"); std::process::exit(1) });
     println!("Armor Horizon Rust native server listening on http://{}", addr);
 
     for stream in listener.incoming().flatten() {

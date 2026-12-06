@@ -1,0 +1,13 @@
+[package]
+name = "content"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Armor Horizon veri sözleşmesi (schemaVersion 2.0): model, yükleyici, doğrulayıcı"
+
+[dependencies]
+ballistics = { path = "../ballistics" }
+serde = { workspace = true }
+serde_json = { workspace = true }

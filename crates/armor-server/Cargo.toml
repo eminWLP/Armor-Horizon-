@@ -1,0 +1,11 @@
+[package]
+name = "armor-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Armor Horizon yerel Rust HTTP sunucusu (zırh analizörü, TDOA demosu, statik dosyalar)"
+
+[dependencies]
+ballistics = { path = "../ballistics" }

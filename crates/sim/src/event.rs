@@ -1,0 +1,111 @@
+//! Maç olayları. Görünürlük filtresi `snapshot.rs` içinde uygulanır.
+use ballistics::geometry::Vec3;
+use content::Team;
+use serde::Serialize;
+
+/// Modül durumu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DamageState {
+    Ok,
+    Damaged,
+    Destroyed,
+}
+
+/// Dünya konumu (istemciye giden biçim).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Pos {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+impl From<Vec3> for Pos {
+    fn from(v: Vec3) -> Pos {
+        Pos { x: v.x, y: v.y, z: v.z }
+    }
+}
+
+/// Tek bir modülün isabet sonrası değişimi.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ModuleDelta {
+    pub module: String,
+    pub damage: f64,
+    pub health: f64,
+    pub state: DamageState,
+}
+
+/// Tek tikte üretilen olaylar.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    Fire {
+        tick: u64,
+        shooter_id: String,
+        projectile_id: u64,
+        position: Pos,
+        direction: Pos,
+    },
+    Impact {
+        tick: u64,
+        projectile_id: u64,
+        shooter_id: String,
+        target_id: String,
+        hit_location: String,
+        ricochet: bool,
+        penetrated: bool,
+        era_detonated: bool,
+        hull_down: bool,
+        impact_angle_deg: f64,
+        position: Pos,
+        modules: Vec<ModuleDelta>,
+    },
+    TerrainHit {
+        tick: u64,
+        projectile_id: u64,
+        shooter_id: String,
+        position: Pos,
+    },
+    Kill {
+        tick: u64,
+        killer_id: Option<String>,
+        target_id: String,
+        weapon: String,
+    },
+    MissionKill {
+        tick: u64,
+        shooter_id: String,
+        target_id: String,
+        module: String,
+    },
+    Respawn {
+        tick: u64,
+        vehicle_id: String,
+    },
+    RecoveryStarted {
+        tick: u64,
+        vehicle_id: String,
+        ally_assisted: bool,
+    },
+    Recovered {
+        tick: u64,
+        vehicle_id: String,
+    },
+    CriticalDisabled {
+        tick: u64,
+        vehicle_id: String,
+    },
+    Repaired {
+        tick: u64,
+        vehicle_id: String,
+    },
+    Capture {
+        tick: u64,
+        capture_point_id: String,
+        owner: Team,
+    },
+    MatchEnd {
+        tick: u64,
+        winner: Option<Team>,
+    },
+}
