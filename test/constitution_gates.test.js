@@ -407,6 +407,27 @@ test("Anayasa §3.2: Moving unstabilized WWII tank incurs gun bounce; STAB_2AXIS
   assert.equal(leoShot.unstabilizedMove, false);
 });
 
+test("Weather presets update windVector and heavy_fog restricts PVS spotting to 260m", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const fulda = maps.find(m => m.id === "map-fulda-frontline") ?? maps[0];
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: fulda, tickRate: 30, seed: 808 });
+  sim.vehicleTemplates = vehicles;
+  sim.map.obstacles = [];
+
+  const a = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "w-a", team: "allies" });
+  const x = sim.spawnVehicleFromTemplate("vehicle-heavy-tank-tiger", { id: "w-x", team: "axis" });
+  a.position = { x: -160, y: 0, z: 0 };
+  x.position = { x: 160, y: 0, z: 0 }; // 320m > 260m
+
+  assert.equal(sim.snapshot("allies").vehicles.some(v => v.id === "w-x"), true);
+  assert.equal(sim.setWeather("heavy_fog"), true);
+  assert.equal(sim.snapshot("allies").vehicles.some(v => v.id === "w-x"), false);
+
+  assert.equal(sim.setWeather("windy_gusts"), true);
+  assert.ok(Math.hypot(sim.windVector.x, sim.windVector.z) > 13);
+});
+
+
 
 
 

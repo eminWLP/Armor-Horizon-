@@ -43,6 +43,12 @@ const MAX_CRATERS_PER_TICK = 4;
 const MAX_CRATER_DEPTH_M = 1.8;
 const MAX_STORED_CRATERS = 48;
 
+export const WEATHER_PRESETS = Object.freeze({
+  clear: { preset: "clear", windSpeedMps: 2.0, windBearingDeg: 45, visibilityM: 2500, fogDensity: 0.0022 },
+  windy_gusts: { preset: "windy_gusts", windSpeedMps: 14.0, windBearingDeg: 115, visibilityM: 1200, fogDensity: 0.0032 },
+  heavy_fog: { preset: "heavy_fog", windSpeedMps: 4.5, windBearingDeg: 210, visibilityM: 260, fogDensity: 0.0085 }
+});
+
 const DEFAULT_DIMENSIONS = {
   hullLength: 5.8,
   hullWidth: 2.8,
@@ -97,6 +103,7 @@ export class MatchSimulation {
     this.nextSmokeId = 1;
     this.nextDroneId = 1;
     this.nextPingId = 1;
+    this.weather = { ...WEATHER_PRESETS.clear };
     this.windVector = { ...windVector };
 
     this.vehicles = new Map();
@@ -267,6 +274,19 @@ export class MatchSimulation {
     const tpl = this.vehicleTemplates.find(t => t.id === templateId);
     if (!tpl) return false;
     v.nextTemplateId = tpl.id;
+    return true;
+  }
+
+  setWeather(presetName) {
+    const p = WEATHER_PRESETS[presetName];
+    if (!p) return false;
+    this.weather = { ...p };
+    const rad = (p.windBearingDeg * Math.PI) / 180;
+    this.windVector = {
+      x: Math.cos(rad) * p.windSpeedMps,
+      y: 0,
+      z: Math.sin(rad) * p.windSpeedMps
+    };
     return true;
   }
 
@@ -1300,11 +1320,15 @@ export class MatchSimulation {
   snapshot(viewerTeam = null) {
     const obstacles = this.map?.obstacles ?? [];
     const allVehicles = [...this.vehicles.values()];
+    const maxVis = this.weather?.visibilityM ?? 2500;
     const visibleVehicles = viewerTeam
       ? allVehicles.filter(v => {
           if (v.team === viewerTeam) return true;
           const spottedByAlly = allVehicles.some(
-            ally => ally.alive && ally.team === viewerTeam && hasLineOfSight(ally.position, v.position, obstacles, this.smokeClouds)
+            ally => ally.alive
+              && ally.team === viewerTeam
+              && Math.hypot(ally.position.x - v.position.x, ally.position.z - v.position.z) <= maxVis
+              && hasLineOfSight(ally.position, v.position, obstacles, this.smokeClouds)
           );
           if (spottedByAlly) return true;
           // Etkin (jammed olmayan) dost İHA 120m içindeki hedefleri görür
@@ -1377,6 +1401,7 @@ export class MatchSimulation {
       smokeClouds: this.smokeClouds,
       craters: this.craters,
       drones: this.drones,
+      weather: this.weather,
       pings: viewerTeam ? this.pings.filter(p => p.team === viewerTeam) : this.pings,
       counterBattery: viewerTeam ? this.counterBattery.filter(cb => cb.team === viewerTeam) : this.counterBattery,
       events: this.recentEvents,

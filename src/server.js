@@ -267,6 +267,9 @@ const ws = attachWebSocketServer(server, {
           switchEra(msg.era);
         }
       }
+      if (typeof msg.weather === "string") {
+        match.setWeather(msg.weather);
+      }
       if (client.playerId) {
         match.removeVehicle(client.playerId);
       }
@@ -314,6 +317,11 @@ const ws = attachWebSocketServer(server, {
       if (requested && (requested.period ?? "WWII") === (activeMap.period ?? "WWII")) {
         match.setNextVehicle(client.playerId, requested.id);
       }
+      return;
+    }
+
+    if (msg.type === "set_weather" && typeof msg.preset === "string") {
+      match.setWeather(msg.preset);
       return;
     }
 
