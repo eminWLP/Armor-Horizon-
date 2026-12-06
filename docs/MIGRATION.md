@@ -9,12 +9,12 @@ Durum etiketleri: **TAMAM** (Rust karşılığı test kapısından geçti), **KI
 | `src/core/los.js` | `ballistics::geometry` | TAMAM | `isInsideView`, `hasLineOfSight`, segment kesişimleri |
 | `src/core/damage.js` | `crates/sim/src/world.rs` | TAMAM | Recovery FSM, modül hasarı ve 2 aşamalı Ammo Cook-Off (`cook_off_timer`) taşındı |
 | `src/core/simulation.js` | `crates/sim` | TAMAM | Hareket, ateş, isabet, zırh, ERA, siper, bölge, bilet, görünüm, tekrar, duman PVS, hava durumu, yangın/FPE, ping, Hard-Kill APS, Koaksiyel MG, `STAB_2AXIS`, `CounterBatteryEntry` CEP, SPG FO ping (`1500 m`), Ammo Cook-Off, `ReconDrone` + LWR + ECM karıştırma, aim-snap audit |
-| `src/core/ai.js` | `crates/sim/src/ai.rs` | TAMAM | Öngörülü nişan, elmas açı, engel kaçınma, onarım, kurtarma |
-| `src/core/matchmaker.js` | `crates/sim/src/matchmaker.rs` | TAMAM | Tam sayı BR; tepe-BR kilitlenmesi ve sınır hatası giderildi. `crates/server` (`/api/matchmaker/*`) içine bağlandı |
+| `src/core/ai.js` | `crates/sim/src/ai.rs` | TAMAM | Öngörülü nişan, elmas açı, engel kaçınma, onarım, kurtarma, LWR sis, İHA fırlatma, SPG uzak mesafe |
+| `src/core/matchmaker.js` | `crates/sim/src/matchmaker.rs` | TAMAM | Tam sayı BR; tepe-BR kilitlenmesi ve sınır hatası giderildi. `crates/server` (`/api/matchmaker/*` + erken çıkış kilidi) içine bağlandı |
 | `src/core/federation.js` | — | BEKLİYOR | Faz 2. `relayAvailable` sabit değeri kaldırılacak |
 | `src/core/error_handler.js` | — | BEKLİYOR | Rust'ta panik politikası: kütüphane panik üretmez; süreç kapatma kararı Faz 2 |
 | `src/net/ws.js` | `crates/net` (`lib.rs` + `handshake.rs`) | TAMAM | RFC 6455 çerçeve katmanı + sıfır bağımlılıklı SHA-1 el sıkışması |
-| `src/server.js` | `crates/server` (Faz 2) | KISMİ | HTTP (`/health`, `/api/telemetry`, `/api/replay`, `/api/catalog`, `/api/federation`, `/api/matchmaker/*`, `POST /api/reset`), WS (`set_weather`, `launch_drone`, 30 Hz `MatchSim` + `Viewer` PVS) ve 3 E2E testi tamam; eksik: canlı tarayıcı maçı kapısı |
+| `src/server.js` | `crates/server` (Faz 2) | KISMİ | HTTP (`/health`, `/api/telemetry`, `/api/replay`, `/api/catalog`, `/api/federation`, `/api/leaderboard`, `/api/matchmaker/*`, `POST /api/reset?map=...`), WS (`set_weather`, `launch_drone`, 30 Hz `MatchSim` + `Viewer` PVS) ve 4 E2E testi tamam; eksik: canlı tarayıcı maçı kapısı |
 | `rust/armor_server` | `crates/armor-server` | TAMAM | Taşındı; `ballistics` API'sine bağlandı |
 | `src/data/load.js`, `tools/validate_assets.mjs` | `crates/content` | TAMAM | Şema, yükleyici, LoS kuralı birebir |
 | `src/plugins/manifest.js` | — | BEKLİYOR | Faz 2+ |

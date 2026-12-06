@@ -4,10 +4,10 @@
 - Çalışma alanı kuruldu: `crates/ballistics`, `crates/content`, `crates/net`, `crates/sim`, `crates/server`, `crates/armor-server`, `xtask`. `rust/` dizini kaldırıldı; armor server `crates/armor-server` altına taşındı.
 - Faz 2 (`crates/net` + `crates/sim/src/ai.rs` + `crates/server`):
   - `crates/net/src/handshake.rs`: sıfır dış bağımlılıklı RFC 6455 SHA-1 + Base64 WebSocket el sıkışması (RFC test vektörüyle doğrulandı).
-  - `crates/sim/src/ai.rs`: taktik bot yapay zekâsı (öngörülü nişan, elmas açı, engel kaçınma, kurtarma).
+  - `crates/sim/src/ai.rs`: taktik bot yapay zekâsı (öngörülü nişan, elmas açı, engel kaçınma, kurtarma, LWR uyarısında sis perdesi, görüş kesilince İHA fırlatma, SPG uzak mesafe ateşi).
   - `crates/sim`: Hard-Kill APS (`try_aps_intercept`), Koaksiyel MG (`coax_fire` / `Event::CoaxFire`), `STAB_2AXIS` hareket halindeki namlu salınımı, duman perdesi (`SmokeCloud` PVS LoS kesmesi), dinamik hava durumu (`WeatherPreset`), yangın/FPE, takım içi pingler, `105mm+` `CounterBatteryEntry` (CEP `250m -> 60m -> 15m`), SPG İleri Gözetleyici (`FoPing`, `1500 m` menzil), 2 aşamalı Ammo Cook-Off (`cook_off_timer = 1.2s`), `ReconDrone` (`120 m` PVS görüş + LWR uyarısı + ECM `90 m` karıştırma / `Event::DroneJammed`), Anayasa §5.2 aim-snap audit bayrağı (`flagged_for_audit`) ve 16v16 (32 araç) 300-tik fuzz testi (`qa_fuzz_16v16.rs`) eklendi.
-  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping`, `/api/replay`, `/api/federation`, `/api/matchmaker/enqueue|form|status`, `POST /api/reset`, `/api/telemetry` `flaggedVehicles` + `matchmakerQueued`, WS `set_weather`, IP bağlantı sınırı, 3 gerçek TCP/WS E2E testi).
-  - `public/game.js`: `drone_launched`, `drone_jammed`, `cook_off_start`, `cook_off_detonate`, `APS_HARDKILL`/`OPTICS_THERMAL` ve İHA kamerası Rust sunucusuyla hizalandı.
+  - `crates/server`: otoriter 30 Hz HTTP + WebSocket oyun sunucusu (`Viewer::Team(team)` bazlı PVS yayını, `ping`, `/api/replay`, `/api/federation`, `/api/leaderboard`, `/api/matchmaker/enqueue|form|status`, `POST /api/reset?map=...`, erken çıkış kilidi, `/api/telemetry` `flaggedVehicles` + `matchmakerQueued`, WS `set_weather`, IP bağlantı sınırı, 4 gerçek TCP/WS E2E testi).
+  - `public/game.js`: `drone_launched`, `drone_jammed`, `cook_off_start`, `cook_off_detonate`, `APS_HARDKILL`/`OPTICS_THERMAL`, İHA kamerası `yaw` güvenliği ve `ammoCounts`/katalog yedekli `ammoLoadout` çözümü Rust sunucusuyla hizalandı.
   - `src/core/ballistics.wasm`: `crates/ballistics` üzerinden `wasm32-unknown-unknown` ile yeniden üretildi.
 - Balistik: typed API ve eski wasm sözleşmesi (`ffi.rs`). Kalibrasyon kapıları (KwK43, KwK36, M61, DM53) ve NaN taraması geçiyor.
 - Veri: schemaVersion 2.0 modelleri, yükleyici, doğrulayıcı. Depodaki veri, bilinen açıklar dışında kurallara uyuyor (LoS kuralı legacy ile birebir).
@@ -48,7 +48,7 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, veri: 6 bilinen açık satırı hariç hata yok, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **68 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 3 E2E, `sim` 12 birim + 2 ai + 2 artillery_and_cookoff + 3 combat_systems + 3 deterministik + 2 çevre/duman + 6 eşleştirici + 2 qa_fuzz_16v16 + 3 tactical_mechanics, `xtask` 1).
+- Rust testleri: **71 geçti** (`armor-server` 1, `ballistics` 12, `content` 3, `net` 13, `server` 4 E2E, `sim` 12 birim + 4 ai + 2 artillery_and_cookoff + 3 combat_systems + 3 deterministik + 2 çevre/duman + 6 eşleştirici + 2 qa_fuzz_16v16 + 3 tactical_mechanics, `xtask` 1).
 - Wasm: `cargo build -p ballistics --release --target wasm32-unknown-unknown` ile `src/core/ballistics.wasm` güncellendi.
 - Legacy Node: `npm run check` çıkış 0; `npm test` **45/45**.
 - Godot 4.7 (`godot_console.exe --headless`): `tests/godot/test_server_security.gd` **`PASSED (12/12)`**.
