@@ -134,6 +134,7 @@ export class MatchSimulation {
     return {
       ...v,
       team: overrides.team ?? v.team ?? "allies",
+      squadId: overrides.squadId ?? null,
       isBot: overrides.isBot ?? v.isBot ?? false,
       playerName: overrides.playerName ?? v.name ?? v.id,
       camoHex: overrides.camoHex ?? null,
@@ -244,13 +245,14 @@ export class MatchSimulation {
     return { valid: true, checkedTicks: this.replay.length, finalHash: this.replayHash };
   }
 
-  spawnVehicleFromTemplate(templateId, { id, team, isBot = false, playerName = null, camoHex = null }) {
+  spawnVehicleFromTemplate(templateId, { id, team, isBot = false, playerName = null, camoHex = null, squadId = null }) {
     const tpl = this.vehicleTemplates.find(v => v.id === templateId) ?? this.vehicleTemplates[0];
     if (!tpl) return null;
     const spawn = this.#pickSpawnPoint(team ?? tpl.team ?? "allies");
     const state = this.#initVehicleState(tpl, {
       id,
       team: team ?? tpl.team ?? "allies",
+      squadId,
       isBot,
       playerName: playerName ?? tpl.name,
       camoHex,
@@ -1143,6 +1145,16 @@ export class MatchSimulation {
     if (killer && killer.id !== target.id && killer.team !== target.team) {
       killer.kills += 1;
       killer.score += 150;
+      if (killer.squadId) {
+        for (const mate of this.vehicles.values()) {
+          if (mate.alive && mate.id !== killer.id && mate.squadId === killer.squadId) {
+            if (Math.hypot(mate.position.x - killer.position.x, mate.position.z - killer.position.z) <= 80) {
+              mate.score += 25;
+              events.push({ type: "squad_assist", tick: this.tick, vehicleId: mate.id });
+            }
+          }
+        }
+      }
     }
 
     this.tickets[target.team] = Math.max(0, (this.tickets[target.team] ?? 0) - 50);
@@ -1357,6 +1369,7 @@ export class MatchSimulation {
         camoHex: v.camoHex,
         class: v.class,
         team: v.team,
+        squadId: v.squadId,
         isBot: v.isBot,
         alive: v.alive,
         recoveryState: v.recoveryState,

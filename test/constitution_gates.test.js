@@ -440,6 +440,41 @@ test("Anayasa §5.1: Host Migration elects lowest-RTT peer with majority StateHa
   assert.equal(elected.peerId, "p2");
 });
 
+test("Anayasa §2.2: Nearby squadmate receives +25 Squad Coordination bonus on kill", async () => {
+  const { vehicles, ammunition, maps } = await loadGameData();
+  const sim = new MatchSimulation({ vehicles: [], ammunition, map: maps[0], tickRate: 30, seed: 555 });
+  sim.vehicleTemplates = vehicles;
+  const k1 = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "sq-1", team: "allies", squadId: "ALPHA" });
+  const k2 = sim.spawnVehicleFromTemplate("vehicle-medium-tank-m4", { id: "sq-2", team: "allies", squadId: "ALPHA" });
+  const enemy = sim.spawnVehicleFromTemplate("vehicle-spaag-test", { id: "sq-x", team: "axis" });
+  k1.position = { x: 0, y: 0, z: 0 };
+  k2.position = { x: 25, y: 0, z: 10 };
+  enemy.modules.crew.state = "destroyed";
+  enemy.modules.crew.health = 0;
+
+  sim.step(1 / 30);
+  // Doğrudan öldürme olayı için tiger'ı vurarak test edelim
+  k2.score = 0;
+  k1.position = { x: -30, y: 0, z: 0 };
+  k2.position = { x: -20, y: 0, z: 10 };
+  const target = sim.spawnVehicleFromTemplate("vehicle-spaag-test", { id: "sq-x2", team: "axis" });
+  target.position = { x: 20, y: 0, z: 0 };
+  target.spawnProtectionTimer = 0;
+  for (const modName of ["hull-side", "hull-rear", "turret-side", "engine"]) {
+    target.modules[modName].health = 0;
+    target.modules[modName].state = "destroyed";
+  }
+  target.modules["hull-front"].health = 5;
+  k1.turretYaw = 0;
+  sim.setControl("sq-1", { aimYaw: 0, aimPitch: -0.015, fire: true });
+  for (let t = 0; t < 10; t += 1) {
+    sim.step(1 / 30);
+    sim.setControl("sq-1", { aimYaw: 0, aimPitch: -0.015, fire: false });
+  }
+  assert.ok(k2.score >= 25);
+});
+
+
 
 
 

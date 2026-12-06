@@ -646,6 +646,7 @@ function deployToBattlefield() {
     vehicleTemplateId: state.selectedVehicleId,
     team: state.selectedTeam,
     playerName: callsign,
+    squadId: document.getElementById("input-squad")?.value.trim() || null,
     camoHex: document.getElementById("select-camo")?.value || null,
     weather: document.getElementById("select-weather")?.value || "clear"
   }));
@@ -1177,7 +1178,8 @@ function renderMinimap(snap, me) {
   for (const v of snap.vehicles ?? []) {
     if (!v.alive) continue;
     const p = toCanvas(v.position.x, v.position.z);
-    ctx.fillStyle = v.id === me?.id ? "#f5b041" : v.team === "allies" ? "#3b9eff" : "#ff574d";
+    const isSquadmate = me?.squadId && v.squadId === me.squadId && v.id !== me.id;
+    ctx.fillStyle = v.id === me?.id ? "#f5b041" : isSquadmate ? "#E69F00" : v.team === "allies" ? "#3b9eff" : "#ff574d";
     ctx.beginPath();
     ctx.arc(p.x, p.y, v.id === me?.id ? 4 : 3, 0, Math.PI * 2);
     ctx.fill();
