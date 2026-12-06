@@ -69,6 +69,7 @@ func _init() -> void:
 	assert(not server.validate_and_apply_input(101, oob_input, 8000), "Harita sınırı dışı konum reddedilmeli")
 
 	# 10. Yangın söndürme (FPE) hak ve durum doğrulaması
+	# UYARI: Üretimde ulaşılamaz durum enjekte ediliyor (ölü RPC yolu: submit_fire, submit_extinguish ve sync_impact_event istemci tarafından çağrılmıyor).
 	assert(not server.validate_and_apply_extinguish(101), "Yangın yokken söndürme reddedilmeli")
 	server.peers[101]["fire_ticks"] = 90
 	assert(server.validate_and_apply_extinguish(101), "Yangın varken ilk FPE hakkı kabul edilmeli")
