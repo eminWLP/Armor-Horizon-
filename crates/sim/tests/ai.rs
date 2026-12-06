@@ -110,3 +110,22 @@ fn recon_bot_launches_drone_when_enemy_occluded() {
     let ctrl = sim::ai::compute_bot_control(&bot_state, &[&enemy_state], &[], &[wall], 1500.0);
     assert!(ctrl.launch_drone, "görüş kesildiğinde termal/keşif botu İHA fırlatmalı");
 }
+
+#[test]
+fn b121_grid_astar_routes_around_obstacle_and_roles_differ() {
+    use ballistics::geometry::{Aabb, Vec3};
+    use sim::ai::{grid_astar_next_waypoint, role_goal_offset, BotRole};
+
+    let start = Vec3::new(-48.0, 0.0, 0.0);
+    let goal = Vec3::new(48.0, 0.0, 0.0);
+    let blocker = Aabb::from_base_center(Vec3::new(0.0, 0.0, 0.0), Vec3::new(16.0, 10.0, 32.0));
+    let wp = grid_astar_next_waypoint(start, goal, &[blocker], 16.0, 160.0);
+    // İlk ara nokta doğrudan merkezdeki engele çarpmamalı; z ekseninde sapmalı veya kaçınmalı.
+    assert!(!(wp.x == 0.0 && wp.z == 0.0), "A* engelin içinden geçmemeli: {wp:?}");
+
+    let recon_goal = role_goal_offset(BotRole::Recon, goal, start);
+    let flank_goal = role_goal_offset(BotRole::Flank, goal, start);
+    let support_goal = role_goal_offset(BotRole::Support, goal, start);
+    assert_ne!(recon_goal.z, flank_goal.z);
+    assert!(support_goal.x < recon_goal.x);
+}

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <canvas id="battlefield"></canvas>
+  <canvas id="battlefield" aria-label="Tactical Battlefield View" tabindex="0"></canvas>
 
   <!-- Gunner Optic Scope Overlay -->
   <div id="optic-overlay" class="hidden">
@@ -33,7 +33,7 @@
   </div>
 
   <!-- Tactical HUD -->
-  <div id="hud" class="hidden">
+  <div id="hud" class="hidden" role="region" aria-label="Tactical Heads-Up Display">
     <header class="hud-top">
       <div class="ticket-block allies">
         <span class="team-label" data-i18n="hud.team.allies">ALLIES</span>
@@ -57,7 +57,7 @@
       <span id="net-status" data-i18n="hud.net.auth">30Hz AUTH</span>
     </div>
 
-    <aside id="kill-feed" class="kill-feed"></aside>
+    <aside id="kill-feed" class="kill-feed" role="log" aria-live="polite" aria-label="Combat Event Feed"></aside>
     <aside id="radio-log" class="radio-log"></aside>
 
     <div id="radio-wheel" class="radio-wheel hidden">
@@ -269,6 +269,15 @@
           <span>TELSİZ / ARAYÜZ UYARILARI</span>
           <input id="set-vol-radio" type="range" min="0" max="1" step="0.05" value="0.75">
         </label>
+        <label class="cb-toggle">
+          <input id="set-reduced-motion" type="checkbox" aria-label="Azaltılmış Hareket" onchange="document.documentElement.classList.toggle('reduced-motion', this.checked)">
+          <span>Azaltılmış Hareket (Reduced Motion)</span>
+        </label>
+        <label class="cb-toggle">
+          <input id="set-font-large" type="checkbox" aria-label="Büyük Yazı Boyutu" onchange="document.documentElement.classList.toggle('font-large', this.checked)">
+          <span>Büyük Yazı Boyutu (Large Text)</span>
+        </label>
+        <button id="btn-lang-toggle" type="button" class="btn-secondary" data-i18n="menu.language" aria-label="Dili Değiştir" onclick="window.ArmorI18n && window.ArmorI18n.toggleLocale()">LANG: EN</button>
       </div>
     </div>
   </div>

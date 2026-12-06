@@ -1,5 +1,7 @@
 //! Taktik Bot Yapay Zekâsı (Faz 2): hedef seçimi, engel kaçınma, elmas zırh açılama,
 //! öngörülü balistik nişan alma, onarım ve kritik kurtarma (Recovery).
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::f64::consts::{PI, TAU};
 
 use ballistics::constants::GRAVITY;
@@ -17,6 +19,138 @@ fn normalize_angle(mut rad: f64) -> f64 {
         rad += TAU;
     }
     rad
+}
+
+/// Bot taktik rolü (B-121).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BotRole {
+    Recon,
+    Flank,
+    Support,
+}
+
+impl BotRole {
+    pub fn for_vehicle_class(class: &str) -> Self {
+        match class {
+            "light" | "spaag" => BotRole::Recon,
+            "medium" | "tank_destroyer" => BotRole::Flank,
+            _ => BotRole::Support,
+        }
+    }
+}
+
+/// Role göre hedef konum ofsetini hesaplar.
+pub fn role_goal_offset(role: BotRole, goal: Vec3, bot_pos: Vec3) -> Vec3 {
+    let dx = goal.x - bot_pos.x;
+    let dz = goal.z - bot_pos.z;
+    let dist = dx.hypot(dz).max(1.0);
+    let nx = dx / dist;
+    let nz = dz / dist;
+    match role {
+        BotRole::Recon => goal,
+        BotRole::Flank => Vec3::new(goal.x - nz * 45.0, goal.y, goal.z + nx * 45.0),
+        BotRole::Support => {
+            let standoff = 80.0_f64.min(dist * 0.4);
+            Vec3::new(goal.x - nx * standoff, goal.y, goal.z - nz * standoff)
+        }
+    }
+}
+
+/// 2B ızgara A* yol bulucu: engellerden kaçınan bir sonraki ara hedef noktasını döner.
+pub fn grid_astar_next_waypoint(
+    start: Vec3,
+    goal: Vec3,
+    obstacles: &[Aabb],
+    cell_m: f64,
+    half_extent_m: f64,
+) -> Vec3 {
+    let step = cell_m.max(4.0);
+    let clearance = 3.0;
+    let blocked = |wx: f64, wz: f64| -> bool {
+        obstacles.iter().any(|b| {
+            wx >= b.min.x - clearance
+                && wx <= b.max.x + clearance
+                && wz >= b.min.z - clearance
+                && wz <= b.max.z + clearance
+        })
+    };
+    let to_cell = |v: f64| -> i32 { (v / step).round() as i32 };
+    let to_world = |c: i32| -> f64 { f64::from(c) * step };
+    let max_cell = ((half_extent_m / step).ceil() as i32).clamp(4, 48);
+
+    let sx = to_cell(start.x).clamp(-max_cell, max_cell);
+    let sz = to_cell(start.z).clamp(-max_cell, max_cell);
+    let gx = to_cell(goal.x).clamp(-max_cell, max_cell);
+    let gz = to_cell(goal.z).clamp(-max_cell, max_cell);
+    if (sx, sz) == (gx, gz) {
+        return goal;
+    }
+
+    let heur = |x: i32, z: i32| -> i64 {
+        let dx = i64::from((gx - x).abs());
+        let dz = i64::from((gz - z).abs());
+        (dx + dz) * 10
+    };
+
+    let mut open = BinaryHeap::new();
+    let mut g_score: BTreeMap<(i32, i32), i64> = BTreeMap::new();
+    let mut came_from: BTreeMap<(i32, i32), (i32, i32)> = BTreeMap::new();
+    g_score.insert((sx, sz), 0);
+    open.push(Reverse((heur(sx, sz), 0_i64, sx, sz)));
+
+    let dirs: [(i32, i32, i64); 8] = [
+        (1, 0, 10),
+        (-1, 0, 10),
+        (0, 1, 10),
+        (0, -1, 10),
+        (1, 1, 14),
+        (1, -1, 14),
+        (-1, 1, 14),
+        (-1, -1, 14),
+    ];
+
+    let mut reached = None;
+    let mut expansions = 0usize;
+    while let Some(Reverse((_f, g, cx, cz))) = open.pop() {
+        if (cx, cz) == (gx, gz) {
+            reached = Some((cx, cz));
+            break;
+        }
+        expansions += 1;
+        if expansions > 1600 {
+            break;
+        }
+        if g > *g_score.get(&(cx, cz)).unwrap_or(&i64::MAX) {
+            continue;
+        }
+        for (dx, dz, cost) in dirs {
+            let nx = cx + dx;
+            let nz = cz + dz;
+            if nx.abs() > max_cell || nz.abs() > max_cell {
+                continue;
+            }
+            if (nx, nz) != (gx, gz) && blocked(to_world(nx), to_world(nz)) {
+                continue;
+            }
+            let ng = g + cost;
+            if ng < *g_score.get(&(nx, nz)).unwrap_or(&i64::MAX) {
+                g_score.insert((nx, nz), ng);
+                came_from.insert((nx, nz), (cx, cz));
+                open.push(Reverse((ng + heur(nx, nz), ng, nx, nz)));
+            }
+        }
+    }
+
+    let Some(mut cur) = reached else {
+        return goal;
+    };
+    while let Some(&prev) = came_from.get(&cur) {
+        if prev == (sx, sz) {
+            return Vec3::new(to_world(cur.0), goal.y, to_world(cur.1));
+        }
+        cur = prev;
+    }
+    goal
 }
 
 /// Bir bot için deterministik kontrol girdisi üretir.
@@ -98,7 +232,10 @@ pub fn compute_bot_control(
         // Kundağı motorlu topçu yakın temastan kaçınır
         throttle = -0.5;
     } else {
-        let to_goal_yaw = (goal.z - bot.position.z).atan2(goal.x - bot.position.x);
+        let role = BotRole::for_vehicle_class(&bot.class);
+        let role_goal = role_goal_offset(role, goal, bot.position);
+        let waypoint = grid_astar_next_waypoint(bot.position, role_goal, &boxes, 16.0, 480.0);
+        let to_goal_yaw = (waypoint.z - bot.position.z).atan2(waypoint.x - bot.position.x);
         let mut diff = normalize_angle(to_goal_yaw - bot.yaw);
 
         for obs in obstacles {

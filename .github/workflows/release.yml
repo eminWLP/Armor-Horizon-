@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binary
+        run: cargo build --release --locked -p server
+      - name: Package and compute SHA256
+        run: |
+          mkdir -p dist
+          cp target/release/server dist/armor-horizon-server-linux-x86_64
+          (cd dist && sha256sum armor-horizon-server-linux-x86_64 > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: armor-horizon-release
+          path: dist/

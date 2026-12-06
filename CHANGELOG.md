@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 8 — B-115, B-120, B-121] — 2026-12-06
+- B-115: `public/index.html` ve `public/styles.css` içine `aria-label`, `role`, `tabindex`, `:focus-visible`, `prefers-reduced-motion`, `.reduced-motion` ve `.font-large` erişilebilirlik temeli eklendi.
+- B-120: Çok aşamalı `Dockerfile` ve etiket tetiklemeli `.github/workflows/release.yml` (`SHA256SUMS.txt` özetli, kod imzasız) eklendi.
+- B-121: `crates/sim/src/ai.rs` içine `BotRole` (`Recon`, `Flank`, `Support`), `role_goal_offset` ve `grid_astar_next_waypoint` ızgara A* yol bulucu eklendi.
+
 ## [Döngü 7 — B-114, B-117, B-118] — 2026-12-06
 - B-114: `crates/content/src/i18n.rs` (%100 TR/EN anahtar kapsamı testi) ve `public/i18n.js` + `public/index.html` `data-i18n` bağlamaları eklendi.
 - B-117: `POST /api/moderation/mute`, hız sınırlı (`5/dk`) `POST /api/moderation/report`, `GET /api/moderation/audit` ve susturulmuş oyuncu telsiz engellemesi eklendi.
