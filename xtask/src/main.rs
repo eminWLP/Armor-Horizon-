@@ -52,8 +52,9 @@ const REQUIRED_DOCS: [&str; 22] = [
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         None | Some("verify") => verify(),
+        Some("bench") => bench(),
         Some("help") | Some("--help") | Some("-h") => {
-            println!("kullanım: cargo run -p xtask -- verify");
+            println!("kullanım: cargo run -p xtask -- [verify|bench]");
             ExitCode::SUCCESS
         }
         Some(other) => {
@@ -61,6 +62,75 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn bench() -> ExitCode {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let catalog = match content::Catalog::load_dir(&root.join("data")) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("veri yüklenemedi: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut match_sim = match sim::MatchSim::new(&catalog, "map-fulda-frontline", sim::SimConfig::default()) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("sim başlatılamadı: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for i in 0..16 {
+        let a = format!("bench-a-{i}");
+        let x = format!("bench-x-{i}");
+        let _ = match_sim.spawn_vehicle(
+            &a,
+            "vehicle-mbt-m1a2-abrams",
+            content::Team::Allies,
+            sim::SpawnOptions { is_bot: true, ..sim::SpawnOptions::default() },
+        );
+        let _ = match_sim.spawn_vehicle(
+            &x,
+            "vehicle-mbt-leopard2a6",
+            content::Team::Axis,
+            sim::SpawnOptions { is_bot: true, ..sim::SpawnOptions::default() },
+        );
+    }
+    let mut prev = match_sim.snapshot(sim::Viewer::Team(content::Team::Allies));
+    let mut total_ms = 0.0f64;
+    let mut max_ms = 0.0f64;
+    let mut full_bytes = 0usize;
+    let mut delta_bytes = 0usize;
+    let ticks = 100usize;
+    for _ in 0..ticks {
+        let t0 = std::time::Instant::now();
+        match_sim.step_bots();
+        match_sim.step();
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        total_ms += ms;
+        if ms > max_ms {
+            max_ms = ms;
+        }
+        let curr = match_sim.snapshot(sim::Viewer::Team(content::Team::Allies));
+        let delta = curr.delta_from(&prev);
+        full_bytes = serde_json::to_vec(&curr).map(|v| v.len()).unwrap_or(0);
+        delta_bytes = serde_json::to_vec(&delta).map(|v| v.len()).unwrap_or(0);
+        prev = curr;
+    }
+    let wasm_bytes = fs::metadata(root.join("public/wasm/ballistics.wasm"))
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let report = serde_json::json!({
+        "vehicles": 32,
+        "ticks": ticks,
+        "avgTickMs": (total_ms / ticks as f64),
+        "maxTickMs": max_ms,
+        "fullSnapshotBytes": full_bytes,
+        "deltaSnapshotBytes": delta_bytes,
+        "wasmBytes": wasm_bytes,
+    });
+    println!("{report}");
+    ExitCode::SUCCESS
 }
 
 fn verify() -> ExitCode {

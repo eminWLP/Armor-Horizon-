@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-06 · Baz: `origin/main` `6288037`
+Tarih: 2026-12-06 (Döngü 5 güncellemesi) · Baz: `main` (`ce2ceeb`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları ve depo taraması (anahtar kelime ve dosya varlığı).
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -14,18 +14,18 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 3 | Fuze mesafesi ve HE küre hasarı | Fuze 0,5–1,5 m; küre içindeki modül ve mürettebat hasar alır (WT) | Kısmi: HE sıçraması basit, fuze mesafesi yok | P1 |
 | 4 | Modül hasarı | Motor, şanzıman, namlu, mühimmat rafı; mühimmat rafı imhası ciddi sonuç (WT) | Var: modül sistemi, cook-off (`d2cd6a5`) | Bakım |
 | 5 | Bireysel mürettebat | Her mürettebat ayrı birim (WT) | Var: sürücü, nişancı, yükleyici, komutan | Bakım |
-| 6 | Mürettebat otomatik iyileşmesi | Hasarsız süre sonunda minimum işlevsel seviyeye dönüş (WT yol haritası) | Yok (`heal` araması yalnızca `health` alanlarını buldu) | P1 |
+| 6 | Mürettebat otomatik iyileşmesi | Hasarsız süre sonunda minimum işlevsel seviyeye dönüş (WT yol haritası) | Var: `B-108` (`CREW_HEAL_DELAY_S = 45.0`, `crew_heal_enabled`) | Bakım |
 | 7 | Mürettebat değişimi ve geçici cezalar | Sürücü ölümü aracı bir süre durdurabilir; mürettebat değişimi planı (WT) | Kısmi: sürücü ölümünde hız çarpanı var, değişim yok | P2 |
 | 8 | Yangın ve ventilasyon paneli | Ventilasyon panelleri mühimmat bölmesi yangınını dışarı yönlendirir (WT) | Kısmi: yangın var (`b764c70`), ventilasyon yok | P2 |
 | 9 | Sekme, aşırı kalibre, eğim | Eğim ve kalibre ile etkin zırh değişir (WT, WoT) | Var | Bakım |
 | 10 | ERA, APS, ECM, duman, drone | Genre standardı | Var (`b05eab8`, `834ab79`, `b764c70`, `21f9f86`) | Bakım |
 | 11 | Karşı-batarya ve ileri gözetleyici | Genre standardı | Var (`d2cd6a5`) | Bakım |
 | 12 | Kurtarma (felç) durumu | Proje tasarımı (Anayasa §2.1) | Var: Recovery FSM | Bakım |
-| 13 | Oyun modları (Arkade / Gerçekçi / Simülatör) | AB'de yardım ve basit fizik; SB'de HUD yardımı yok (WT) | Yok | P1 |
-| 14 | Eşleştirme | Skill tabanlı bileşen yok, tier ve sınıf dengesi (WoT); takım başına en fazla 2 SPG (WoT) | Kısmi: BR, bilet, squad parity var; SPG sınırı yok | P1 |
+| 13 | Oyun modları (Arkade / Gerçekçi / Simülatör) | AB'de yardım ve basit fizik; SB'de HUD yardımı yok (WT) | Var: `B-110` (`GameModePreset::Arcade \| Realistic \| Simulator`) | Bakım |
+| 14 | Eşleştirme | Skill tabanlı bileşen yok, tier ve sınıf dengesi (WoT); takım başına en fazla 2 SPG (WoT) | Var: `B-111` (`MAX_SPG_PER_TEAM = 2`, BR, bilet, squad parity) | Bakım |
 | 15 | Kamuflaj | Kamuflaj tespiti etkiler (WoT) | Kısmi: alan var, tespit etkisi doğrulanmadı | P2 |
 | 16 | Menzil bulucu modülü | Belirli araçlara menzil bulucu (WT) | Yok | P2 |
-| 17 | İsabet işaretleyici (takım görünür) | Vurulan noktada, düşman hareket etse de duran işaret (WT) | Yok | P1 |
+| 17 | İsabet işaretleyici (takım görünür) | Vurulan noktada, düşman hareket etse de duran işaret (WT) | Var: `B-109` (`HitMarkerView`, 8 sn, PVS korumalı) | Bakım |
 | 18 | Bölge yakalama | Yeniden yükleme, oyuncu hareket etmeyince başlar (WT) | Var: bölge ve bilet; yeniden yükleme kuralı yok | P3 |
 | 19 | Mürettebat becerileri ve eğitim | Beceri ve perk; mürettebat araçlar arası taşınabilir (WoT) | Yok | P2 |
 | 20 | Yalnızca kazanımla ilerleme | Ücretli hızlandırma genre'de yaygın (WoT); biz ücretsiz kalacağız | Yok | P2 |
@@ -34,18 +34,18 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Yok | P2 |
 | 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: taktik bot (`c9e97d3`) | P1 (navigasyon) |
 | 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Yok (`pathfind`, `astar`, `navmesh` araması boş) | P1 |
-| 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Yok (`predict`, `reconcil` araması boş) | P0 |
-| 27 | Enterpolasyon | Gambetta, Bölüm III | Yok (`interpolat` araması boş) | P0 |
-| 28 | Gecikme telafisi | Gambetta, Bölüm IV | Yok (`rewind`, `lag comp` araması boş) | P0 |
-| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Yok: `delta` yalnızca bir açı değişkeni | P0 |
+| 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`) | Bakım |
+| 27 | Enterpolasyon | Gambetta, Bölüm III | Var: `B-105` (WASM `100 ms` tampon) | Bakım |
+| 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
+| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` (`SnapshotDelta` v2 + v1 geri dönüş) | Bakım |
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
 | 31 | Ses | Genre standardı | Kısmi: tek `AudioContext` (`public/game.js`); isabet türüne göre ses bulunamadı | P1 |
 | 32 | HUD | Genre standardı | Kısmi: temel HUD; modül hasar şeması bulunamadı | P1 |
 | 33 | Erişilebilirlik | Anayasa §7 | Kısmi: renk körü geçişi var (`body.colorblind`); `aria` niteliği bulunamadı | P1 |
 | 34 | Yerelleştirme | Genre standardı | Yok | P1 |
 | 35 | Moderasyon | Topluluk gereği | Yok | P1 |
-| 36 | Kalite kapıları | Güvenlik ve sürdürülebilirlik | Kısmi: `ci.yml` var; `deny.toml`, `dependabot.yml`, `rustfmt.toml`, `clippy.toml` yok | P0 |
-| 37 | Varlık lisans defteri | Hukuk | Yok: `ASSETS.md` ve `CREDITS` yok; depoda ikili varlık yok | P0 |
+| 36 | Kalite kapıları | Güvenlik ve sürdürülebilirlik | Var: `B-103` (`ci.yml`, `deny.toml`, `dependabot.yml`, `xtask verify/bench`) | Bakım |
+| 37 | Varlık lisans defteri | Hukuk | Var: `B-102` (`ASSETS.md` + `xtask` kapısı) | Bakım |
 
 ## 2. Netcode dersleri (Gambetta serisi)
 

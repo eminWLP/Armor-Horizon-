@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 5 — B-111, B-126, B-142] — 2026-12-06
+- B-111: `Matchmaker::enqueue_with_class` ve `MAX_SPG_PER_TEAM = 2` ile takım başına en fazla 2 SPG sınırı eklendi.
+- B-126: `cargo run --release -p xtask -- bench` eklendi (32 araç ortalama `0.098 ms`/tik, WASM `27.986` bayt).
+- B-142: 5. döngü araştırma taraması (`docs/ARASTIRMA_TUR.md`) güncellendi.
+
 ## [Döngü 4 — B-108, B-109, B-110] — 2026-12-06
 - B-108: Mürettebat otomatik iyileşmesi (`CREW_HEAL_DELAY_S = 45.0`, `crew_heal_enabled = true`) eklendi.
 - B-109: Takım içi 8 sn sabit isabet işaretleyici (`HitMarkerView`, `HIT_MARKER_TTL_S = 8.0`, PVS sızıntısız) eklendi.

@@ -51,12 +51,27 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **96 geçti** (`armor-server` 1, `ballistics` 3 `netcode` + 12 `physics` = 15, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 9 E2E + 1 `fuzz_http` = 10, `sim` 19 birim + 1 `snapshot` + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 6 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 45, `xtask` 4).
+- Rust testleri: **97 geçti** (`armor-server` 1, `ballistics` 3 `netcode` + 12 `physics` = 15, `content` 3 birim + 3 `repo_data` = 6, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 9 E2E + 1 `fuzz_http` = 10, `sim` 19 birim + 1 `snapshot` + 4 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 7 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 46, `xtask` 4).
 - Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
 - Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
 - `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü 5 Raporu (`B-111`, `B-126`, `B-142`)
+- **Tarih:** 2026-12-06 · **Baz commit:** `ce2ceeb`
+- **Tamamlanan ID'ler:** `B-111`, `B-126`, `B-142`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (97 test, 0 uyarı, `ASSETS.md` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `97 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+  - `cargo run --release -p xtask -- bench` → `{"avgTickMs":0.097709,"deltaSnapshotBytes":47892,"fullSnapshotBytes":48478,"maxTickMs":0.2109,"ticks":100,"vehicles":32,"wasmBytes":27986}`
+- **Değişen dosyalar:** `crates/sim/src/matchmaker.rs`, `crates/sim/tests/matchmaker.rs`, `xtask/Cargo.toml`, `xtask/src/main.rs`, `docs/ARASTIRMA_TUR.md`, `docs/ONAY_KAYITLARI.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** Rust test sayısı `97` (+1: `b111_matchmaker_caps_spg_at_two_per_team`); 32 araçlı 16v16 ortalama tik süresi `0.098 ms` (tavan `0.211 ms` ≤ `3.0 ms`), WASM `27.986` bayt, tam snapshot `48.478` bayt.
+- **Bloke işler:** `BLOKE-İNSAN` yok.
+- **Varsayılan uygulanan kararlar:** `B-111` (`MAX_SPG_PER_TEAM = 2`), `B-108..B-110`, `B-107`, `B-104`, `RFC-2026-003..006`.
+- **Sonraki üç iş:** `B-112` (şarapnel konisi ve fuze mesafesi), `B-114` (TR/EN i18n altyapısı), `B-116` (replay format sürümleme).
 
 ## Döngü 4 Raporu (`B-108`, `B-109`, `B-110`)
 - **Tarih:** 2026-12-06 · **Baz commit:** `9beb8fa`

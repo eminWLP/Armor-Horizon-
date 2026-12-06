@@ -9,3 +9,5 @@ description = "Armor Horizon doğrulama kapısı (cargo run -p xtask -- verify)"
 
 [dependencies]
 content = { path = "../crates/content" }
+serde_json = { workspace = true }
+sim = { path = "../crates/sim" }

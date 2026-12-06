@@ -14,6 +14,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-108 (Crew Heal) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `crew_heal_enabled = true`, `CREW_HEAL_DELAY_S = 45.0` | 45 sn hasarsızlık sonrası %35 işlevsel seviye | Kullanıcı isterse bayrağı/süreyi değiştirir |
 | B-109 (Hit Marker) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `hit_markers_enabled = true`, `HIT_MARKER_TTL_S = 8.0` | Takım içi 8 sn sabit vuruş işaretçisi | Kullanıcı isterse bayrağı/süreyi değiştirir |
 | B-110 (Game Modes) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `mode_preset = Realistic` (Arcade/Realistic/Simulator) | Hız/yükleme çarpanı ve `hud_assists` bayrağı | Kullanıcı isterse varsayılan modu değiştirir |
+| B-111 (Max 2 SPG) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `MAX_SPG_PER_TEAM = 2` | `Matchmaker::enqueue_with_class` + `form_match` SPG sınırı | Kullanıcı isterse sınırı değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

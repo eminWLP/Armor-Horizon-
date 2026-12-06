@@ -20,6 +20,8 @@ pub const BR_MIN_TENTHS: i32 = 10;
 pub const BR_MAX_TENTHS: i32 = 120;
 /// Takımlar arası kabul edilen en fazla squad farkı.
 pub const MAX_SQUAD_DIFFERENCE: usize = 2;
+/// B-111: Takım başına azami SPG (kundağı motorlu obüs) sayısı.
+pub const MAX_SPG_PER_TEAM: usize = 2;
 
 /// BR (ondalık) → onda birlik tamsayı. Aralık dışı veya sonlu olmayan değer `None`.
 pub fn br_to_tenths(br: f64) -> Option<i32> {
@@ -39,6 +41,7 @@ pub struct QueueEntry {
     pub player_id: String,
     pub br_tenths: i32,
     pub squad_id: Option<String>,
+    pub vehicle_class: Option<String>,
     pub enqueued_ms: u64,
     pub seq: u64,
 }
@@ -86,6 +89,18 @@ impl Matchmaker {
 
     /// Oyuncuyu kuyruğa alır; çağı döndürür.
     pub fn enqueue(&mut self, player_id: &str, br: f64, squad_id: Option<String>, now_ms: u64) -> Result<Era, EnqueueError> {
+        self.enqueue_with_class(player_id, br, squad_id, None, now_ms)
+    }
+
+    /// B-111: Oyuncuyu araç sınıfı bilgisiyle kuyruğa alır; çağı döndürür.
+    pub fn enqueue_with_class(
+        &mut self,
+        player_id: &str,
+        br: f64,
+        squad_id: Option<String>,
+        vehicle_class: Option<String>,
+        now_ms: u64,
+    ) -> Result<Era, EnqueueError> {
         if let Some(&until_ms) = self.lockouts.get(player_id) {
             if until_ms > now_ms {
                 return Err(EnqueueError::Locked { until_ms });
@@ -100,6 +115,7 @@ impl Matchmaker {
             player_id: player_id.to_string(),
             br_tenths,
             squad_id,
+            vehicle_class,
             enqueued_ms: now_ms,
             seq: self.seq,
         });
@@ -135,7 +151,23 @@ impl Matchmaker {
             if candidates.len() < need {
                 continue;
             }
-            let mut chosen: Vec<usize> = candidates[..need].to_vec();
+            let mut spg_seen = 0usize;
+            let mut chosen: Vec<usize> = Vec::with_capacity(need);
+            for &i in &candidates {
+                if is_spg(&self.queue[i]) {
+                    if spg_seen >= MAX_SPG_PER_TEAM * 2 {
+                        continue;
+                    }
+                    spg_seen += 1;
+                }
+                chosen.push(i);
+                if chosen.len() == need {
+                    break;
+                }
+            }
+            if chosen.len() < need {
+                continue;
+            }
             let top = self.queue[chosen[0]].br_tenths;
             let top_count = chosen.iter().filter(|&&i| self.queue[i].br_tenths == top).count();
             if top_count % 2 == 1 {
@@ -173,6 +205,11 @@ impl Matchmaker {
             if squads_allies.abs_diff(squads_axis) > MAX_SQUAD_DIFFERENCE {
                 continue;
             }
+            if spg_count(&self.queue, &allies) > MAX_SPG_PER_TEAM
+                || spg_count(&self.queue, &axis) > MAX_SPG_PER_TEAM
+            {
+                continue;
+            }
             let plan = MatchPlan {
                 era,
                 spread_tenths: spread,
@@ -200,6 +237,17 @@ fn order(a: &QueueEntry, b: &QueueEntry) -> Ordering {
 
 fn squad_count(queue: &[QueueEntry], side: &[usize]) -> usize {
     side.iter().filter(|&&i| queue[i].squad_id.is_some()).count()
+}
+
+fn is_spg(entry: &QueueEntry) -> bool {
+    entry
+        .vehicle_class
+        .as_deref()
+        .map_or(false, |c| c.eq_ignore_ascii_case("spg"))
+}
+
+fn spg_count(queue: &[QueueEntry], side: &[usize]) -> usize {
+    side.iter().filter(|&&i| is_spg(&queue[i])).count()
 }
 
 fn player_ids(queue: &[QueueEntry], side: &[usize]) -> Vec<String> {

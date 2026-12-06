@@ -65,3 +65,21 @@ fn early_leave_locks_player_for_five_minutes() {
 fn squad_imbalance_limit_is_enforced() {
     assert_eq!(MAX_SQUAD_DIFFERENCE, 2);
 }
+
+#[test]
+fn b111_matchmaker_caps_spg_at_two_per_team() {
+    let mut mm = Matchmaker::new();
+    for i in 1..=6 {
+        mm.enqueue_with_class(&format!("spg-{i}"), 3.7, None, Some("spg".to_string()), 0)
+            .expect("spg");
+    }
+    for i in 1..=4 {
+        mm.enqueue_with_class(&format!("med-{i}"), 3.7, None, Some("medium-tank".to_string()), 0)
+            .expect("med");
+    }
+    let plan = mm.form_match(Era::Wwii, 4, 0).expect("eşleşme kurulmalı");
+    let spg_allies = plan.allies.iter().filter(|id| id.starts_with("spg-")).count();
+    let spg_axis = plan.axis.iter().filter(|id| id.starts_with("spg-")).count();
+    assert!(spg_allies <= 2, "allies SPG <= 2 olmalı: {spg_allies}");
+    assert!(spg_axis <= 2, "axis SPG <= 2 olmalı: {spg_axis}");
+}
