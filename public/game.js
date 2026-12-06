@@ -897,7 +897,8 @@ function measureLaserRange() {
   }
   state.lrfRangeMeters = Math.round(bestDist);
   document.getElementById("optic-range").textContent = `LRF ${state.lrfRangeMeters}m`;
-  const ammoId = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0]?.ammunitionId;
+  const activeIdx = me.selectedAmmoIndex ?? state.selectedAmmoIndex ?? 0;
+  const ammoId = getVehicleAmmoLoadout(me)[activeIdx]?.ammunitionId;
   const ammoMeta = state.catalog.ammunition.find(a => a.id === ammoId);
   const v0 = ammoMeta?.muzzleVelocity ?? 700;
   const dropPx = Math.min(180, (0.5 * 9.81 * Math.pow(state.lrfRangeMeters / v0, 2)) * 18);
@@ -1203,10 +1204,11 @@ function updateHUD(snap) {
 
     const ammoSlots = document.getElementById("ammo-slots");
     ammoSlots.replaceChildren();
-    (me.ammoLoadout ?? []).forEach((slot, idx) => {
+    const activeAmmoIdx = me.selectedAmmoIndex ?? state.selectedAmmoIndex ?? 0;
+    getVehicleAmmoLoadout(me).forEach((slot, idx) => {
       const ammoMeta = state.catalog.ammunition.find(a => a.id === slot.ammunitionId);
       const div = document.createElement("div");
-      div.className = `ammo-slot ${idx === me.selectedAmmoIndex ? "active" : ""}`;
+      div.className = `ammo-slot ${idx === activeAmmoIdx ? "active" : ""}`;
       const labelSpan = document.createElement("span");
       const kbd = document.createElement("kbd");
       kbd.textContent = String(idx + 1);
@@ -1293,6 +1295,13 @@ function updateHUD(snap) {
   renderScoreboard(snap);
 }
 
+function getVehicleAmmoLoadout(v) {
+  if (Array.isArray(v?.ammoLoadout) && v.ammoLoadout.length > 0) return v.ammoLoadout;
+  const tpl = state.catalog?.vehicles?.find(t => t.id === v?.templateId || t.name === v?.name);
+  if (Array.isArray(tpl?.ammoLoadout) && tpl.ammoLoadout.length > 0) return tpl.ammoLoadout;
+  return Object.keys(v?.ammoCounts ?? {}).map(id => ({ ammunitionId: id, count: v.ammoCounts[id] }));
+}
+
 function updateReticlePenetration(me, snap) {
   const penEl = document.getElementById("reticle-pen");
   if (!penEl) return;
@@ -1316,7 +1325,8 @@ function updateReticlePenetration(me, snap) {
     penEl.textContent = "";
     return;
   }
-  const slot = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0];
+  const activeAmmoIdx = me.selectedAmmoIndex ?? state.selectedAmmoIndex ?? 0;
+  const slot = getVehicleAmmoLoadout(me)[activeAmmoIdx];
   const ammo = state.catalog.ammunition.find(a => a.id === slot?.ammunitionId);
   if (!ammo) {
     penEl.textContent = "";
@@ -1638,7 +1648,8 @@ function animate(now) {
       scene.add(state.spgArcLine);
     }
     if (me?.alive && me.class === "spg") {
-      const slot = me.ammoLoadout?.[me.selectedAmmoIndex ?? 0];
+      const activeAmmoIdx = me.selectedAmmoIndex ?? state.selectedAmmoIndex ?? 0;
+      const slot = getVehicleAmmoLoadout(me)[activeAmmoIdx];
       const ammo = state.catalog.ammunition.find(a => a.id === slot?.ammunitionId);
       const v0 = ammo?.muzzleVelocity ?? 420;
       const cosP = Math.cos(me.gunPitch ?? 0.2);
