@@ -152,6 +152,7 @@ const state = {
   mouseDown: false,
   selectedAmmoIndex: 0,
   particles: [],
+  shockwaves: [],
   tankMeshes: new Map(),
   projMeshes: new Map(),
   smokeMeshes: new Map(),
@@ -343,6 +344,16 @@ function createTankMesh(v) {
 
   scene.add(root);
   return { root, turretPivot, gunPivot, barrel, barrelRestX: dim.barrelLength * 0.5, recoilOffset: 0, hullMat, baseColor };
+}
+
+function spawnShockwave(pos, colorHex = 0xffaa33, maxRadius = 10) {
+  const geo = new THREE.RingGeometry(0.4, 0.85, 24);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(pos.x, Math.max(0.15, pos.y ?? 0.15), pos.z);
+  scene.add(mesh);
+  state.shockwaves.push({ mesh, age: 0, maxAge: 0.45, maxRadius });
 }
 
 function spawnBurst(pos, colorHex, count = 12, speed = 12) {
@@ -1488,6 +1499,33 @@ function animate(now) {
       scene.remove(pt.mesh);
       state.particles.splice(i, 1);
     }
+  }
+
+  for (let i = state.shockwaves.length - 1; i >= 0; i -= 1) {
+    const sw = state.shockwaves[i];
+    sw.age += dt;
+    const t = Math.min(1, sw.age / sw.maxAge);
+    const scale = 1 + t * sw.maxRadius;
+    sw.mesh.scale.set(scale, scale, 1);
+    sw.mesh.material.opacity = 0.85 * (1 - t);
+    if (sw.age >= sw.maxAge) {
+      scene.remove(sw.mesh);
+      state.shockwaves.splice(i, 1);
+    }
+  }
+
+  // Rüzgâr yönüne göre hafif ortam toz parçacıkları
+  if (state.snapshot?.weather && state.particles.length < 70 && Math.random() < 0.35) {
+    const w = state.snapshot.weather;
+    const rad = ((w.windBearingDeg ?? 0) * Math.PI) / 180;
+    const wx = Math.cos(rad) * (w.windSpeedMps ?? 2) * 0.4;
+    const wz = Math.sin(rad) * (w.windSpeedMps ?? 2) * 0.4;
+    const geo = new THREE.SphereGeometry(0.1, 4, 4);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xb0a999, transparent: true, opacity: 0.45 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(camera.position.x + (Math.random() - 0.5) * 70, 1 + Math.random() * 6, camera.position.z + (Math.random() - 0.5) * 70);
+    scene.add(mesh);
+    state.particles.push({ mesh, vx: wx, vy: 9.8 * 0.9, vz: wz, life: 1.2 });
   }
 
   renderer.render(scene, camera);
