@@ -687,6 +687,51 @@ impl MatchSim {
         self.vehicles.get(id)
     }
 
+    pub fn vehicle_count(&self) -> usize {
+        self.vehicles.len()
+    }
+
+    pub fn projectiles_len(&self) -> usize {
+        self.projectiles.len()
+    }
+
+    pub fn remove_vehicle(&mut self, vehicle_id: &str) -> bool {
+        self.controls.remove(vehicle_id);
+        self.vehicles.remove(vehicle_id).is_some()
+    }
+
+    /// Tüm canlı botlar için deterministik AI kontrol girdisini günceller.
+    pub fn step_bots(&mut self) {
+        let bot_ids: Vec<String> = self
+            .vehicles
+            .values()
+            .filter(|v| v.is_bot && v.alive)
+            .map(|v| v.id.clone())
+            .collect();
+        let all_refs: Vec<&VehicleState> = self.vehicles.values().collect();
+        let mut updates = Vec::with_capacity(bot_ids.len());
+        for bot_id in bot_ids {
+            let Some(bot) = self.vehicles.get(&bot_id) else { continue };
+            let muzzle_vel = bot
+                .ammo_loadout
+                .get(bot.selected_ammo)
+                .or_else(|| bot.ammo_loadout.first())
+                .and_then(|s| self.ammo.get(&s.ammunition_id))
+                .map_or(600.0, |a| a.muzzle_velocity);
+            let ctrl = crate::ai::compute_bot_control(
+                bot,
+                &all_refs,
+                &self.captures,
+                &self.map.obstacles,
+                muzzle_vel,
+            );
+            updates.push((bot_id, ctrl));
+        }
+        for (bot_id, ctrl) in updates {
+            self.controls.insert(bot_id, ctrl.sanitized());
+        }
+    }
+
     fn advance_world(&mut self, dt: f64, events: &mut Vec<Event>) {
         let ids: Vec<String> = self.vehicles.keys().cloned().collect();
         let allies: Vec<(String, Team, Vec3)> = self

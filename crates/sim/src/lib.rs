@@ -2,6 +2,7 @@
 //! Tüm rastgelelik `Lcg` üzerinden gelir; aynı tohum + aynı girdi = aynı durum.
 #![deny(unsafe_code)]
 
+pub mod ai;
 pub mod event;
 pub mod matchmaker;
 pub mod replay;

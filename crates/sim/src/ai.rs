@@ -1,0 +1,164 @@
+//! Taktik Bot Yapay Zekâsı (Faz 2): hedef seçimi, engel kaçınma, elmas zırh açılama,
+//! öngörülü balistik nişan alma, onarım ve kritik kurtarma (Recovery).
+use std::f64::consts::{PI, TAU};
+
+use ballistics::constants::GRAVITY;
+use ballistics::geometry::{line_of_sight_clear, Aabb, Vec3};
+use content::{Obstacle, Team};
+
+use crate::event::DamageState;
+use crate::world::{CaptureState, Control, Recovery, VehicleState, EYE_HEIGHT_M};
+
+fn normalize_angle(mut rad: f64) -> f64 {
+    while rad > PI {
+        rad -= TAU;
+    }
+    while rad < -PI {
+        rad += TAU;
+    }
+    rad
+}
+
+/// Bir bot için deterministik kontrol girdisi üretir.
+pub fn compute_bot_control(
+    bot: &VehicleState,
+    enemies: &[&VehicleState],
+    captures: &[CaptureState],
+    obstacles: &[Obstacle],
+    muzzle_velocity: f64,
+) -> Control {
+    if !bot.alive {
+        return Control::default();
+    }
+
+    let boxes: Vec<Aabb> = obstacles
+        .iter()
+        .map(|o| {
+            Aabb::from_base_center(
+                Vec3::new(o.position.x, o.position.y, o.position.z),
+                Vec3::new(o.size.x, o.size.y, o.size.z),
+            )
+        })
+        .collect();
+
+    let bot_eye = Vec3::new(bot.position.x, bot.position.y + EYE_HEIGHT_M, bot.position.z);
+    let mut best_target: Option<&VehicleState> = None;
+    let mut best_score = f64::INFINITY;
+    let mut has_los = false;
+    let mut actual_dist = f64::INFINITY;
+
+    for &enemy in enemies {
+        if !enemy.alive || enemy.team == bot.team {
+            continue;
+        }
+        let d = (enemy.position.x - bot.position.x).hypot(enemy.position.z - bot.position.z);
+        let enemy_eye = Vec3::new(enemy.position.x, enemy.position.y + EYE_HEIGHT_M, enemy.position.z);
+        let visible = line_of_sight_clear(bot_eye, enemy_eye, &boxes);
+        let score = if visible { d * 0.55 } else { d };
+        if score < best_score {
+            best_score = score;
+            best_target = Some(enemy);
+            has_los = visible;
+            actual_dist = d;
+        }
+    }
+
+    let goal = if !captures.is_empty() {
+        let mut best_cap = &captures[0];
+        let mut best_cap_score = f64::INFINITY;
+        for cp in captures {
+            let owned = cp.owner == Some(bot.team);
+            let d = (cp.position.x - bot.position.x).hypot(cp.position.z - bot.position.z);
+            let s = if owned { d + 140.0 } else { d };
+            if s < best_cap_score {
+                best_cap_score = s;
+                best_cap = cp;
+            }
+        }
+        best_cap.position
+    } else if let Some(target) = best_target {
+        target.position
+    } else {
+        Vec3::ZERO
+    };
+
+    let mut throttle = 0.85_f64;
+    let mut steer = 0.0_f64;
+
+    if has_los && actual_dist < 95.0 {
+        throttle = if actual_dist < 45.0 { -0.35 } else { 0.15 };
+        if let Some(target) = best_target {
+            if bot.class != "spg" {
+                let target_yaw = (target.position.z - bot.position.z).atan2(target.position.x - bot.position.x);
+                let angle_diff = normalize_angle((target_yaw + 0.6) - bot.yaw);
+                steer = (angle_diff * 1.5).clamp(-1.0, 1.0);
+            }
+        }
+    } else {
+        let to_goal_yaw = (goal.z - bot.position.z).atan2(goal.x - bot.position.x);
+        let mut diff = normalize_angle(to_goal_yaw - bot.yaw);
+
+        for obs in obstacles {
+            let ox = obs.position.x - bot.position.x;
+            let oz = obs.position.z - bot.position.z;
+            let od = ox.hypot(oz);
+            let safe_r = obs.size.x.max(obs.size.z) * 0.65 + 7.0;
+            if od < safe_r {
+                let away_yaw = (-oz).atan2(-ox);
+                diff = normalize_angle(away_yaw - bot.yaw);
+                break;
+            }
+        }
+
+        steer = (diff * 1.8).clamp(-1.0, 1.0);
+        if diff.abs() > 1.2 {
+            throttle = 0.35;
+        }
+    }
+
+    let mut aim_yaw = if bot.team == Team::Allies { 0.0 } else { PI };
+    let mut aim_pitch = 0.01_f64;
+    let mut fire = false;
+
+    if let Some(target) = best_target {
+        let v0 = muzzle_velocity.max(100.0);
+        let flight_time = actual_dist / v0;
+        let tvx = target.yaw.cos() * target.speed;
+        let tvz = target.yaw.sin() * target.speed;
+        let lead_x = target.position.x + tvx * flight_time;
+        let lead_z = target.position.z + tvz * flight_time;
+        let dx = lead_x - bot.position.x;
+        let dz = lead_z - bot.position.z;
+        let lead_dist = dx.hypot(dz);
+
+        aim_yaw = dz.atan2(dx);
+        aim_pitch = ((0.5 * GRAVITY * lead_dist) / (v0 * v0)).min(0.35);
+
+        let yaw_err = normalize_angle(aim_yaw - bot.turret_yaw).abs();
+        if has_los && yaw_err < 0.09 && actual_dist < 320.0 && bot.reload_timer <= 0.0 {
+            fire = true;
+        }
+    }
+
+    let engine_broken = bot
+        .modules
+        .get("engine")
+        .map_or(false, |m| m.state == DamageState::Destroyed);
+    let turret_broken = bot
+        .modules
+        .get("turret-front")
+        .map_or(false, |m| m.state == DamageState::Destroyed);
+    let repair = !has_los && (engine_broken || turret_broken);
+    let recover = bot.recovery == Recovery::CriticalDisabled;
+
+    Control {
+        throttle,
+        steer,
+        aim_yaw: Some(aim_yaw),
+        aim_pitch: Some(aim_pitch),
+        fire,
+        ammo_index: None,
+        repair,
+        recover,
+    }
+}
