@@ -8,6 +8,9 @@ import { resolveImpact, simulateProjectile } from "./core/ballistics.js";
 import { loadGameData, loadJson } from "./data/load.js";
 import { validatePluginManifest } from "./plugins/manifest.js";
 import { attachWebSocketServer } from "./net/ws.js";
+import { globalErrorHandler } from "./core/error_handler.js";
+
+globalErrorHandler.installProcessHandlers();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, "../public");
@@ -91,8 +94,35 @@ const MIME_TYPES = {
   ".wasm": "application/wasm"
 };
 
-const server = http.createServer(async (request, response) => {
+const server = http.createServer(globalErrorHandler.wrapHttpHandler(async (request, response) => {
   const urlPath = (request.url ?? "/").split("?")[0];
+
+  if (urlPath === "/api/errors" && request.method === "GET") {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify(globalErrorHandler.getSummary()));
+    return;
+  }
+
+  if (urlPath === "/api/client-error" && request.method === "POST") {
+    let raw = "";
+    for await (const chunk of request) {
+      raw += chunk;
+      if (raw.length > 2048) break;
+    }
+    let parsed = {};
+    try {
+      parsed = JSON.parse(raw || "{}");
+    } catch {
+      parsed = { message: "Invalid client error payload" };
+    }
+    const rec = globalErrorHandler.capture(new Error(String(parsed.message ?? "Client error")), {
+      source: "client",
+      context: { file: String(parsed.source ?? "").slice(0, 120), line: Number(parsed.line ?? 0) || 0 }
+    });
+    response.writeHead(202, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: true, id: rec.id }));
+    return;
+  }
 
   if (urlPath === "/health") {
     response.writeHead(200, { "content-type": "application/json" });
@@ -255,7 +285,7 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(404, { "content-type": "text/plain" });
     response.end("Not found");
   }
-});
+}));
 
 let nextPlayerNum = 1;
 const MAX_TOTAL_CLIENTS = 32;
@@ -408,14 +438,18 @@ const ws = attachWebSocketServer(server, {
 let lastTickCpuMs = 0;
 
 setInterval(() => {
-  const t0 = performance.now();
-  match.step(1 / tickRate);
-  lastTickCpuMs = performance.now() - t0;
-  for (const c of ws.clients) {
-    c.send({
-      type: "state",
-      snapshot: match.snapshot(c.team)
-    });
+  try {
+    const t0 = performance.now();
+    match.step(1 / tickRate);
+    lastTickCpuMs = performance.now() - t0;
+    for (const c of ws.clients) {
+      c.send({
+        type: "state",
+        snapshot: match.snapshot(c.team)
+      });
+    }
+  } catch (err) {
+    globalErrorHandler.capture(err, { source: "sim_tick" });
   }
 }, Math.round(1000 / tickRate));
 

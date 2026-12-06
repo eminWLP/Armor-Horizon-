@@ -2,6 +2,26 @@ import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
 
 const SPEED_OF_SOUND = 343.0;
 
+// --- Merkezi İstemci Hata Yakalayıcı (Global Error Handler) ---
+let clientErrorReports = 0;
+function reportClientError(message, source = "browser", line = 0) {
+  if (clientErrorReports >= 5) return;
+  clientErrorReports += 1;
+  fetch("/api/client-error", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: String(message).slice(0, 250), source: String(source).slice(0, 120), line }),
+    keepalive: true
+  }).catch(err => console.warn("[CLIENT_ERR_REPORT]", err?.message ?? err));
+}
+window.addEventListener("error", ev => {
+  reportClientError(ev.message || "Uncaught UI error", ev.filename || "game.js", ev.lineno || 0);
+});
+window.addEventListener("unhandledrejection", ev => {
+  const msg = ev.reason instanceof Error ? ev.reason.message : String(ev.reason ?? "Unhandled promise rejection");
+  reportClientError(msg, "promise", 0);
+});
+
 // --- Fiziksel Akustik Ses Motoru (Anayasa §6.3) ---
 class TacticalAudio {
   constructor() {
