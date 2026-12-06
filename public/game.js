@@ -439,7 +439,8 @@ function handleServerEvents(events) {
     } else if (ev.type === "impact") {
       const dist = Math.hypot(ev.position.x - myPos.x, ev.position.z - myPos.z);
       audio.playImpact(dist, ev.penetrated, ev.ricochet);
-      spawnBurst(ev.position, ev.ricochet ? 0xffffff : ev.penetrated ? 0xff4422 : 0xffaa33, 14, 14);
+      spawnBurst(ev.position, ev.ricochet ? 0xfff0a0 : ev.penetrated ? 0xff4422 : 0xffaa33, ev.ricochet ? 20 : 14, ev.ricochet ? 20 : 14);
+      if (ev.ricochet) spawnShockwave(ev.position, 0xfff0a0);
 
       if (ev.shooterId === state.playerId) {
         if (ev.ricochet) showHitBanner("RICOCHET", "warn");
@@ -461,6 +462,10 @@ function handleServerEvents(events) {
       if (ev.shooterId === state.playerId) showHitBanner("DÜŞMAN İHA İMHA +50", "ok");
     } else if (ev.type === "terrain_hit") {
       spawnBurst(ev.position, 0x8b7d6b, 8, 9);
+    } else if (ev.type === "smoke_barrage_deployed") {
+      spawnBurst(ev.position, 0xd8e1ec, 22, 16);
+      spawnShockwave(ev.position, 0xd8e1ec);
+      if (ev.shooterId === state.playerId) showHitBanner("SİS TOPÇUSU KONUŞLANDIRILDI", "ok");
     } else if (ev.type === "cookoff_start") {
       spawnBurst(ev.position, 0xffaa00, 18, 16);
     } else if (ev.type === "cookoff_detonate") {
@@ -1405,9 +1410,20 @@ function animate(now) {
         if (Math.abs(v.speed ?? 0) > 4.5 && Math.random() < 0.25) {
           spawnBurst({ x: v.position.x, y: 0.2, z: v.position.z }, 0x6f6759, 1, 2.5);
         }
+        if ((v.fireTicks ?? 0) > 0) {
+          if (Math.random() < 0.65) {
+            spawnBurst({ x: v.position.x, y: 1.45, z: v.position.z }, Math.random() < 0.5 ? 0xff5511 : 0xffaa22, 2, 5.5);
+          }
+          if (Math.random() < 0.35) {
+            spawnBurst({ x: v.position.x, y: 1.85, z: v.position.z }, 0x262422, 1, 3.2);
+          }
+        }
         if (state.flirActive) {
           entry.hullMat.emissive.setHex(0xddeeff);
           entry.hullMat.emissiveIntensity = 0.75;
+        } else if ((v.fireTicks ?? 0) > 0) {
+          entry.hullMat.emissive.setHex(0xff4400);
+          entry.hullMat.emissiveIntensity = 0.25 + Math.sin(performance.now() * 0.02) * 0.15;
         } else {
           entry.hullMat.emissive.setHex(0x000000);
           entry.hullMat.emissiveIntensity = 0;
