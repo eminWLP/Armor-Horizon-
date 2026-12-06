@@ -253,3 +253,31 @@ fn spg_count(queue: &[QueueEntry], side: &[usize]) -> usize {
 fn player_ids(queue: &[QueueEntry], side: &[usize]) -> Vec<String> {
     side.iter().map(|&i| queue[i].player_id.clone()).collect()
 }
+
+/// Eşleşme kuyruğu modu: halka açık modda bot doldurma kapalıdır (B-122).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueueMode {
+    Public,
+    Training,
+}
+
+/// Boş takım yuvalarını yalnızca `QueueMode::Training` modunda botlarla doldurur.
+pub fn fill_empty_slots_with_bots(plan: &mut MatchPlan, mode: QueueMode, target_per_team: usize) -> usize {
+    if mode != QueueMode::Training {
+        return 0;
+    }
+    let mut added = 0usize;
+    let mut seq = 1usize;
+    while plan.allies.len() < target_per_team {
+        plan.allies.push(format!("bot-allies-{seq}"));
+        seq += 1;
+        added += 1;
+    }
+    seq = 1;
+    while plan.axis.len() < target_per_team {
+        plan.axis.push(format!("bot-axis-{seq}"));
+        seq += 1;
+        added += 1;
+    }
+    added
+}

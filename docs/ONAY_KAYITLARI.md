@@ -16,6 +16,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-110 (Game Modes) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `mode_preset = Realistic` (Arcade/Realistic/Simulator) | Hız/yükleme çarpanı ve `hud_assists` bayrağı | Kullanıcı isterse varsayılan modu değiştirir |
 | B-111 (Max 2 SPG) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `MAX_SPG_PER_TEAM = 2` | `Matchmaker::enqueue_with_class` + `form_match` SPG sınırı | Kullanıcı isterse sınırı değiştirir |
 | B-112 (Spall Cone & Fuse) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `spall_cone_enabled = true`, `fuse_delay_m_override = None` | APFSDS/APCR 18°/0m, APHE/APCBC 36°/0.9m, AP 24°/0m, HEAT/ATGM 14°/0.1m, HE 75°/0.4m | Kullanıcı isterse bayrağı/açıları değiştirir |
+| B-122 (Bot Backfill) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `QueueMode::Public` kapalı, `QueueMode::Training` açık | `fill_empty_slots_with_bots` | Kullanıcı isterse modu değiştirir |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

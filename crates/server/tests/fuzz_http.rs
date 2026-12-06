@@ -16,7 +16,11 @@ fn s5_http_header_and_json_parsers_survive_100k_random_inputs_without_panic() {
     let allowed = vec!["http://127.0.0.1:8080".to_string(), "http://localhost:8080".to_string()];
     let mut buf = [0u8; 64];
 
-    for _ in 0..100_000 {
+    let iters = std::env::var("ARMOR_FUZZ_ITERS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(100_000);
+    for _ in 0..iters {
         let len = (rng.next_u32() as usize % buf.len()) + 1;
         for b in &mut buf[..len] {
             *b = (rng.next_u32() & 0xFF) as u8;

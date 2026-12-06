@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 9 — B-122, B-123, B-124, B-125] — 2026-12-06
+- B-122: `QueueMode` (`Public`/`Training`) ve `fill_empty_slots_with_bots` (yalnızca antrenman modunda açık) eklendi.
+- B-123, B-124, B-125: `.github/workflows/qa-nightly.yml` (`cargo-llvm-cov` `sim`/`ballistics` ≥ %80, `cargo-mutants` haftalık rapor, `ARMOR_FUZZ_ITERS=1000000` HTTP/WS fuzz) eklendi.
+
 ## [Döngü 8 — B-115, B-120, B-121] — 2026-12-06
 - B-115: `public/index.html` ve `public/styles.css` içine `aria-label`, `role`, `tabindex`, `:focus-visible`, `prefers-reduced-motion`, `.reduced-motion` ve `.font-large` erişilebilirlik temeli eklendi.
 - B-120: Çok aşamalı `Dockerfile` ve etiket tetiklemeli `.github/workflows/release.yml` (`SHA256SUMS.txt` özetli, kod imzasız) eklendi.

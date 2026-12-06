@@ -1,6 +1,6 @@
 //! BR eşleştirici: tepe-BR kilitlenmesi, tam ondalık sınır ve erken çıkış kilidi.
 use ballistics::rules::Era;
-use sim::matchmaker::{br_to_tenths, EnqueueError, MAX_SQUAD_DIFFERENCE};
+use sim::matchmaker::{br_to_tenths, fill_empty_slots_with_bots, EnqueueError, QueueMode, MAX_SQUAD_DIFFERENCE};
 use sim::Matchmaker;
 
 #[test]
@@ -82,4 +82,20 @@ fn b111_matchmaker_caps_spg_at_two_per_team() {
     let spg_axis = plan.axis.iter().filter(|id| id.starts_with("spg-")).count();
     assert!(spg_allies <= 2, "allies SPG <= 2 olmalı: {spg_allies}");
     assert!(spg_axis <= 2, "axis SPG <= 2 olmalı: {spg_axis}");
+}
+
+#[test]
+fn b122_bot_backfill_enabled_only_in_training_mode() {
+    let mut mm = Matchmaker::new();
+    mm.enqueue("p1", 3.7, None, 0).expect("p1");
+    mm.enqueue("p2", 3.7, None, 0).expect("p2");
+    let mut public_plan = mm.form_match(Era::Wwii, 1, 0).expect("plan");
+    assert_eq!(fill_empty_slots_with_bots(&mut public_plan, QueueMode::Public, 4), 0);
+    assert_eq!(public_plan.allies.len(), 1);
+    assert_eq!(public_plan.axis.len(), 1);
+
+    let added = fill_empty_slots_with_bots(&mut public_plan, QueueMode::Training, 4);
+    assert_eq!(added, 6);
+    assert_eq!(public_plan.allies.len(), 4);
+    assert_eq!(public_plan.axis.len(), 4);
 }

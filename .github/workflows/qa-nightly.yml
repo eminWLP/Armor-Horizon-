@@ -1,0 +1,54 @@
+name: QA Nightly & Weekly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Coverage gate (sim + ballistics >= 80%)
+        run: cargo llvm-cov --workspace --locked -p sim -p ballistics --fail-under-lines 80 --lcov --output-path lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcov-report
+          path: lcov.info
+
+  fuzz-nightly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 1M iteration HTTP & WS fuzz
+        env:
+          ARMOR_FUZZ_ITERS: "1000000"
+        run: |
+          cargo test --locked -p net --test fuzz_parsers -- --nocapture
+          cargo test --locked -p server --test fuzz_http -- --nocapture
+
+  mutants-weekly:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 3 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-mutants
+      - name: Run cargo-mutants on ballistics
+        run: |
+          mkdir -p mutants-report
+          cargo mutants -p ballistics --no-shuffle --output mutants-report || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutants-report
+          path: mutants-report/
