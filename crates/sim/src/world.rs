@@ -228,6 +228,24 @@ pub struct HitRecord {
     pub ricochet: bool,
 }
 
+/// Liderlik tablosu satırı (sunucu `/api/leaderboard` için).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeaderboardEntry {
+    pub id: String,
+    pub name: String,
+    pub team: Team,
+    pub is_bot: bool,
+    pub score: i64,
+    pub kills: u32,
+    pub deaths: u32,
+    pub armor_blocked: u32,
+    pub shots_fired: u32,
+    pub hits: u32,
+    pub penetrations: u32,
+    pub flagged_for_audit: bool,
+}
+
 /// Çalışma zamanı araç durumu.
 #[derive(Clone, Debug)]
 pub struct VehicleState {
@@ -942,6 +960,30 @@ impl MatchSim {
     /// Anayasa §5.2 aim-snap denetimi için işaretlenen araç sayısı.
     pub fn flagged_vehicle_count(&self) -> usize {
         self.vehicles.values().filter(|v| v.flagged_for_audit).count()
+    }
+
+    /// Genel liderlik tablosu özeti (skora göre azalan sırada).
+    pub fn leaderboard(&self) -> Vec<LeaderboardEntry> {
+        let mut entries: Vec<LeaderboardEntry> = self
+            .vehicles
+            .values()
+            .map(|v| LeaderboardEntry {
+                id: v.id.clone(),
+                name: v.display_name.clone(),
+                team: v.team,
+                is_bot: v.is_bot,
+                score: v.score,
+                kills: v.kills,
+                deaths: v.deaths,
+                armor_blocked: v.stats.armor_blocked,
+                shots_fired: v.stats.shots_fired,
+                hits: v.stats.hits,
+                penetrations: v.stats.penetrations,
+                flagged_for_audit: v.flagged_for_audit,
+            })
+            .collect();
+        entries.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.id.cmp(&b.id)));
+        entries
     }
 
     pub fn projectiles_len(&self) -> usize {

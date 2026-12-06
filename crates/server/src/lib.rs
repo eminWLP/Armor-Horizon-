@@ -178,6 +178,9 @@ impl ServerState {
     fn remove_client(&mut self, client_id: u64) {
         if let Some(handle) = self.clients.remove(&client_id) {
             if let Some(pid) = handle.player_id {
+                if !self.sim.is_finished() && self.sim.tick() > 0 {
+                    self.matchmaker.record_early_leave(&pid, now_epoch_ms());
+                }
                 self.sim.remove_vehicle(&pid);
             }
         }
@@ -250,12 +253,36 @@ fn handle_http_request(
     repo_root: &Path,
     state: &Arc<Mutex<ServerState>>,
 ) -> (u16, &'static str, Vec<u8>) {
-    let (path, _) = full_path.split_once('?').unwrap_or((full_path, ""));
+    let (path, query) = full_path.split_once('?').unwrap_or((full_path, ""));
 
     if method == "POST" && path == "/api/reset" {
+        let requested_map = query
+            .split('&')
+            .find_map(|kv| kv.strip_prefix("map="))
+            .filter(|m| !m.is_empty());
         if let Ok(mut guard) = state.lock() {
-            guard.sim.reset_match();
-            let json = format!("{{\"ok\":true,\"tick\":{}}}", guard.sim.tick());
+            if let Some(map_id) = requested_map {
+                if !guard.catalog.maps.contains_key(map_id) {
+                    return (404, "application/json", b"{\"ok\":false,\"error\":\"unknown_map\"}".to_vec());
+                }
+                match MatchSim::new(&guard.catalog, map_id, SimConfig::default()) {
+                    Ok(mut new_sim) => {
+                        spawn_default_bots(&guard.catalog, &mut new_sim);
+                        guard.sim = new_sim;
+                        guard.map_id = map_id.to_string();
+                    }
+                    Err(_) => {
+                        return (500, "application/json", b"{\"ok\":false,\"error\":\"map_init_failed\"}".to_vec());
+                    }
+                }
+            } else {
+                guard.sim.reset_match();
+            }
+            let json = format!(
+                "{{\"ok\":true,\"mapId\":\"{}\",\"tick\":{}}}",
+                guard.map_id,
+                guard.sim.tick()
+            );
             return (200, "application/json", json.into_bytes());
         }
         return (500, "application/json", b"{\"ok\":false}".to_vec());
@@ -356,6 +383,20 @@ fn handle_http_request(
         if let Ok(guard) = state.lock() {
             let json = format!("{{\"ok\":true,\"queued\":{}}}", guard.matchmaker.queued());
             return (200, "application/json", json.into_bytes());
+        }
+        return (500, "application/json", b"{\"ok\":false}".to_vec());
+    }
+
+    if path == "/api/leaderboard" {
+        if let Ok(guard) = state.lock() {
+            if let Ok(body) = serde_json::to_vec(&serde_json::json!({
+                "ok": true,
+                "mapId": guard.map_id,
+                "tick": guard.sim.tick(),
+                "entries": guard.sim.leaderboard()
+            })) {
+                return (200, "application/json", body);
+            }
         }
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }

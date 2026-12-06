@@ -251,3 +251,46 @@ fn matchmaker_and_telemetry_http_e2e() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn leaderboard_and_map_switch_http_e2e() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/ yüklenebilmeli");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("sunucu durumu kurulmalı"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("sunucu başlamalı");
+
+    {
+        let mut lb = TcpStream::connect(addr).expect("leaderboard bağlantısı");
+        lb.write_all(b"GET /api/leaderboard HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .expect("leaderboard isteği");
+        let mut raw = String::new();
+        let _ = lb.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "leaderboard 200 beklenir: {raw}");
+        assert!(raw.contains("\"mapId\":\"map-test-range\""), "başlangıç haritası beklenir: {raw}");
+        assert!(raw.contains("bot-allies-1"), "varsayılan bot beklenir: {raw}");
+    }
+
+    {
+        let mut rst = TcpStream::connect(addr).expect("harita değişim bağlantısı");
+        rst.write_all(b"POST /api/reset?map=map-fulda-frontline HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+            .expect("reset map isteği");
+        let mut raw = String::new();
+        let _ = rst.read_to_string(&mut raw);
+        assert!(raw.contains("200 OK"), "harita değişimi 200 beklenir: {raw}");
+        assert!(raw.contains("\"mapId\":\"map-fulda-frontline\""), "yeni harita beklenir: {raw}");
+    }
+
+    {
+        let mut bad = TcpStream::connect(addr).expect("geçersiz harita bağlantısı");
+        bad.write_all(b"POST /api/reset?map=no-such-map HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+            .expect("geçersiz harita isteği");
+        let mut raw = String::new();
+        let _ = bad.read_to_string(&mut raw);
+        assert!(raw.contains("404 Not Found"), "bilinmeyen harita 404 dönmeli: {raw}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}
