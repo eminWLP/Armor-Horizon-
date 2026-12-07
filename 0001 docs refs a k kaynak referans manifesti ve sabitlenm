@@ -1,0 +1,166 @@
+From 7d991fd216092e5078755e429ad656f52ee3930c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 19:13:42 +0000
+Subject: [PATCH] =?UTF-8?q?docs(refs):=20a=C3=A7=C4=B1k=20kaynak=20referan?=
+ =?UTF-8?q?s=20manifesti=20ve=20sabitlenmi=C5=9F=20indirme=20beti=C4=9Fi;?=
+ =?UTF-8?q?=20iki=20do=C4=9Frulanmam=C4=B1=C5=9F=20MIT=20iddias=C4=B1=20d?=
+ =?UTF-8?q?=C3=BCzeltildi?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- docs/REFERANS_KAYNAKLARI.md: lisanslar LICENSE dosyasından doğrulandı, commit SHA'lar sabitlendi, kullanım sınıfları (KULLAN / ÖĞREN / BEKLE).
+- tools/fetch_references.sh: SHA'ya göre sığ indirme; reference/ repo dışında tutulur.
+- .gitignore: reference/.
+- ARASTIRMA_TUR: JamminLobby ve Hovertank '22 lisansı doğrulanamadı olarak düzeltildi; ToF2, Godot şablonu ve OwnWar lisansları doğrulandı.
+---
+ .gitignore                  |  1 +
+ docs/ARASTIRMA_TUR.md       | 10 ++++----
+ docs/REFERANS_KAYNAKLARI.md | 50 +++++++++++++++++++++++++++++++++++++
+ tools/fetch_references.sh   | 48 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 104 insertions(+), 5 deletions(-)
+ create mode 100644 docs/REFERANS_KAYNAKLARI.md
+ create mode 100755 tools/fetch_references.sh
+
+diff --git a/.gitignore b/.gitignore
+index 96fe349..ed4095b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -9,3 +9,4 @@ Thumbs.db
+ *.tmp
+ rust/**/target/
+ target/
++reference/
+diff --git a/docs/ARASTIRMA_TUR.md b/docs/ARASTIRMA_TUR.md
+index 2a9a20a..844e0ad 100644
+--- a/docs/ARASTIRMA_TUR.md
++++ b/docs/ARASTIRMA_TUR.md
+@@ -58,11 +58,11 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
+ 
+ | Proje | Lisans | Öğretiği | Bizim için kullanım |
+ |---|---|---|---|
+-| OwnWar | AGPLv3 | Blok tabanlı araç yapımı, Godot + Rapier fiziği | Araç editörü fikri. AGPL kodu MIT projeye kopyalanamaz |
+-| Tanks of Freedom II | Açık kaynak (lisans kontrol edilmeli) | Godot 4.2+, yerleşik harita editörü, müzik için CC BY ve CC BY-SA atfı | Harita editörü fikri; atıf defteri |
+-| Godot 3D Multiplayer Template | Lisans depo sayfasında doğrulanmalı | Sunucu yetkili saldırı penceresi, mesafe ve çift isabet kontrolü, headless sunucu betiği | Sunucu kontrolleri ve dağıtım betiği fikri |
+-| JamminLobby | MIT | Godot 4 lobi eklentisi | Lobi akışı; MIT kodu atıfla kullanılabilir |
+-| Hovertank '22 | Kod MIT (varlıklar ayrı) | Godot 3.5, GodotDetour ile yol bulma | Navigasyon fikri |
++| OwnWar | AGPL-3.0 (LICENSE ile doğrulandı) | Blok tabanlı araç yapımı, Godot + Rapier fiziği | Araç editörü fikri. AGPL kodu MIT projeye kopyalanamaz |
++| Tanks of Freedom II | MIT (kod, LICENSE.md ile doğrulandı) | Godot 4.2+, yerleşik harita editörü, müzik için CC BY ve CC BY-SA atfı | Harita editörü fikri; atıf defteri |
++| Godot 3D Multiplayer Template | MIT (LICENSE ile doğrulandı) | Sunucu yetkili saldırı penceresi, mesafe ve çift isabet kontrolü, headless sunucu betiği | Sunucu kontrolleri ve dağıtım betiği fikri |
++| JamminLobby | LİSANS DOSYASI YOK (README MIT diyor; doğrulanamadı) | Godot 4 lobi eklentisi | Kod kopyalanmaz; yazara sorulur |
++| Hovertank '22 | LİSANS DOSYASI YOK (README MIT diyor; doğrulanamadı) | Godot 3.5, GodotDetour ile yol bulma | Navigasyon fikri |
+ 
+ ## 4. Ücretsiz araçlar ve varlık kaynakları
+ 
+diff --git a/docs/REFERANS_KAYNAKLARI.md b/docs/REFERANS_KAYNAKLARI.md
+new file mode 100644
+index 0000000..330304d
+--- /dev/null
++++ b/docs/REFERANS_KAYNAKLARI.md
+@@ -0,0 +1,50 @@
++# REFERANS KAYNAKLARI — açık kaynak projeler: lisans sınıfı ve kullanım kuralları
++
++Doğrulama: 2026-12-07 · Yöntem: raw.githubusercontent.com ile LICENSE dosyası, `git ls-remote` ile HEAD commit SHA. GitHub REST API bu ortamda hız sınırına takıldı; git ve raw erişimi çalıştı.
++
++## Kullanım sınıfları
++
++- **KULLAN:** MIT, Apache-2.0, Zlib veya MPL-2.0 (dosya bazlı). Kod veya bağımlılık olarak kullanılabilir. Atıf `THIRD_PARTY_NOTICES.md` ile zorunlu. Bağımlılık eklemek ADR gerektirir.
++- **ÖĞREN:** GPL, AGPL. Kod kopyalanmaz. Clean-room: yalnızca yüksek düzey fikir ve mimari notu alınır, kod kendi yazılır.
++- **BEKLE:** LICENSE dosyası yok. Kod kullanılmaz; yalnızca genel fikir. Önce yazara lisans sorulur.
++
++## Depolar
++
++| Ad | Depo | Commit (HEAD) | Lisans (doğrulandı) | Sınıf | Neden ilgili | Not |
++|---|---|---|---|---|---|---|
++| godot-3d-multiplayer-template | [devmoreir4/godot-3d-multiplayer-template](https://github.com/devmoreir4/godot-3d-multiplayer-template) | `51b2614fbd92` | MIT (LICENSE) | KULLAN | Godot 4.7 3B çok oyunculu başlangıç: hareket, oturum, netcode örnekleri | Godot istemci RPC sorunları için örnek; atıf zorunlu |
++| tanks-of-freedom-ii | [P1X-in/tanks-of-freedom-ii](https://github.com/P1X-in/tanks-of-freedom-ii) | `5d3329c2faa0` | MIT (LICENSE.md) | KULLAN (kod) | Godot 4.2+ strateji oyunu, yerleşik harita editörü | Müzik CC BY / CC BY-SA: varlıklar ayrı atıf ister |
++| gdext | [godot-rust/gdext](https://github.com/godot-rust/gdext) | `a800399f6ae5` | MPL-2.0 (License.txt) | KULLAN (bağımlılık) | Rust → Godot köprüsü (RFC-2026-007 için) | MPL: değiştirilen gdext dosyaları açık kalır |
++| bevy | [bevyengine/bevy](https://github.com/bevyengine/bevy) | `d2a69a45b5cc` | MIT (LICENSE-MIT) | ÖĞREN | Veri odaklı ECS, sunucu-yetkili mimari referansı | Bevy'ye geçiş büyük mimari karar (ADR gerekir) |
++| lightyear | [cBournhonesque/lightyear](https://github.com/cBournhonesque/lightyear) | `95ab999b288f` | MIT (LICENSE-MIT) | ÖĞREN | Sunucu-yetkili netcode: tahmin, enterpolasyon, gecikme telafisi | Bevy üzerinde; mimari referans |
++| bevy_replicon | [projectharmonia/bevy_replicon](https://github.com/projectharmonia/bevy_replicon) | `a5fad57b381f` | MIT (LICENSE-MIT) | ÖĞREN | Sunucu-yetkili replikasyon ve ilgi yönetimi | Bevy üzerinde; mimari referans |
++| rapier | [dimforge/rapier](https://github.com/dimforge/rapier) | `475caa3ff464` | Apache-2.0 (LICENSE) | KULLAN (ileride) | 2B/3B fizik: süspansiyon, arazi teması | Araç fiziği için büyük karar (ADR gerekir) |
++| tungstenite-rs | [snapview/tungstenite-rs](https://github.com/snapview/tungstenite-rs) | `0110ba3bcd13` | MIT (LICENSE-MIT) | KULLAN (opsiyonel) | WebSocket kütüphanesi | Mevcut el sıkışma kendi kodumuz; zorunlu değil |
++| tracing | [tokio-rs/tracing](https://github.com/tokio-rs/tracing) | `8d4d4d6ceaba` | MIT (LICENSE) | KULLAN (ADR ile) | Yapılandırılmış log (B-118) | Bağımlılık: ADR gerekir |
++| client_rust | [prometheus/client_rust](https://github.com/prometheus/client_rust) | `25b0609ea173` | MIT (LICENSE-MIT) | KULLAN (ADR ile) | /metrics metin biçimi (B-118) | Bağımlılık: ADR gerekir |
++| three.js | [mrdoob/three.js](https://github.com/mrdoob/three.js) | `cc8517e9738b` | MIT (LICENSE) | KULLAN | Tarayıcı 3B kütüphanesi | Şu an unpkg CDN'den; yerel vendor önerilir (ASSETS.md) |
++| recastnavigation | [recastnavigation/recastnavigation](https://github.com/recastnavigation/recastnavigation) | `9f4ce64458df` | Zlib (License.txt) | KULLAN | Navmesh ve yol bulma (B-121) | Zlib: atıf |
++| OwnWar | [demindiro/OwnWar](https://github.com/demindiro/OwnWar) | `a2a500991b78` | AGPL-3.0 (LICENSE) | ÖĞREN (yalnızca fikir) | Blok tabanlı araç yapımı, araç fiziği fikri | Kod kopyalanamaz (AGPL); clean-room |
++| cargo-deny | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `ca5cb8e071ac` | MIT (LICENSE-MIT) | KULLAN (araç) | Lisans ve yama kapısı (A8) | CI'da zaten var |
++| cargo-llvm-cov | [taiki-e/cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) | `72dbaf99c6db` | MIT (LICENSE-MIT) | KULLAN (araç) | Kapsam ölçümü (A14) | Nightly CI'da |
++| cargo-mutants | [sourcefrog/cargo-mutants](https://github.com/sourcefrog/cargo-mutants) | `6c720ae82a17` | MIT (LICENSE) | KULLAN (araç) | Mutasyon testi (A14) | Nightly job'da || true: kapı değil |
++| cargo-fuzz | [rust-fuzz/cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) | `5712ff1ddc90` | MIT (LICENSE-MIT) | KULLAN (araç) | Fuzzing (A8) | Şu an std-only fuzz döngüsü |
++| jammin_lobby | [jamonholmgren/jammin_lobby](https://github.com/jamonholmgren/jammin_lobby) | `62d2c9b9c721` | LİSANS DOSYASI YOK (README: MIT) | BEKLE | Godot 4 lobi akışı fikri | Lisans netleşmeden kod kopyalanmaz; yazara sorulur |
++| hovertank-22 | [EamonnMR/hovertank-22](https://github.com/EamonnMR/hovertank-22) | `0f1efc37c7c8` | LİSANS DOSYASI YOK (README: MIT) | BEKLE | Godot 3.5, GodotDetour ile yol bulma | Lisans netleşmeden kod kopyalanmaz; yazara sorulur |
++
++## İndirme
++
++Sabitlenmiş SHA'lar `tools/fetch_references.sh` içinde. Çalıştırma (Git Bash veya Linux/macOS): `bash tools/fetch_references.sh` (tek depo için: `bash tools/fetch_references.sh tanks-of-freedom-ii`). Hedef klasör `reference/`, `.gitignore` ile repoya girmez.
++
++## Ajan kullanım protokolü
++
++1. Bir fikir almadan önce ilgili depoyu `reference/` altında oku; kaynak sayfa ve SHA'yı kaydet.
++2. Öğrenilen her şey `docs/ARASTIRMA_TUR.md` içine kaynak URL + SHA ile yazılır.
++3. KULLAN sınıfı kod alınırsa: dosyaya kaynak ve lisans notu eklenir, `THIRD_PARTY_NOTICES.md` güncellenir.
++4. ÖĞREN sınıfı kodda hiçbir satır kopyalanmaz; kendi implementasyonu yazılır ve bağımsızlığı testle gösterilir.
++5. BEKLE sınıfı depoya dokunulmaz; yazara lisans sorusu `docs/BACKLOG_V2.md`'ye eklenir.
++6. Yeni bağımlılık için ADR yazılır (AGENTS.md §7, OPERASYON_MODELI §5).
++
++## Düzeltme notu
++
++Önceki araştırmada JamminLobby ve Hovertank '22 için 'MIT' yazılmıştı. Bu, LICENSE dosyası doğrulanmadan yazılmış bir iddiaydı; yukarıdaki tabloda düzeltildi. Tanks of Freedom II ve Godot 3D Multiplayer Template için lisanslar artık doğrulanmış durumda (MIT).
+diff --git a/tools/fetch_references.sh b/tools/fetch_references.sh
+new file mode 100755
+index 0000000..a054eac
+--- /dev/null
++++ b/tools/fetch_references.sh
+@@ -0,0 +1,48 @@
++#!/usr/bin/env bash
++# Açık kaynak referans depolarını commit SHA'larına sabitleyerek reference/ altına indirir.
++# Kullanım: bash tools/fetch_references.sh [isim]
++# Lisans ve kullanım kuralları: docs/REFERANS_KAYNAKLARI.md
++set -euo pipefail
++ROOT="$(cd "$(dirname "$0")/.." && pwd)"
++DEST="$ROOT/reference"
++mkdir -p "$DEST"
++MANIFEST=(
++  "godot-3d-multiplayer-template|https://github.com/devmoreir4/godot-3d-multiplayer-template.git|51b2614fbd92e4c79a3353832256d41d79a6cf4a"
++  "tanks-of-freedom-ii|https://github.com/P1X-in/tanks-of-freedom-ii.git|5d3329c2faa01e7767fbf45d73880258948eeea2"
++  "gdext|https://github.com/godot-rust/gdext.git|a800399f6ae5017544a17bbb67e37c71168f404c"
++  "bevy|https://github.com/bevyengine/bevy.git|d2a69a45b5ccdf3918ca5a778685b2d9dba68b71"
++  "lightyear|https://github.com/cBournhonesque/lightyear.git|95ab999b288f4285a7ae53c7da85e67081534891"
++  "bevy_replicon|https://github.com/projectharmonia/bevy_replicon.git|a5fad57b381f290b449522e4062c8bc9d530e798"
++  "rapier|https://github.com/dimforge/rapier.git|475caa3ff4646fd9a796b67d14116256f4962bc7"
++  "tungstenite-rs|https://github.com/snapview/tungstenite-rs.git|0110ba3bcd13f68624f15190a238045ff73fb8cf"
++  "tracing|https://github.com/tokio-rs/tracing.git|8d4d4d6ceaba222a1fcf94d98f030d2970a26611"
++  "client_rust|https://github.com/prometheus/client_rust.git|25b0609ea17316f7ab642943edab88d81fedecfb"
++  "three.js|https://github.com/mrdoob/three.js.git|cc8517e9738b8bda0cf9601220c1424687698505"
++  "recastnavigation|https://github.com/recastnavigation/recastnavigation.git|9f4ce64458dfae86e1239c525ddc219c4e9e06f1"
++  "OwnWar|https://github.com/demindiro/OwnWar.git|a2a500991b786aed95977051fe91ac06699ff25e"
++  "cargo-deny|https://github.com/EmbarkStudios/cargo-deny.git|ca5cb8e071ac185c86e4fd970b0d59d043e707b5"
++  "cargo-llvm-cov|https://github.com/taiki-e/cargo-llvm-cov.git|72dbaf99c6db8ca85e6f85bf01796a679a3f6d23"
++  "cargo-mutants|https://github.com/sourcefrog/cargo-mutants.git|6c720ae82a1784b84cfa06066f7b0d59ed1798d0"
++  "cargo-fuzz|https://github.com/rust-fuzz/cargo-fuzz.git|5712ff1ddc90a6a05c126fc4f97cb5ec5057a884"
++)
++fetch_one() {
++  local name="$1" url="$2" sha="$3"
++  local dir="$DEST/$name"
++  if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)" = "$sha" ]; then
++    echo "zaten güncel: $name @ ${sha:0:12}"
++    return 0
++  fi
++  rm -rf "$dir"
++  mkdir -p "$dir"
++  git -C "$dir" init -q
++  git -C "$dir" remote add origin "$url"
++  git -C "$dir" fetch -q --depth 1 origin "$sha"
++  git -C "$dir" checkout -q FETCH_HEAD
++  echo "indirildi: $name @ ${sha:0:12}"
++}
++for entry in "${MANIFEST[@]}"; do
++  IFS='|' read -r name url sha <<< "$entry"
++  if [ -z "${1:-}" ] || [ "$1" = "$name" ]; then
++    fetch_one "$name" "$url" "$sha"
++  fi
++done
+-- 
+2.43.0
