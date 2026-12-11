@@ -18,7 +18,7 @@ jobs:
       - uses: taiki-e/install-action@cargo-llvm-cov
       - name: Coverage gate (sim + ballistics >= 80%)
         run: cargo llvm-cov --workspace --locked -p sim -p ballistics --fail-under-lines 80 --lcov --output-path lcov.info
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lcov-report
           path: lcov.info
@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir -p mutants-report
           cargo mutants -p ballistics --no-shuffle --output mutants-report || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mutants-report
           path: mutants-report/
