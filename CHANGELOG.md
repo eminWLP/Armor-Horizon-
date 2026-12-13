@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 35 — `B-142` Araştırma Güncellemesi & `xtask bench` Bütçe Kapısı] — 2026-12-13
+- `A13`: `xtask bench` içine otomatik bütçe denetimi (`avgTickMs <= 3.0`, `wasmBytes <= 2 MB`, `compactDeltaSnapshotBytes < fullSnapshotBytes`) eklendi.
+- `B-142`: `docs/ARASTIRMA_TUR.md` 35. döngü kanıtlarıyla güncellendi (`CompactSnapshotDelta`, A* string-pulling, i18n parite kapısı).
+
 ## [Döngü 34 — `A7/A8` Genişletilmiş `/metrics` & `A12` i18n JS/Rust Parite Kapısı] — 2026-12-13
 - `A7/A8`: `/metrics` çıktısına `armor_max_tick_duration_ms` ve `armor_security_rejections_total` eklendi; E2E testi (`a7_metrics_tracks_max_tick_and_security_rejections`) eklendi.
 - `A12`: `xtask verify` içine `public/i18n.js` ve `content::i18n::I18N_ENTRIES` anahtar eşleşmesi denetimi eklendi.

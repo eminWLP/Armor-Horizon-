@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-13 (Döngü 30 güncellemesi) · Baz: `main` (`145675c`+)
+Tarih: 2026-12-13 (Döngü 35 güncellemesi) · Baz: `main` (`efdb5bb`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları, `SEVIYE_HEDEFLERI.md` (`A1..A17`), `docs/ANAYASA_KAPSAM.md` ve depo taraması.
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -33,16 +33,16 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 22 | Liderlik ve istatistik | Genre standardı | Var: `B-119` (`save/load/backup_leaderboard_snapshot`) + `GET /api/leaderboard` | Bakım |
 | 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Var: `B-129` (`parse_and_validate_map_json`) | Bakım |
 | 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: `B-122` (`QueueMode::Training` dolgu, `Public` kapalı) + taktik bot (`crates/sim/src/ai.rs`) | Bakım |
-| 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Var: `B-121` (`grid_astar_next_waypoint`, `BotRole::Recon \| Flank \| Support`) | Bakım |
+| 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Var: `B-121` (`grid_astar_next_waypoint` + doğrudan LOS kısayolu + string-pulling, `BotRole::Recon \| Flank \| Support`) | Bakım |
 | 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`, `ballistics.wasm` `28.115` bayt) | Bakım |
 | 27 | Enterpolasyon | Gambetta, Bölüm III | Var: `B-105` (WASM `100 ms` tampon) | Bakım |
 | 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
-| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` (`SnapshotDelta` v2 + v1 geri dönüş) | Bakım |
+| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` / `A6` (`SnapshotDelta` v2 + `CompactSnapshotDelta` `-81,4%` bant genişliği) | Bakım |
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
 | 31 | Ses | Genre standardı | Kısmi: `B-113` (`SoundCue` 6 olay sözleşmesi tamam; harici CC0 `.ogg` varlıkları bekleniyor) | P1 |
 | 32 | HUD | Genre standardı | Var: `B-137` (renk körü güvenli `#module-diagram` + Okabe-Ito paleti) | Bakım |
 | 33 | Erişilebilirlik | Anayasa §7 | Var: `B-115` (`aria-label`, `role`, `tabindex`, `prefers-reduced-motion`, `.font-large`) | Bakım |
-| 34 | Yerelleştirme | Genre standardı | Var: `B-114` (`crates/content/src/i18n.rs`, `public/i18n.js`, TR/EN %100 kapsam) | Bakım |
+| 34 | Yerelleştirme | Genre standardı | Var: `B-114` (`crates/content/src/i18n.rs`, `public/i18n.js`, TR/EN %100 kapsam + `xtask verify` parite kapısı) | Bakım |
 | 35 | Moderasyon | Topluluk gereği | Var: `B-117` (`/api/moderation/mute`, `/api/moderation/report`, `/api/moderation/audit`) | Bakım |
 | 36 | Kalite kapıları | Güvenlik ve sürdürülebilirlik | Var: `B-103` (`ci.yml`, `deny.toml`, `dependabot.yml`, `xtask verify/bench`) | Bakım |
 | 37 | Varlık lisans defteri | Hukuk | Var: `B-102` (`ASSETS.md` + `xtask` kapısı) | Bakım |

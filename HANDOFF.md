@@ -58,6 +58,22 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 35 Raporu (`B-142` Araştırma Güncellemesi & `xtask bench` Bütçe Kapısı)
+- **Tarih:** 2026-12-13 · **Baz commit:** `efdb5bb`
+- **Tamamlanan ID'ler:** `B-142` (`docs/ARASTIRMA_TUR.md` 35. döngü güncellemesi), `A13` (`xtask bench` bütçe eşiği denetimi)
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (139 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `i18n JS/Rust anahtar tutarlılığı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `139 geçti, 0 başarısız`
+  - `cargo run --release -p xtask -- bench` → `avgTickMs = 1.003 ms`, `maxTickMs = 1.493 ms`, `compactDeltaSnapshotBytes = 9.009`, `fullSnapshotBytes = 48.469`, `wasmBytes = 28.115`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `xtask/src/main.rs`, `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `avgTickMs = 1.003 ms` (`<= 3.0 ms`), `maxTickMs = 1.493 ms`, `compactDeltaSnapshotBytes = 9.009` (`-81,4%`), `139` Rust testi geçer, `0` Clippy uyarısı.
+- **Bloke işler:** `RFC-2026-008` (`B-017`), `RFC-2026-009` (`B-010`), `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `A11` HUD olay sözleşmesi ve modül şeması genişletmesi, `A1` Replay v2 çoklu maç tutarlılığı, `A14` kapsama/mutasyon hazırlığı.
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 34 Raporu (`A7/A8` Genişletilmiş `/metrics` & `A12` i18n JS/Rust Parite Kapısı)
 - **Tarih:** 2026-12-13 · **Baz commit:** `045f75f`
 - **Tamamlanan ID'ler:** `A7/A8` (`armor_max_tick_duration_ms`, `armor_security_rejections_total`), `A12` (`check_i18n_parity`)

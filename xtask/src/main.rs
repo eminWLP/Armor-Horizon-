@@ -177,10 +177,11 @@ fn bench() -> ExitCode {
     let wasm_bytes = fs::metadata(root.join("public/wasm/ballistics.wasm"))
         .map(|m| m.len())
         .unwrap_or(0);
+    let avg_tick_ms = total_ms / ticks as f64;
     let report = serde_json::json!({
         "vehicles": 32,
         "ticks": ticks,
-        "avgTickMs": (total_ms / ticks as f64),
+        "avgTickMs": avg_tick_ms,
         "maxTickMs": max_ms,
         "fullSnapshotBytes": full_bytes,
         "deltaSnapshotBytes": delta_bytes,
@@ -188,6 +189,12 @@ fn bench() -> ExitCode {
         "wasmBytes": wasm_bytes,
     });
     println!("{report}");
+    if avg_tick_ms > 3.0 || wasm_bytes > 2 * 1024 * 1024 || compact_delta_bytes >= full_bytes {
+        eprintln!(
+            "BENCH BUDGET FAIL: avgTickMs={avg_tick_ms:.3} (<=3.0), wasmBytes={wasm_bytes} (<=2MB), compactDelta={compact_delta_bytes} (<{full_bytes})"
+        );
+        return ExitCode::FAILURE;
+    }
     ExitCode::SUCCESS
 }
 
