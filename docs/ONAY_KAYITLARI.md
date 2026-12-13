@@ -28,6 +28,7 @@ Kural: Balans, içerik veya politika kararı, bu dosyada insan onayı kaydı olm
 | B-129 (Map Editor Schema) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `parse_and_validate_map_json` | `schemaVersion = 2.0` + doğuş + sınır denetimi | Kullanıcı isterse kuralları genişletir |
 | B-119 (Leaderboard Persistence) | VARSAYILAN UYGULANDI — İNCELEME BEKLİYOR | `save/load/backup_leaderboard_snapshot` | JSON dosya kalıcılığı (SQLite için ADR beklenir) | Kullanıcı SQLite ADR onaylarsa taşınır |
 | RFC-2026-008 (`B-017` Federasyon/NAT/Relay) | BLOKE-İNSAN (TASLAK AÇILDI) | `rfc/RFC-2026-008-federation-nat-relay.md` | Kod uygulanmadı; yalnızca RFC taslağı yazıldı | Kullanıcı Seçenek A/B ve anahtar modelini seçer |
+| RFC-2026-009 (`B-010` İkili Snapshot v3) | BLOKE-İNSAN (TASLAK AÇILDI) | `rfc/RFC-2026-009-binary-snapshot-protocol.md` | `v1`/`v2` JSON aktif; `v3` binary RFC taslağı yazıldı | Kullanıcı ikili protokol ve hassasiyeti onaylar |
 
 Onay şablonu (her satır için):
 - Onaylayan: ______  Tarih: ______  Karar: onay / değişiklik / geri alma  Not: ______

@@ -176,3 +176,21 @@ fn degraded_recovery_uses_constitution_values() {
     assert!((reload_factor(ModuleLevel::Ok, false, true) - 1.35).abs() < 1e-12);
     assert!((traverse_factor(ModuleLevel::Destroyed, true) - 0.0875).abs() < 1e-12);
 }
+
+#[test]
+fn a2_spall_cone_and_hesh_10k_nan_scan() {
+    use ballistics::penetration::{hesh_spall_over_armor, spall_cone_for_shell, spall_cone_module_weight};
+    let kinds = ["APFSDS", "APHE", "AP", "HEAT", "HESH", "HE"];
+    let mut state = 0x1234_5678_u64;
+    for i in 0..10_000_usize {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let a = ((state >> 32) as f64) / (u32::MAX as f64);
+        let depth = if i % 97 == 0 { f64::NAN } else if i % 89 == 0 { f64::INFINITY } else { a * 4.0 - 0.5 };
+        let lat = if i % 83 == 0 { f64::NEG_INFINITY } else { (a - 0.5) * 3.0 };
+        let cone = spall_cone_for_shell(kinds[i % kinds.len()], a * 5.0);
+        let w = spall_cone_module_weight(cone, depth, lat);
+        let h = hesh_spall_over_armor(depth, (lat * 100.0).abs());
+        assert!(w.is_finite() && (0.0..=1.0).contains(&w));
+        assert!(h.is_finite() && (0.0..=0.75).contains(&h));
+    }
+}
