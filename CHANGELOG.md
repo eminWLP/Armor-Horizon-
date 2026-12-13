@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 30 — 30-Döngü Tam Denetim & `B-142` Araştırma Güncellemesi] — 2026-12-13
+- 30. döngü tam denetimi çalıştırıldı (`xtask verify`, `xtask bench`, `xtask stats`, canlı sunucu kapısı, Godot 4.7 kapısı).
+- `B-142`: `docs/ARASTIRMA_TUR.md` 30. döngü kanıtlarıyla güncellendi.
+
 ## [Döngü 29 — `ballistics.wasm` Yeniden Derleme & Çok Tikli Tahmin/Uzlaştırma] — 2026-12-13
 - `public/wasm/ballistics.wasm` `wasm32-unknown-unknown --release` ile yeniden derlendi (`28.115` bayt).
 - `b106_multi_tick_prediction_reconciliation_converges_without_jitter` ile 150 ms RTT altında çok tikli tahmin/uzlaştırma yakınsaması doğrulandı.

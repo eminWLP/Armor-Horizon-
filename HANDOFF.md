@@ -58,6 +58,24 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 30 Raporu (30-Döngü Tam Denetim Özeti & `B-142` Araştırma Güncellemesi)
+- **Tarih:** 2026-12-13 · **Baz commit:** `145675c`
+- **Tamamlanan ID'ler:** `30-Döngü Tam Denetimi`, `B-142` (`docs/ARASTIRMA_TUR.md` güncellemesi)
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (131 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `131 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler (30-Döngü Tam Denetim):**
+  - `xtask bench` (100 tik, 32 araç): `avgTickMs = 1.158 ms`, `maxTickMs = 2.330 ms` (`<= 3.0 ms` bütçe), `fullSnapshotBytes = 48.469`, `deltaSnapshotBytes = 47.883`, `wasmBytes = 28.115` (`<= 2 MB`).
+  - `xtask stats`: `10` araç, `11` mühimmat, `3` harita.
+  - `131` Rust testi geçer; `0` Clippy uyarısı; `0` bilinen açık (`docs/KNOWN_GAPS.md` temiz).
+- **Bloke işler:** `RFC-2026-008` (`B-017`), `RFC-2026-009` (`B-010`), `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `A14` kapsama/mutasyon hazırlığı veya `A1` `xtask stats` dengesi denetimi, `A2` balistik kenar durum testleri, `A5` bot yol bulma iyileştirmesi.
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 29 Raporu (`ballistics.wasm` Release & Çok Tikli Tahmin/Uzlaştırma)
 - **Tarih:** 2026-12-13 · **Baz commit:** `4ba6a93`
 - **Tamamlanan ID'ler:** `WASM release yeniden derleme`, `B-106 çok tikli uzlaştırma testi`

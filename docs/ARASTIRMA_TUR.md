@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-13 (Döngü 25 güncellemesi) · Baz: `main` (`58677d2`+)
+Tarih: 2026-12-13 (Döngü 30 güncellemesi) · Baz: `main` (`145675c`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları, `SEVIYE_HEDEFLERI.md` (`A1..A17`), `docs/ANAYASA_KAPSAM.md` ve depo taraması.
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -34,7 +34,7 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 23 | Harita editörü | Açık kaynak ToF2 yerleşik editör sunar | Var: `B-129` (`parse_and_validate_map_json`) | Bakım |
 | 24 | Bot yapay zekâsı | Antrenman ve dolgu | Var: `B-122` (`QueueMode::Training` dolgu, `Public` kapalı) + taktik bot (`crates/sim/src/ai.rs`) | Bakım |
 | 25 | Bot navigasyonu | Açık kaynak Hovertank '22 GodotDetour kullanır | Var: `B-121` (`grid_astar_next_waypoint`, `BotRole::Recon \| Flank \| Support`) | Bakım |
-| 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`) | Bakım |
+| 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`, `ballistics.wasm` `28.115` bayt) | Bakım |
 | 27 | Enterpolasyon | Gambetta, Bölüm III | Var: `B-105` (WASM `100 ms` tampon) | Bakım |
 | 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
 | 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` (`SnapshotDelta` v2 + v1 geri dönüş) | Bakım |
