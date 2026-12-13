@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 19 — SEVIYE_HEDEFLERI A8/A11] — 2026-12-06
+- A11: `a11_hud_event_contract_and_mode_fields_in_ws_snapshot` ile WS snapshot içinde `modePreset`, `hudAssists` ve `hitMarkers` HUD olay sözleşmesi doğrulandı.
+- A8: `a8_moderation_endpoints_reject_foreign_origin` ile `/api/moderation/mute` ve `/api/moderation/report` uçlarının yabancı Origin'i `403` ile reddettiği doğrulandı.
+
 ## [Döngü 18 — SEVIYE_HEDEFLERI A2/A17] — 2026-12-06
 - A2: `crates/ballistics/src/penetration.rs` içine `HESH` şarapnel konisi profili ve eğimden bağımsız `hesh_spall_over_armor` altın değer testi eklendi.
 - A17: `ServerState::telemetry_opt_in = false` ve `/api/telemetry` içinde `"telemetryOptIn": false` varsayılan gizlilik kapısı doğrulandı.

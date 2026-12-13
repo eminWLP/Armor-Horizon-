@@ -660,3 +660,54 @@ fn a17_telemetry_collection_is_off_by_default() {
     assert!(body.contains("\"telemetryOptIn\":false"), "veri toplama varsayılan kapalı olmalı: {body}");
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn a11_hud_event_contract_and_mode_fields_in_ws_snapshot() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    let mut ws = TcpStream::connect(addr).expect("tcp");
+    ws.set_read_timeout(Some(Duration::from_secs(3))).expect("timeout");
+    let req = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+    ws.write_all(req.as_bytes()).expect("upgrade");
+    let _ = read_until_double_crlf(&mut ws);
+    let join = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"HudTest"}"#;
+    ws.write_all(&encode_frame(true, 0x1, join.as_bytes(), Some([1, 2, 3, 4]))).expect("join");
+    let _welcome = read_server_ws_text(&mut ws);
+    let snap = read_server_ws_text(&mut ws);
+    assert!(snap.contains("\"modePreset\":\"realistic\""), "modePreset alanı eksik: {snap}");
+    assert!(snap.contains("\"hudAssists\":true"), "hudAssists alanı eksik: {snap}");
+    assert!(snap.contains("\"hitMarkers\":[]"), "hitMarkers alanı eksik: {snap}");
+    stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn a8_moderation_endpoints_reject_foreign_origin() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    for path in ["/api/moderation/mute", "/api/moderation/report"] {
+        let mut s = TcpStream::connect(addr).expect("tcp");
+        let body = r#"{"playerId":"p1","targetId":"p1","reason":"x"}"#;
+        let req = format!(
+            "POST {path} HTTP/1.1\r\nHost: localhost\r\nOrigin: http://evil.example\r\nX-Armor-Client: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        s.write_all(req.as_bytes()).expect("write");
+        let mut raw = String::new();
+        let _ = s.read_to_string(&mut raw);
+        assert!(raw.starts_with("HTTP/1.1 403 Forbidden"), "{path} yabancı Origin'i 403 ile reddetmeli: {raw}");
+    }
+    stop.store(true, Ordering::Relaxed);
+}
