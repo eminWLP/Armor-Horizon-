@@ -155,6 +155,7 @@ fn bench() -> ExitCode {
     let mut max_ms = 0.0f64;
     let mut full_bytes = 0usize;
     let mut delta_bytes = 0usize;
+    let mut compact_delta_bytes = 0usize;
     let ticks = 100usize;
     for _ in 0..ticks {
         let t0 = std::time::Instant::now();
@@ -167,8 +168,10 @@ fn bench() -> ExitCode {
         }
         let curr = match_sim.snapshot(sim::Viewer::Team(content::Team::Allies));
         let delta = curr.delta_from(&prev);
+        let compact = curr.compact_delta_from(&prev);
         full_bytes = serde_json::to_vec(&curr).map(|v| v.len()).unwrap_or(0);
         delta_bytes = serde_json::to_vec(&delta).map(|v| v.len()).unwrap_or(0);
+        compact_delta_bytes = serde_json::to_vec(&compact).map(|v| v.len()).unwrap_or(0);
         prev = curr;
     }
     let wasm_bytes = fs::metadata(root.join("public/wasm/ballistics.wasm"))
@@ -181,6 +184,7 @@ fn bench() -> ExitCode {
         "maxTickMs": max_ms,
         "fullSnapshotBytes": full_bytes,
         "deltaSnapshotBytes": delta_bytes,
+        "compactDeltaSnapshotBytes": compact_delta_bytes,
         "wasmBytes": wasm_bytes,
     });
     println!("{report}");
@@ -578,5 +582,33 @@ mod tests {
         let m1a2 = catalog.vehicles.get("vehicle-mbt-m1a2-abrams").expect("m1a2");
         assert_eq!(m1a2.armor.get("hull-front").copied(), Some(430.0));
         assert_eq!(m1a2.armor.get("turret-front").copied(), Some(600.0));
+    }
+
+    #[test]
+    fn compact_delta_cuts_snapshot_bytes_in_sim() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let catalog = content::Catalog::load_dir(&root.join("data")).expect("data/");
+        let mut match_sim = sim::MatchSim::new(&catalog, "map-test-range", sim::SimConfig::default()).expect("harita");
+        for i in 0..8 {
+            let team = if i < 4 { content::Team::Allies } else { content::Team::Axis };
+            match_sim
+                .spawn_vehicle(
+                    &format!("v-{i}"),
+                    "vehicle-mbt-m1a2-abrams",
+                    team,
+                    sim::SpawnOptions { is_bot: true, ..Default::default() },
+                )
+                .expect("spawn");
+        }
+        let s1 = match_sim.snapshot(sim::Viewer::Team(content::Team::Allies));
+        match_sim.step_bots();
+        match_sim.step();
+        let s2 = match_sim.snapshot(sim::Viewer::Team(content::Team::Allies));
+        let full_bytes = serde_json::to_vec(&s2).expect("full").len();
+        let compact_bytes = serde_json::to_vec(&s2.compact_delta_from(&s1)).expect("compact").len();
+        assert!(
+            compact_bytes * 100 < full_bytes * 40,
+            "kompakt delta %60'tan fazla küçülmeli: {compact_bytes} vs {full_bytes}"
+        );
     }
 }

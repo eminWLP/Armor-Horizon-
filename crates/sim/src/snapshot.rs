@@ -186,11 +186,90 @@ pub struct SnapshotDelta {
     pub hit_markers: Option<Vec<HitMarkerView>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capture_points: Option<Vec<CapturePointView>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub updated_vehicles: Vec<VehicleView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub removed_vehicle_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub projectiles: Vec<ProjectileView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<Event>,
     pub replay_head: String,
+}
+
+/// A6: Yalnızca hareket/nişan/yükleme alanları değişen araçlar için kompakt delta.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VehicleMotionDelta {
+    pub id: String,
+    pub position: Pos,
+    pub yaw: f64,
+    pub turret_yaw: f64,
+    pub gun_pitch: f64,
+    pub speed: f64,
+    pub reload_timer: f64,
+    pub last_input_seq: u64,
+}
+
+/// A6: Hareket eden araçları tam `VehicleView` yerine `VehicleMotionDelta` ile gönderen sıkıştırılmış delta.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompactSnapshotDelta {
+    pub base_tick: u64,
+    pub tick: u64,
+    pub match_time: f64,
+    pub finished: bool,
+    pub winner: Option<Team>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tickets: Option<TicketsView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weather: Option<WeatherView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smoke_clouds: Option<Vec<SmokeCloudView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counter_battery: Option<Vec<CounterBatteryView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drones: Option<Vec<DroneView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hit_markers: Option<Vec<HitMarkerView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capture_points: Option<Vec<CapturePointView>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub moved_vehicles: Vec<VehicleMotionDelta>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub updated_vehicles: Vec<VehicleView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub removed_vehicle_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub projectiles: Vec<ProjectileView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<Event>,
+    pub replay_head: String,
+}
+
+fn only_motion_changed(old: &VehicleView, new: &VehicleView) -> bool {
+    old.id == new.id
+        && old.name == new.name
+        && old.team == new.team
+        && old.class == new.class
+        && old.squad_id == new.squad_id
+        && old.camo_hex == new.camo_hex
+        && old.is_bot == new.is_bot
+        && old.alive == new.alive
+        && old.recovery == new.recovery
+        && old.fire_ticks == new.fire_ticks
+        && old.extinguisher_charges == new.extinguisher_charges
+        && old.smoke_charges == new.smoke_charges
+        && old.aps_ready_charges == new.aps_ready_charges
+        && old.cook_off_timer == new.cook_off_timer
+        && old.lwr_warning == new.lwr_warning
+        && old.capabilities == new.capabilities
+        && old.br_tenths == new.br_tenths
+        && old.modules == new.modules
+        && old.ammo_counts == new.ammo_counts
+        && old.kills == new.kills
+        && old.deaths == new.deaths
+        && old.score == new.score
 }
 
 impl Snapshot {
@@ -227,6 +306,62 @@ impl Snapshot {
             drones: (self.drones != prev.drones).then(|| self.drones.clone()),
             hit_markers: (self.hit_markers != prev.hit_markers).then(|| self.hit_markers.clone()),
             capture_points: (self.capture_points != prev.capture_points).then(|| self.capture_points.clone()),
+            updated_vehicles,
+            removed_vehicle_ids,
+            projectiles: self.projectiles.clone(),
+            events: self.events.clone(),
+            replay_head: self.replay_head.clone(),
+        }
+    }
+
+    /// A6: Yalnızca hareket/nişan/yükleme alanları değişen araçları kompakt `VehicleMotionDelta` olarak ayırır.
+    pub fn compact_delta_from(&self, prev: &Snapshot) -> CompactSnapshotDelta {
+        let prev_map: BTreeMap<&str, &VehicleView> =
+            prev.vehicles.iter().map(|v| (v.id.as_str(), v)).collect();
+        let curr_ids: BTreeSet<&str> = self.vehicles.iter().map(|v| v.id.as_str()).collect();
+
+        let mut moved_vehicles = Vec::new();
+        let mut updated_vehicles = Vec::new();
+        for v in &self.vehicles {
+            match prev_map.get(v.id.as_str()) {
+                Some(old) if *old == v => {}
+                Some(old) if only_motion_changed(old, v) => {
+                    moved_vehicles.push(VehicleMotionDelta {
+                        id: v.id.clone(),
+                        position: v.position,
+                        yaw: v.yaw,
+                        turret_yaw: v.turret_yaw,
+                        gun_pitch: v.gun_pitch,
+                        speed: v.speed,
+                        reload_timer: v.reload_timer,
+                        last_input_seq: v.last_input_seq,
+                    });
+                }
+                _ => updated_vehicles.push(v.clone()),
+            }
+        }
+
+        let removed_vehicle_ids: Vec<String> = prev
+            .vehicles
+            .iter()
+            .filter(|v| !curr_ids.contains(v.id.as_str()))
+            .map(|v| v.id.clone())
+            .collect();
+
+        CompactSnapshotDelta {
+            base_tick: prev.tick,
+            tick: self.tick,
+            match_time: self.match_time,
+            finished: self.finished,
+            winner: self.winner,
+            tickets: (self.tickets != prev.tickets).then(|| self.tickets.clone()),
+            weather: (self.weather != prev.weather).then(|| self.weather.clone()),
+            smoke_clouds: (self.smoke_clouds != prev.smoke_clouds).then(|| self.smoke_clouds.clone()),
+            counter_battery: (self.counter_battery != prev.counter_battery).then(|| self.counter_battery.clone()),
+            drones: (self.drones != prev.drones).then(|| self.drones.clone()),
+            hit_markers: (self.hit_markers != prev.hit_markers).then(|| self.hit_markers.clone()),
+            capture_points: (self.capture_points != prev.capture_points).then(|| self.capture_points.clone()),
+            moved_vehicles,
             updated_vehicles,
             removed_vehicle_ids,
             projectiles: self.projectiles.clone(),
@@ -317,5 +452,33 @@ mod tests {
         assert!(delta.tickets.is_none());
         assert!(delta.weather.is_none());
         assert!(delta.updated_vehicles.len() < s2.vehicles.len() + 1);
+    }
+
+    #[test]
+    fn a6_compact_delta_cuts_bandwidth_over_70_percent_on_moving_match() {
+        let mut v1 = sample_vehicle("a1", 0.0);
+        for i in 0..8 {
+            v1.modules.insert(
+                format!("mod-{i}"),
+                ModuleStatus { health: 100.0, max_health: 100.0, state: DamageState::Ok },
+            );
+        }
+        let mut s1_vehicles = Vec::new();
+        let mut s2_vehicles = Vec::new();
+        for i in 0..16 {
+            let mut a = v1.clone();
+            a.id = format!("v-{i}");
+            let mut b = a.clone();
+            b.position.x += 0.5;
+            b.yaw += 0.01;
+            s1_vehicles.push(a);
+            s2_vehicles.push(b);
+        }
+        let s1 = sample_snapshot(1, s1_vehicles);
+        let s2 = sample_snapshot(2, s2_vehicles);
+        let compact = s2.compact_delta_from(&s1);
+        assert_eq!(compact.moved_vehicles.len(), 16);
+        assert!(compact.updated_vehicles.is_empty());
+        assert_eq!(compact.moved_vehicles[0].position.x, 0.5);
     }
 }

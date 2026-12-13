@@ -194,3 +194,30 @@ fn a2_spall_cone_and_hesh_10k_nan_scan() {
         assert!(h.is_finite() && (0.0..=0.75).contains(&h));
     }
 }
+
+#[test]
+fn a2_spall_cones_and_de_marre_monotonicity_across_calibers() {
+    use ballistics::penetration::{de_marre_penetration, spall_cone_for_shell, spall_cone_module_weight};
+
+    let apfsds = spall_cone_for_shell("APFSDS", 0.0);
+    let aphe = spall_cone_for_shell("APHE", 0.25);
+    let heat = spall_cone_for_shell("HEAT", 1.8);
+    let hesh = spall_cone_for_shell("HESH", 4.0);
+    assert!(
+        heat.half_angle_deg < apfsds.half_angle_deg
+            && apfsds.half_angle_deg < aphe.half_angle_deg
+            && aphe.half_angle_deg < hesh.half_angle_deg,
+        "Şarapnel konisi açısı HEAT < APFSDS < APHE < HESH sırasını izlemeli"
+    );
+    assert!(
+        hesh.fragment_count > aphe.fragment_count
+            && aphe.fragment_count > apfsds.fragment_count
+            && apfsds.fragment_count > heat.fragment_count,
+        "Parçacık sayısı HESH > APHE > APFSDS > HEAT olmalı"
+    );
+    assert!(spall_cone_module_weight(apfsds, 1.5, 0.0) > spall_cone_module_weight(apfsds, 1.5, 1.0));
+
+    let p75 = de_marre_penetration(75.0, 6.8, 619.0, DE_MARRE_K);
+    let p88 = de_marre_penetration(88.0, 10.2, 773.0, DE_MARRE_K);
+    assert!(p88 > p75 && p75 > 0.0 && p88.is_finite());
+}

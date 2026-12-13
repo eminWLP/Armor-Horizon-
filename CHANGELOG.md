@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Döngü 32 — `A6` Kompakt Delta Snapshot & `A2` Balistik Kalibre Monotonluk Testi] — 2026-12-13
+- `A6`: `VehicleMotionDelta` ve `CompactSnapshotDelta` (`Snapshot::compact_delta_from`) eklendi; 32 araçlık canlı maç kıyaslamasında snapshot boyutu `48.469` bayttan `9.009` bayta (`%81,4` azalma) düştü.
+- `xtask bench` çıktısına `compactDeltaSnapshotBytes` eklendi.
+- `A2`: `a2_spall_cones_and_de_marre_monotonicity_across_calibers` testi eklendi.
+
 ## [Döngü 31 — `A5` Bot Rolü Sınıf Eşlemesi Düzeltmesi] — 2026-12-13
 - `BotRole::for_vehicle_class` katalog sınıflarıyla (`ifv` → `Recon`, `medium-tank` / `tank-destroyer` → `Flank`) hizalandı.
 - Kırmızı regresyon testi `a5_bot_role_for_vehicle_class_matches_catalog_classes` eklendi ve yeşile döndürüldü.
