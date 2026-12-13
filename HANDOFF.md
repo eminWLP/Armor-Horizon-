@@ -58,6 +58,21 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 27 Raporu (`B-017` Federasyon/NAT/Relay RFC Taslağı)
+- **Tarih:** 2026-12-13 · **Baz commit:** `9d3c915`
+- **Tamamlanan ID'ler:** `B-017` (`rfc/RFC-2026-008-federation-nat-relay.md` taslağı)
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (129 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `129 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `rfc/RFC-2026-008-federation-nat-relay.md`, `docs/ONAY_KAYITLARI.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `129` Rust testi geçer; `0` Clippy uyarısı.
+- **Bloke işler:** `RFC-2026-008` (`B-017`, `BLOKE-İNSAN`), `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `B-113` CC0 ses varlıkları (eklenince), `B-127` istemci FPS profili, `A9` PBR doku varlık defteri (eklenince).
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 26 Raporu (`B-013` İçerik Doğrulama & `B-014` Botlu Replay Regresyonu)
 - **Tarih:** 2026-12-13 · **Baz commit:** `8f6776c`
 - **Tamamlanan ID'ler:** `B-013`, `B-014`

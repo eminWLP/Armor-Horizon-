@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [Döngü 27 — `B-017` Federasyon, NAT ve Relay RFC Taslağı] — 2026-12-13
+- B-017: `rfc/RFC-2026-008-federation-nat-relay.md` taslağı açıldı ve `docs/ONAY_KAYITLARI.md` içinde `BLOKE-İNSAN` olarak işaretlendi (kod değişikliği yok).
+
 ## [Döngü 26 — `B-013` İçerik Doğrulama & `B-014` 1000-Tik Botlu Replay Regresyonu] — 2026-12-13
 - B-013: `crates/content/src/validate.rs` içine ERA plaka/değer (`ERA_VALUE_INVALID`, `ERA_PLATE_UNKNOWN`) ve HEAT/ATGM patlayıcı kütlesi (`HEAT_EXPLOSIVE_MISSING`) kontrolleri eklendi.
 - B-014: `b014_bot_match_replay_resimulation_matches_state_digest` ile 1000 tiklik botlu maçın v2 arşiv yeniden simülasyonunda `state_digest` ve `replay_head` eşleşmesi doğrulandı.
