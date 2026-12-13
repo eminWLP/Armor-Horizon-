@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 20 — Tam Denetim ve Araştırma Güncellemesi (B-142)] — 2026-12-13
+- 20. döngü tam denetimi: `xtask verify`, `cargo test --workspace --locked` (`124` test), `xtask bench` (`avgTickMs: 0.975`, `maxTickMs: 1.766`, `wasmBytes: 27986`), `xtask stats` (`10` araç, `11` mühimmat, `3` harita), `verify_live_rust_server.mjs` ve `run_godot_gates.ps1` doğrulandı.
+- `docs/ARASTIRMA_TUR.md` 20. döngü kanıtlarıyla güncellendi.
+
 ## [Döngü 19 — SEVIYE_HEDEFLERI A8/A11] — 2026-12-06
 - A11: `a11_hud_event_contract_and_mode_fields_in_ws_snapshot` ile WS snapshot içinde `modePreset`, `hudAssists` ve `hitMarkers` HUD olay sözleşmesi doğrulandı.
 - A8: `a8_moderation_endpoints_reject_foreign_origin` ile `/api/moderation/mute` ve `/api/moderation/report` uçlarının yabancı Origin'i `403` ile reddettiği doğrulandı.

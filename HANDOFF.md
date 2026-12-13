@@ -58,6 +58,25 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 20 Raporu ve 20-Döngü Tam Denetim Özeti (`B-142`)
+- **Tarih:** 2026-12-13 · **Baz commit:** `72b7b3f`
+- **Tamamlanan ID'ler:** `20-Döngü Tam Denetimi`, `B-142` (`docs/ARASTIRMA_TUR.md` güncellemesi)
+- **Kapılar (20. Döngü Tam Denetimi):**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (124 test, 0 uyarı, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `124 geçti, 0 başarısız`
+  - `cargo run --release -p xtask -- bench` → `{"avgTickMs":0.97466,"deltaSnapshotBytes":47883,"fullSnapshotBytes":48469,"maxTickMs":1.7658,"ticks":100,"vehicles":32,"wasmBytes":27986}`
+  - `cargo run -p xtask -- stats` → `{"totalVehicles":10,"totalAmmo":11,"totalMaps":3}`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **20-Döngü Özet Doğrulaması:**
+  - Test sayısı `78`'den `124`'e yükseldi (`0` başarısız, `0` `#[ignore]`).
+  - `SEVIYE_HEDEFLERI.md` `A1..A17` mekanik/güvenlik/netcode/bütçe/doküman kapıları doğrulandı (`avgTickMs: 0.975 <= 3.0 ms`, `wasmBytes: 27986 <= 2 MB`, `telemetryOptIn: false`).
+- **Değişen dosyalar:** `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Bloke işler:** `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** `docs/ONAY_KAYITLARI.md` güncel.
+- **Sonraki üç iş:** `A1` araç istatistik/denge raporu genişletmesi, `A7` sunucu sağlık/kapanma sertleştirme, `B-113` CC0 ses varlık entegrasyonu (uygun varlık eklenince).
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 19 Raporu (`SEVIYE_HEDEFLERI A8 / A11`)
 - **Tarih:** 2026-12-06 · **Baz commit:** `c3d1ef0`
 - **Tamamlanan ID'ler:** `A11 (HUD olay sözleşmesi E2E)`, `A8 (moderasyon yabancı Origin 403 E2E)`
