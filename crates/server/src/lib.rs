@@ -209,6 +209,13 @@ struct StateDeltaPayload {
 }
 
 #[derive(Debug, Serialize)]
+struct CompactStateDeltaPayload {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    delta: sim::CompactSnapshotDelta,
+}
+
+#[derive(Debug, Serialize)]
 struct RadioPayload<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
@@ -875,7 +882,7 @@ fn handle_ws_message(client_id: u64, text: &str, state: &Arc<Mutex<ServerState>>
             if let Some(handle) = guard.clients.get_mut(&client_id) {
                 handle.player_id = Some(pid.clone());
                 handle.team = Some(team);
-                handle.protocol_version = protocol_version.unwrap_or(1).clamp(1, 2);
+                handle.protocol_version = protocol_version.unwrap_or(1).clamp(1, 3);
                 handle.last_snapshot = Some(snap.clone());
                 send_ws_json(
                     &mut handle.stream,
@@ -1241,7 +1248,26 @@ pub fn start_server(
                                 Team::Allies => allies_snap.clone(),
                                 Team::Axis => axis_snap.clone(),
                             };
-                            if handle.protocol_version >= 2 {
+                            if handle.protocol_version >= 3 {
+                                if let Some(prev) = handle.last_snapshot.as_ref() {
+                                    let delta = snap.compact_delta_from(prev);
+                                    send_ws_json(
+                                        &mut handle.stream,
+                                        &CompactStateDeltaPayload {
+                                            kind: "state_delta_compact",
+                                            delta,
+                                        },
+                                    );
+                                } else {
+                                    send_ws_json(
+                                        &mut handle.stream,
+                                        &StatePayload {
+                                            kind: "state",
+                                            snapshot: snap.clone(),
+                                        },
+                                    );
+                                }
+                            } else if handle.protocol_version >= 2 {
                                 if let Some(prev) = handle.last_snapshot.as_ref() {
                                     let delta = snap.delta_from(prev);
                                     send_ws_json(

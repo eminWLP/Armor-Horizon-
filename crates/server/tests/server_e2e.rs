@@ -785,3 +785,44 @@ fn a7_metrics_tracks_max_tick_and_security_rejections() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn a6_protocol_v3_client_receives_compact_state_delta() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    let mut stream = TcpStream::connect(addr).expect("ws tcp");
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let upgrade = format!(
+        "GET /ws HTTP/1.1\r\nHost: {addr}\r\nOrigin: http://{addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    );
+    stream.write_all(upgrade.as_bytes()).expect("upgrade");
+    let hs = read_until_double_crlf(&mut stream);
+    assert!(hs.starts_with("HTTP/1.1 101"), "101 beklenirdi: {hs}");
+
+    let join = r#"{"type":"join","vehicleId":"vehicle-medium-tank-m4","team":"allies","playerName":"V3Client","protocolVersion":3}"#;
+    stream
+        .write_all(&encode_frame(true, 0x1, join.as_bytes(), Some([9, 10, 11, 12])))
+        .expect("join");
+
+    let mut saw_state = false;
+    let mut saw_compact_delta = false;
+    for _ in 0..16 {
+        let msg = read_server_ws_text(&mut stream);
+        if msg.contains("\"type\":\"state\"") {
+            saw_state = true;
+        } else if msg.contains("\"type\":\"state_delta_compact\"") {
+            saw_compact_delta = true;
+            break;
+        }
+    }
+    assert!(saw_state, "ilk tam snapshot gelmeli");
+    assert!(saw_compact_delta, "v3 istemci state_delta_compact almalı");
+
+    stop.store(true, Ordering::Relaxed);
+}

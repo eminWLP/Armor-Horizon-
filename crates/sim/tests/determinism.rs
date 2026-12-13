@@ -98,3 +98,34 @@ fn b014_bot_match_replay_resimulation_matches_state_digest() {
     assert_eq!(sim1.state_digest(), sim2.state_digest());
     assert_eq!(sim1.replay_head(), sim2.replay_head());
 }
+
+#[test]
+fn a1_game_mode_presets_produce_distinct_hud_and_physics_outputs() {
+    use sim::GameModePreset;
+
+    let catalog = Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")).expect("veri");
+    let run_mode = |mode_preset: GameModePreset| -> ([u8; 32], bool, String) {
+        let mut s = MatchSim::new(
+            &catalog,
+            "map-test-range",
+            SimConfig { seed: 99, mode_preset, ..SimConfig::default() },
+        )
+        .expect("sim");
+        s.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+        for _tick in 0..60 {
+            s.set_control("a1", Control { throttle: 0.8, steer: 0.25, ..Control::default() }).expect("ctrl");
+            s.step();
+        }
+        let snap = s.snapshot(sim::Viewer::Team(Team::Allies));
+        (s.state_digest(), snap.hud_assists, snap.mode_preset)
+    };
+
+    let (dig_arc, hud_arc, name_arc) = run_mode(GameModePreset::Arcade);
+    let (dig_real, hud_real, name_real) = run_mode(GameModePreset::Realistic);
+    let (_dig_sim, hud_sim, name_sim) = run_mode(GameModePreset::Simulator);
+
+    assert!(hud_arc && hud_real);
+    assert!(!hud_sim);
+    assert_eq!((name_arc.as_str(), name_real.as_str(), name_sim.as_str()), ("arcade", "realistic", "simulator"));
+    assert_ne!(dig_arc, dig_real, "Arcade ve Realistic farklı simülasyon çıktısı üretmeli");
+}

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 36 — `A6` WS v3 `state_delta_compact` & `A1` Oyun Modu Ön Ayarları Doğrulaması] — 2026-12-13
+- `A6`: Sunucu WebSocket el sıkışmasında `protocolVersion: 3` desteği ve `state_delta_compact` yayını eklendi (`v1`/`v2` geri uyumlu); `a6_protocol_v3_client_receives_compact_state_delta` E2E testi eklendi.
+- `A1`: `a1_game_mode_presets_produce_distinct_hud_and_physics_outputs` ile `Arcade`, `Realistic` ve `Simulator` ön ayarlarının ayrışması doğrulandı.
+
 ## [Döngü 35 — `B-142` Araştırma Güncellemesi & `xtask bench` Bütçe Kapısı] — 2026-12-13
 - `A13`: `xtask bench` içine otomatik bütçe denetimi (`avgTickMs <= 3.0`, `wasmBytes <= 2 MB`, `compactDeltaSnapshotBytes < fullSnapshotBytes`) eklendi.
 - `B-142`: `docs/ARASTIRMA_TUR.md` 35. döngü kanıtlarıyla güncellendi (`CompactSnapshotDelta`, A* string-pulling, i18n parite kapısı).
