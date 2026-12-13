@@ -731,3 +731,28 @@ fn a7_readyz_and_health_probes_report_consistent_state() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn b116_replay_export_endpoint_returns_valid_v2_archive() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    {
+        let mut guard = state.lock().expect("lock");
+        guard.sim.step();
+        guard.sim.step();
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    let (status, raw) = http_get(addr, "/api/replay/export");
+    assert_eq!(status, 200);
+    let body = raw.split("\r\n\r\n").nth(1).unwrap_or("");
+    let archive = sim::replay::ReplayArchive::decode_text(body).expect("v2 arşivi ayrışmalı");
+    assert_eq!(archive.version, sim::replay::REPLAY_FORMAT_VERSION);
+    assert!(sim::replay::ReplayLog::from_archive(&archive, 3600).is_ok());
+
+    stop.store(true, Ordering::Relaxed);
+}

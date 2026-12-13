@@ -92,6 +92,19 @@ fn stats() -> ExitCode {
             "turretFrontMm": turret_front,
         }));
     }
+    let ammo: Vec<_> = catalog
+        .ammunition
+        .values()
+        .map(|a| {
+            serde_json::json!({
+                "id": a.id,
+                "kind": a.kind,
+                "diameterMm": a.diameter,
+                "muzzleVelocity": a.muzzle_velocity,
+                "normalizedPenMm": a.normalized_penetration,
+            })
+        })
+        .collect();
     let out = serde_json::json!({
         "totalVehicles": catalog.vehicles.len(),
         "totalAmmo": catalog.ammunition.len(),
@@ -99,6 +112,7 @@ fn stats() -> ExitCode {
         "byEra": eras,
         "byClass": classes,
         "vehicles": vehicles,
+        "ammunition": ammo,
     });
     println!("{out}");
     ExitCode::SUCCESS

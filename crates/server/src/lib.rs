@@ -745,6 +745,14 @@ fn handle_http_request(
         return (500, "application/json", b"{\"ok\":false}".to_vec());
     }
 
+    if path == "/api/replay/export" {
+        if let Ok(guard) = state.lock() {
+            let archive = guard.sim.export_replay_archive();
+            return (200, "text/plain; charset=utf-8", archive.encode_text().into_bytes());
+        }
+        return (500, "text/plain; charset=utf-8", b"error".to_vec());
+    }
+
     if path == "/api/federation" {
         if let Ok(guard) = state.lock() {
             let json = format!(

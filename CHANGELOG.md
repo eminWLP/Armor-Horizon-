@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 23 — B-116 `/api/replay/export` & `xtask stats` mühimmat özeti] — 2026-12-13
+- B-116: `GET /api/replay/export` ile v2 metin `ReplayArchive` dışa aktarımı ve E2E doğrulaması eklendi.
+- A1: `xtask stats` çıktısına mühimmat kataloğu özeti (`ammunition`) eklendi.
+
 ## [0.2.0] — Döngü 22 — 2026-12-13
 - `xtask stats` zırh anahtarları (`hull-front`, `turret-front`) düzeltildi ve `stats_reads_real_front_armor_values` birim testi eklendi.
 - `A15`: `docs/RELEASE_NOTES_v0.2.0.md` sürüm notları hazırlandı.
