@@ -146,3 +146,16 @@ fn a5_bot_difficulty_levels_produce_distinct_behavior() {
     assert!(recruit.throttle < veteran.throttle, "Recruit hızı Veteran'dan düşük olmalı");
     assert_ne!(recruit.aim_yaw, veteran.aim_yaw, "Recruit ve Veteran nişan sapması farklı olmalı");
 }
+
+#[test]
+fn a5_bot_role_for_vehicle_class_matches_catalog_classes() {
+    use sim::ai::BotRole;
+
+    assert_eq!(BotRole::for_vehicle_class("ifv"), BotRole::Recon);
+    assert_eq!(BotRole::for_vehicle_class("spaag"), BotRole::Recon);
+    assert_eq!(BotRole::for_vehicle_class("medium-tank"), BotRole::Flank);
+    assert_eq!(BotRole::for_vehicle_class("tank-destroyer"), BotRole::Flank);
+    assert_eq!(BotRole::for_vehicle_class("heavy-tank"), BotRole::Support);
+    assert_eq!(BotRole::for_vehicle_class("mbt"), BotRole::Support);
+    assert_eq!(BotRole::for_vehicle_class("spg"), BotRole::Support);
+}

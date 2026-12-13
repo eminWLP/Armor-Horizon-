@@ -32,8 +32,8 @@ pub enum BotRole {
 impl BotRole {
     pub fn for_vehicle_class(class: &str) -> Self {
         match class {
-            "light" | "spaag" => BotRole::Recon,
-            "medium" | "tank_destroyer" => BotRole::Flank,
+            "light" | "ifv" | "spaag" => BotRole::Recon,
+            "medium" | "medium-tank" | "tank_destroyer" | "tank-destroyer" => BotRole::Flank,
             _ => BotRole::Support,
         }
     }

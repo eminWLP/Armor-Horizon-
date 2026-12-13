@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 31 — `A5` Bot Rolü Sınıf Eşlemesi Düzeltmesi] — 2026-12-13
+- `BotRole::for_vehicle_class` katalog sınıflarıyla (`ifv` → `Recon`, `medium-tank` / `tank-destroyer` → `Flank`) hizalandı.
+- Kırmızı regresyon testi `a5_bot_role_for_vehicle_class_matches_catalog_classes` eklendi ve yeşile döndürüldü.
+
 ## [Döngü 30 — 30-Döngü Tam Denetim & `B-142` Araştırma Güncellemesi] — 2026-12-13
 - 30. döngü tam denetimi çalıştırıldı (`xtask verify`, `xtask bench`, `xtask stats`, canlı sunucu kapısı, Godot 4.7 kapısı).
 - `B-142`: `docs/ARASTIRMA_TUR.md` 30. döngü kanıtlarıyla güncellendi.
