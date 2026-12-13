@@ -826,3 +826,34 @@ fn a6_protocol_v3_client_receives_compact_state_delta() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn a8_origin_validation_normalizes_case_and_trailing_slash() {
+    let allowed = vec!["http://127.0.0.1:8080".to_string(), "http://localhost:8080".to_string()];
+    assert!(server::is_origin_allowed(Some("HTTP://LOCALHOST:8080/"), &allowed));
+    assert!(server::is_origin_allowed(Some("http://127.0.0.1:8080/"), &allowed));
+    assert!(!server::is_origin_allowed(Some(""), &allowed));
+    assert!(!server::is_origin_allowed(Some("https://evil.example"), &allowed));
+}
+
+#[test]
+fn a8_http_405_on_invalid_method_for_metrics_and_readyz() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    for path in ["/metrics", "/readyz"] {
+        let mut stream = TcpStream::connect(addr).expect("tcp");
+        let req = format!("POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Length: 0\r\n\r\n");
+        stream.write_all(req.as_bytes()).expect("write");
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        assert!(resp.starts_with("HTTP/1.1 405"), "{path} için 405 beklenirdi: {resp}");
+    }
+
+    stop.store(true, Ordering::Relaxed);
+}

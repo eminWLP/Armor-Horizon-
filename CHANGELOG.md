@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [Döngü 44 — `A8` Origin Normalizasyonu & HTTP 405 Güvenlik Testleri] — 2026-12-13
+- `A8`: `a8_origin_validation_normalizes_case_and_trailing_slash` ve `a8_http_405_on_invalid_method_for_metrics_and_readyz` E2E testleri eklendi.
+
 ## [Döngü 43 — `A1` Hava Durumu Monotonluk Testi & Canlı `v3` WS Kapısı] — 2026-12-13
 - `A1`: `a1_weather_presets_preserve_visibility_and_wind_ordering` ile `Clear`, `WindyGusts`, `HeavyFog`, `Sandstorm` ve `NightCombat` görüş/rüzgar/sis sıralaması doğrulandı.
 - `A6`: `tools/verify_live_rust_server.mjs` içine canlı sunucu üzerinde `protocolVersion: 3` (`state_delta_compact`) WS doğrulaması eklendi.
