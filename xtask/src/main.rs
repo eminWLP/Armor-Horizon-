@@ -199,6 +199,7 @@ fn verify() -> ExitCode {
     failures += report("varlık lisans defteri (ASSETS.md)", &check_assets_registry(&root));
     failures += report("doküman-kod tutarlılığı", &check_doc_consistency(&root));
     failures += report("WASM ve LOD bütçe kapısı (A9/A13)", &check_wasm_and_lod_budget(&root));
+    failures += report("i18n JS/Rust anahtar tutarlılığı (A12)", &check_i18n_parity(&root));
     failures += report("veri sözleşmesi (data/)", &check_data(&root));
     let tests_ok = Command::new("cargo")
         .args(["test", "--workspace", "--locked"])
@@ -501,6 +502,25 @@ fn check_assets_registry(root: &Path) -> Vec<String> {
     problems
 }
 
+fn check_i18n_parity(root: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let js_path = root.join("public/i18n.js");
+    let Ok(js_text) = fs::read_to_string(&js_path) else {
+        problems.push("public/i18n.js okunamadı".to_string());
+        return problems;
+    };
+    for (key, tr, en) in content::i18n::I18N_ENTRIES {
+        let needle_key = format!("\"{key}\"");
+        if js_text.matches(&needle_key).count() < 2 {
+            problems.push(format!("public/i18n.js içinde '{key}' hem tr hem en sözlüğünde bulunmalı"));
+        }
+        if tr.is_empty() || en.is_empty() {
+            problems.push(format!("content::i18n '{key}' boş çeviri içeriyor"));
+        }
+    }
+    problems
+}
+
 fn parse_assets_rows(text: &str) -> Vec<(String, String, String)> {
     text.lines()
         .filter_map(|line| {
@@ -582,6 +602,13 @@ mod tests {
         let m1a2 = catalog.vehicles.get("vehicle-mbt-m1a2-abrams").expect("m1a2");
         assert_eq!(m1a2.armor.get("hull-front").copied(), Some(430.0));
         assert_eq!(m1a2.armor.get("turret-front").copied(), Some(600.0));
+    }
+
+    #[test]
+    fn i18n_parity_passes_on_repo() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let problems = check_i18n_parity(&root);
+        assert!(problems.is_empty(), "i18n tutarlılık sorunları: {problems:?}");
     }
 
     #[test]

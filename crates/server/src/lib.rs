@@ -259,6 +259,7 @@ pub struct ServerState {
     pub sim: MatchSim,
     pub matchmaker: Matchmaker,
     pub last_tick_ms: f64,
+    pub max_tick_ms: f64,
     next_player_num: u64,
     ip_counts: BTreeMap<IpAddr, usize>,
     clients: BTreeMap<u64, ClientHandle>,
@@ -269,6 +270,7 @@ pub struct ServerState {
     moderation_audit: Vec<ModerationAuditEntry>,
     report_rates: BTreeMap<IpAddr, (Instant, usize)>,
     http_requests_total: u64,
+    security_rejections_total: u64,
     moderation_reports_total: u64,
     pub telemetry_opt_in: bool,
 }
@@ -283,6 +285,7 @@ impl ServerState {
             sim,
             matchmaker: Matchmaker::new(),
             last_tick_ms: 0.0,
+            max_tick_ms: 0.0,
             next_player_num: 1,
             ip_counts: BTreeMap::new(),
             clients: BTreeMap::new(),
@@ -293,6 +296,7 @@ impl ServerState {
             moderation_audit: Vec::new(),
             report_rates: BTreeMap::new(),
             http_requests_total: 0,
+            security_rejections_total: 0,
             moderation_reports_total: 0,
             telemetry_opt_in: false,
         })
@@ -450,6 +454,9 @@ fn handle_http_request(
 
     if method == "POST" && path == "/api/reset" {
         if !csrf_ok(origin, x_armor_client, allowed_origins) {
+            if let Ok(mut guard) = state.lock() {
+                guard.security_rejections_total = guard.security_rejections_total.saturating_add(1);
+            }
             return (403, "application/json", b"{\"ok\":false,\"error\":\"CSRF check failed\"}".to_vec());
         }
         let requested_map = query
@@ -639,14 +646,18 @@ fn handle_http_request(
                  # TYPE armor_active_vehicles gauge\narmor_active_vehicles {}\n\
                  # TYPE armor_active_clients gauge\narmor_active_clients {}\n\
                  # TYPE armor_last_tick_duration_ms gauge\narmor_last_tick_duration_ms {:.3}\n\
+                 # TYPE armor_max_tick_duration_ms gauge\narmor_max_tick_duration_ms {:.3}\n\
                  # TYPE armor_http_requests_total counter\narmor_http_requests_total {}\n\
+                 # TYPE armor_security_rejections_total counter\narmor_security_rejections_total {}\n\
                  # TYPE armor_moderation_reports_total counter\narmor_moderation_reports_total {}\n\
                  # TYPE armor_muted_players gauge\narmor_muted_players {}\n",
                 guard.sim.tick(),
                 guard.sim.vehicle_count(),
                 guard.clients.len(),
                 guard.last_tick_ms,
+                guard.max_tick_ms,
                 guard.http_requests_total,
+                guard.security_rejections_total,
                 guard.moderation_reports_total,
                 guard.muted_players.len()
             );
@@ -1218,6 +1229,9 @@ pub fn start_server(
                 guard.sim.step_bots();
                 guard.sim.step();
                 guard.last_tick_ms = t0.elapsed().as_secs_f64() * 1000.0;
+                if guard.last_tick_ms > guard.max_tick_ms {
+                    guard.max_tick_ms = guard.last_tick_ms;
+                }
                 if !guard.clients.is_empty() {
                     let allies_snap = guard.sim.snapshot(Viewer::Team(Team::Allies));
                     let axis_snap = guard.sim.snapshot(Viewer::Team(Team::Axis));

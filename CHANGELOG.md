@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 34 — `A7/A8` Genişletilmiş `/metrics` & `A12` i18n JS/Rust Parite Kapısı] — 2026-12-13
+- `A7/A8`: `/metrics` çıktısına `armor_max_tick_duration_ms` ve `armor_security_rejections_total` eklendi; E2E testi (`a7_metrics_tracks_max_tick_and_security_rejections`) eklendi.
+- `A12`: `xtask verify` içine `public/i18n.js` ve `content::i18n::I18N_ENTRIES` anahtar eşleşmesi denetimi eklendi.
+
 ## [Döngü 33 — `A5` A* Yol Düzleştirme & `A4` Karma Eşleştirme Doğrulaması] — 2026-12-13
 - `A5`: `grid_astar_next_waypoint` doğrudan görüş hattı kısayolu ve string-pulling yol düzleştirmesi ile güncellendi; çok engelli koridor testi eklendi.
 - `A4`: Karma sınıf/squad/SPG sınırı doğrulaması (`a4_matchmaker_balances_mixed_eras_and_squads`) eklendi.

@@ -756,3 +756,32 @@ fn b116_replay_export_endpoint_returns_valid_v2_archive() {
 
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn a7_metrics_tracks_max_tick_and_security_rejections() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    // Başlıksız POST /api/reset 403 döndürüp armor_security_rejections_total sayacını artırmalı.
+    let mut stream = TcpStream::connect(addr).expect("tcp");
+    let req = format!("POST /api/reset HTTP/1.1\r\nHost: {addr}\r\nContent-Length: 0\r\n\r\n");
+    stream.write_all(req.as_bytes()).expect("write");
+    let mut resp = String::new();
+    let _ = stream.read_to_string(&mut resp);
+    assert!(resp.starts_with("HTTP/1.1 403"), "403 beklenirdi: {resp}");
+
+    let (status, body) = http_get(addr, "/metrics");
+    assert_eq!(status, 200);
+    assert!(body.contains("armor_max_tick_duration_ms "), "max tick metriği eksik: {body}");
+    assert!(
+        body.contains("armor_security_rejections_total 1"),
+        "güvenlik reddi sayacı 1 olmalı: {body}"
+    );
+
+    stop.store(true, Ordering::Relaxed);
+}
