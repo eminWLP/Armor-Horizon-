@@ -177,3 +177,47 @@ fn recon_drone_spots_enemy_within_120m_and_triggers_lwr() {
     assert!(spotted, "120 m menzilli keşif İHA'sı düşmanı PVS içinde görünür kılmalı");
     assert!(lwr_triggered, "düşman araçta LWR uyarısı tetiklenmeli");
 }
+
+#[test]
+fn e6_modern_16v16_combined_arms_no_nan_and_spectator_pvs_clean() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-fulda-frontline", SimConfig::default()).expect("harita");
+    let templates = [
+        "vehicle-mbt-m1a2-abrams",
+        "vehicle-mbt-leopard2a6",
+        "vehicle-ifv-bradley-m3",
+        "vehicle-mbt-m60a1",
+        "vehicle-mbt-t55a",
+    ];
+    for i in 0..16 {
+        let tpl = templates[i % templates.len()];
+        sim.spawn_vehicle(
+            &format!("mod-a-{i}"),
+            tpl,
+            Team::Allies,
+            SpawnOptions { is_bot: true, ..Default::default() },
+        )
+        .expect("allies");
+        sim.spawn_vehicle(
+            &format!("mod-x-{i}"),
+            tpl,
+            Team::Axis,
+            SpawnOptions { is_bot: true, ..Default::default() },
+        )
+        .expect("axis");
+    }
+    for tick in 0..180_u64 {
+        sim.step_bots();
+        if tick == 10 {
+            let _ = sim.set_control("mod-a-0", Control { launch_drone: true, ..Default::default() });
+        }
+        sim.step();
+    }
+    assert!(sim.verify_replay().is_ok(), "Modern 16v16 replay zinciri geçerli olmalı");
+    let spec = sim.snapshot(Viewer::Spectator);
+    assert!(spec.vehicles.is_empty(), "İzleyici snapshot'ında araç sızıntısı olmamalı");
+    let allies = sim.snapshot(Viewer::Team(Team::Allies));
+    for v in &allies.vehicles {
+        assert!(v.position.x.is_finite() && v.position.z.is_finite() && v.yaw.is_finite());
+    }
+}

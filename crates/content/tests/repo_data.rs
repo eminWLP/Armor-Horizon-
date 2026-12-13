@@ -52,3 +52,22 @@ fn b013_validator_flags_invalid_era_and_heat_consistency() {
     assert!(issues.iter().any(|i| i.code == "ERA_VALUE_INVALID"));
     assert!(issues.iter().any(|i| i.code == "ERA_PLATE_UNKNOWN"));
 }
+
+#[test]
+fn a17_all_catalog_vehicles_and_ammo_have_valid_positive_budgets() {
+    let cat = repo_catalog();
+    assert!(cat.vehicles.len() >= 10);
+    assert!(cat.ammunition.len() >= 11);
+    for (id, v) in &cat.vehicles {
+        assert!(v.mobility.max_speed > 0.0, "{id} hızı pozitif olmalı");
+        assert!(v.mobility.reload_seconds > 0.0, "{id} yükleme süresi pozitif olmalı");
+        assert!(
+            v.armor.values().all(|&mm| mm.is_finite() && mm >= 0.0)
+                && v.armor.get("hull-front").copied().unwrap_or(0.0) > 0.0,
+            "{id} zırh değerleri sonlu, negatif olmayan ve ön gövdesi pozitif olmalı"
+        );
+    }
+    for (id, a) in &cat.ammunition {
+        assert!(a.caliber > 0.0 && a.muzzle_velocity > 0.0 && a.mass_kg > 0.0, "{id} balistik alanları pozitif olmalı");
+    }
+}
