@@ -279,6 +279,11 @@ pub fn spall_cone_for_shell(shell_kind: &str, explosive_mass_kg: f64) -> SpallCo
             fuse_delay_m: 0.1,
             fragment_count: 6,
         },
+        "HESH" => SpallConeProfile {
+            half_angle_deg: 55.0,
+            fuse_delay_m: 0.0,
+            fragment_count: 18,
+        },
         _ => SpallConeProfile {
             half_angle_deg: 75.0,
             fuse_delay_m: 0.4,
@@ -309,4 +314,21 @@ pub fn spall_cone_module_weight(cone: SpallConeProfile, depth_m: f64, lateral_of
     let angular_falloff = 1.0 - (angle_deg / half_angle) * 0.65;
     let depth_falloff = (1.0 / (1.0 + depth_m * 0.35)).clamp(0.2, 1.0);
     (angular_falloff * depth_falloff).clamp(0.0, 1.0)
+}
+
+/// HESH (yüksek patlayıcılı ezme başlığı) iç zırh sıçraması (SEVIYE_HEDEFLERI A2).
+/// Eğimden bağımsız olarak plaka kalınlığına göre `[0.0, 0.75]` arası şarapnel oranı döner.
+pub fn hesh_spall_over_armor(explosive_mass_kg: f64, plate_armor_mm: f64) -> f64 {
+    if !explosive_mass_kg.is_finite()
+        || !plate_armor_mm.is_finite()
+        || explosive_mass_kg <= 0.0
+        || plate_armor_mm <= 0.0
+    {
+        return 0.0;
+    }
+    let max_scab_mm = explosive_mass_kg * 38.0;
+    if plate_armor_mm > max_scab_mm {
+        return 0.0;
+    }
+    ((1.0 - plate_armor_mm / max_scab_mm) * 0.75).clamp(0.10, 0.75)
 }

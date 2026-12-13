@@ -645,3 +645,18 @@ fn b119_leaderboard_persists_and_restores_across_restart() {
     assert_eq!(restored, entries);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a17_telemetry_collection_is_off_by_default() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+    let (status, body) = http_get(addr, "/api/telemetry");
+    assert_eq!(status, 200);
+    assert!(body.contains("\"telemetryOptIn\":false"), "veri toplama varsayılan kapalı olmalı: {body}");
+    stop.store(true, Ordering::Relaxed);
+}

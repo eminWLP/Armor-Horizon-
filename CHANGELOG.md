@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 18 — SEVIYE_HEDEFLERI A2/A17] — 2026-12-06
+- A2: `crates/ballistics/src/penetration.rs` içine `HESH` şarapnel konisi profili ve eğimden bağımsız `hesh_spall_over_armor` altın değer testi eklendi.
+- A17: `ServerState::telemetry_opt_in = false` ve `/api/telemetry` içinde `"telemetryOptIn": false` varsayılan gizlilik kapısı doğrulandı.
+
 ## [Döngü 17 — SEVIYE_HEDEFLERI A6/A9/A13] — 2026-12-06
 - A6: `a6_150ms_rtt_and_2pct_loss_has_zero_remote_teleports` ile 150 ms RTT + %2 paket kaybında uzak araç enterpolasyonunun ışınlanma üretmediği doğrulandı.
 - A9/A13: `xtask verify` içine `check_wasm_and_lod_budget` (`ballistics.wasm <= 2 MB`, araç başına LOD0 `<= 12.000` üçgen ve `<= 2` çizim çağrısı) kapısı eklendi.

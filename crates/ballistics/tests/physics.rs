@@ -157,6 +157,18 @@ fn era_boundaries_follow_constitution() {
 }
 
 #[test]
+fn a2_hesh_spall_scales_with_explosive_mass_and_ignores_slope() {
+    use ballistics::penetration::{hesh_spall_over_armor, spall_cone_for_shell};
+    let cone = spall_cone_for_shell("HESH", 4.0);
+    assert_eq!(cone.half_angle_deg, 55.0);
+    // 4.0 kg HESH ~152 mm RHA plakada iç sıçrama oluşturur, 200 mm'de oluşturmaz.
+    let spall_100 = hesh_spall_over_armor(4.0, 100.0);
+    let spall_200 = hesh_spall_over_armor(4.0, 200.0);
+    assert!(spall_100 > 0.2 && spall_100 <= 0.75);
+    assert_eq!(spall_200, 0.0);
+}
+
+#[test]
 fn degraded_recovery_uses_constitution_values() {
     assert_eq!(DEGRADED_SPEED_CAP, 0.70);
     assert_eq!(DEGRADED_RELOAD_PENALTY, 1.35);

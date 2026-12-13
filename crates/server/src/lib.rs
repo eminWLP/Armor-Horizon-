@@ -270,6 +270,7 @@ pub struct ServerState {
     report_rates: BTreeMap<IpAddr, (Instant, usize)>,
     http_requests_total: u64,
     moderation_reports_total: u64,
+    pub telemetry_opt_in: bool,
 }
 
 impl ServerState {
@@ -293,6 +294,7 @@ impl ServerState {
             report_rates: BTreeMap::new(),
             http_requests_total: 0,
             moderation_reports_total: 0,
+            telemetry_opt_in: false,
         })
     }
 
@@ -681,13 +683,14 @@ fn handle_http_request(
     if path == "/api/telemetry" {
         if let Ok(guard) = state.lock() {
             let json = format!(
-                "{{\"tick\":{},\"tickCpuMs\":{:.3},\"vehicles\":{},\"projectiles\":{},\"flaggedVehicles\":{},\"matchmakerQueued\":{},\"finished\":{}}}",
+                "{{\"tick\":{},\"tickCpuMs\":{:.3},\"vehicles\":{},\"projectiles\":{},\"flaggedVehicles\":{},\"matchmakerQueued\":{},\"telemetryOptIn\":{},\"finished\":{}}}",
                 guard.sim.tick(),
                 guard.last_tick_ms,
                 guard.sim.vehicle_count(),
                 guard.sim.projectiles_len(),
                 guard.sim.flagged_vehicle_count(),
                 guard.matchmaker.queued(),
+                guard.telemetry_opt_in,
                 guard.sim.is_finished()
             );
             return (200, "application/json", json.into_bytes());
