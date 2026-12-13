@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-13 (Döngü 40 güncellemesi) · Baz: `main` (`faf0475`+)
+Tarih: 2026-12-13 (Döngü 45 güncellemesi) · Baz: `main` (`75ee818`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları, `SEVIYE_HEDEFLERI.md` (`A1..A17`), `docs/ANAYASA_KAPSAM.md` ve depo taraması.
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -41,7 +41,7 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
 | 31 | Ses | Genre standardı | Kısmi: `B-113` (`SoundCue` 6 olay sözleşmesi tamam; harici CC0 `.ogg` varlıkları bekleniyor) | P1 |
 | 32 | HUD | Genre standardı | Var: `B-137` (renk körü güvenli `#module-diagram` + Okabe-Ito paleti) | Bakım |
-| 33 | Erişilebilirlik | Anayasa §7 | Var: `B-115` (`aria-label`, `role`, `tabindex`, `prefers-reduced-motion`, `.font-large`) | Bakım |
+| 33 | Erişilebilirlik | Anayasa §7 | Var: `B-115` (`aria-label`, `role`, `tabindex`, `prefers-reduced-motion`, `.font-large` + `xtask verify` sözleşme kapısı) | Bakım |
 | 34 | Yerelleştirme | Genre standardı | Var: `B-114` (`crates/content/src/i18n.rs`, `public/i18n.js`, TR/EN %100 kapsam + `xtask verify` parite kapısı) | Bakım |
 | 35 | Moderasyon | Topluluk gereği | Var: `B-117` (`/api/moderation/mute`, `/api/moderation/report`, `/api/moderation/audit`) | Bakım |
 | 36 | Kalite kapıları | Güvenlik ve sürdürülebilirlik | Var: `B-103` (`ci.yml`, `deny.toml`, `dependabot.yml`, `xtask verify/bench`) | Bakım |

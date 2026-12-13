@@ -58,6 +58,22 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 45 Raporu (`B-142` 5-Döngü Araştırma Güncellemesi & `xtask bench`)
+- **Tarih:** 2026-12-13 · **Baz commit:** `75ee818`
+- **Tamamlanan ID'ler:** `B-142` (`docs/ARASTIRMA_TUR.md` 45. döngü güncellemesi), `A13` (`xtask bench`)
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (152 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `i18n JS/Rust anahtar tutarlılığı` OK, `erişilebilirlik ve HUD sözleşmesi` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `152 geçti, 0 başarısız`
+  - `cargo run --release -p xtask -- bench` → `avgTickMs = 1.068 ms`, `maxTickMs = 2.044 ms`, `compactDeltaSnapshotBytes = 9.009`, `fullSnapshotBytes = 48.469`, `wasmBytes = 28.115`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `avgTickMs = 1.068 ms` (`<= 3.0 ms`), `maxTickMs = 2.044 ms`, `compactDeltaSnapshotBytes = 9.009` (`-81,4%`), `152` Rust testi geçer, `0` Clippy uyarısı.
+- **Bloke işler:** `RFC-2026-008` (`B-017`), `RFC-2026-009` (`B-010`), `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `A14` kapsama/mutasyon hazırlığı, `A5` bot kombat taktiği genişletmesi, `Döngü 50` tam denetim hazırlığı.
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 44 Raporu (`A8` Origin Normalizasyonu & HTTP 405 Güvenlik Testleri)
 - **Tarih:** 2026-12-13 · **Baz commit:** `5353667`
 - **Tamamlanan ID'ler:** `A8` (`a8_origin_validation_normalizes_case_and_trailing_slash`, `a8_http_405_on_invalid_method_for_metrics_and_readyz`)

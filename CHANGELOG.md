@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 45 — `B-142` 5-Döngü Araştırma Güncellemesi & `xtask bench` Ölçümü] — 2026-12-13
+- `B-142`: `docs/ARASTIRMA_TUR.md` 45. döngü kanıtlarıyla güncellendi (`A11/A12` sözleşme kapısı, modern 16v16 stres, `Origin`/405 güvenlik testleri, `152` test).
+- `A13`: `xtask bench` doğrulandı (`avgTickMs = 1.068 ms`, `maxTickMs = 2.044 ms`, `compactDeltaSnapshotBytes = 9.009`).
+
 ## [Döngü 44 — `A8` Origin Normalizasyonu & HTTP 405 Güvenlik Testleri] — 2026-12-13
 - `A8`: `a8_origin_validation_normalizes_case_and_trailing_slash` ve `a8_http_405_on_invalid_method_for_metrics_and_readyz` E2E testleri eklendi.
 
