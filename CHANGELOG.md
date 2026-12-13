@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 42 — `A11/A12` Erişilebilirlik/HUD Sözleşme Kapısı & `A6` Kompakt Delta PVS İzolasyonu] — 2026-12-13
+- `A11/A12`: `xtask verify` içine `check_accessibility_and_hud_contract` kapısı ve birim testi eklendi (`public/index.html`, `public/styles.css`, `public/game.js`).
+- `A6/Anayasa §5.2`: `a6_compact_delta_preserves_pvs_and_hides_enemy_secrets` ile kompakt deltanın İzleyici ve düşman takım gizlilik sınırını koruduğu doğrulandı.
+
 ## [Döngü 41 — `E6` Modern 16v16 Stres/PVS & `A17` Katalog Bütçe Doğrulaması] — 2026-12-13
 - `E6`: `e6_modern_16v16_combined_arms_no_nan_and_spectator_pvs_clean` ile `map-fulda-frontline` üzerinde modern 16v16 (32 araç) kombine silah stres, replay ve Spectator PVS izolasyonu doğrulandı.
 - `A17`: `a17_all_catalog_vehicles_and_ammo_have_valid_positive_budgets` ile tüm katalog araç ve mühimmatlarının pozitif sonlu fizik bütçeleri doğrulandı.

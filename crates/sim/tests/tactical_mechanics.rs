@@ -136,3 +136,33 @@ fn fo_ping_beyond_1500m_is_accepted_but_bounded() {
     sim.step();
     assert_eq!(sim.tick(), 1);
 }
+
+#[test]
+fn a6_compact_delta_preserves_pvs_and_hides_enemy_secrets() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita");
+    sim.spawn_vehicle("a1", "vehicle-medium-tank-m4", Team::Allies, SpawnOptions::default()).expect("a1");
+    sim.spawn_vehicle("x1", "vehicle-heavy-tank-tiger", Team::Axis, SpawnOptions::default()).expect("x1");
+
+    let spec_s1 = sim.snapshot(Viewer::Spectator);
+    let axis_s1 = sim.snapshot(Viewer::Team(Team::Axis));
+
+    sim.set_control("a1", Control { throttle: 0.9, input_seq: Some(42), ..Control::default() }).expect("ctrl");
+    sim.step();
+
+    let spec_delta = sim.snapshot(Viewer::Spectator).compact_delta_from(&spec_s1);
+    assert!(spec_delta.moved_vehicles.is_empty() && spec_delta.updated_vehicles.is_empty());
+
+    let axis_delta = sim.snapshot(Viewer::Team(Team::Axis)).compact_delta_from(&axis_s1);
+    for v in &axis_delta.updated_vehicles {
+        if v.team == Team::Allies {
+            assert!(v.ammo_counts.is_none(), "Düşman mühimmat sayısı sızmamalı");
+            assert_eq!(v.last_input_seq, 0, "Düşman input_seq gizli kalmalı");
+        }
+    }
+    for m in &axis_delta.moved_vehicles {
+        if m.id == "a1" {
+            assert_eq!(m.last_input_seq, 0, "Kompakt deltada düşman input_seq 0 olmalı");
+        }
+    }
+}

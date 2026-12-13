@@ -207,6 +207,7 @@ fn verify() -> ExitCode {
     failures += report("doküman-kod tutarlılığı", &check_doc_consistency(&root));
     failures += report("WASM ve LOD bütçe kapısı (A9/A13)", &check_wasm_and_lod_budget(&root));
     failures += report("i18n JS/Rust anahtar tutarlılığı (A12)", &check_i18n_parity(&root));
+    failures += report("erişilebilirlik ve HUD sözleşmesi (A11/A12)", &check_accessibility_and_hud_contract(&root));
     failures += report("veri sözleşmesi (data/)", &check_data(&root));
     let tests_ok = Command::new("cargo")
         .args(["test", "--workspace", "--locked"])
@@ -509,6 +510,32 @@ fn check_assets_registry(root: &Path) -> Vec<String> {
     problems
 }
 
+fn check_accessibility_and_hud_contract(root: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let html = fs::read_to_string(root.join("public/index.html")).unwrap_or_default();
+    for required in ["lang=", "aria-label=", "role=", "id=\"module-diagram\"", "tabindex="] {
+        if !html.contains(required) {
+            problems.push(format!("public/index.html içinde `{required}` eksik"));
+        }
+    }
+    let css = fs::read_to_string(root.join("public/styles.css")).unwrap_or_default();
+    for required in ["prefers-reduced-motion", "colorblind", ".font-large"] {
+        if !css.contains(required) {
+            problems.push(format!("public/styles.css içinde `{required}` eksik"));
+        }
+    }
+    let js = fs::read_to_string(root.join("public/game.js")).unwrap_or_default();
+    if js.contains("eval(") {
+        problems.push("public/game.js içinde yasak `eval(` bulundu".to_string());
+    }
+    for required in ["state_delta_compact", "protocolVersion: 3"] {
+        if !js.contains(required) {
+            problems.push(format!("public/game.js içinde `{required}` eksik"));
+        }
+    }
+    problems
+}
+
 fn check_i18n_parity(root: &Path) -> Vec<String> {
     let mut problems = Vec::new();
     let js_path = root.join("public/i18n.js");
@@ -609,6 +636,13 @@ mod tests {
         let m1a2 = catalog.vehicles.get("vehicle-mbt-m1a2-abrams").expect("m1a2");
         assert_eq!(m1a2.armor.get("hull-front").copied(), Some(430.0));
         assert_eq!(m1a2.armor.get("turret-front").copied(), Some(600.0));
+    }
+
+    #[test]
+    fn a12_accessibility_and_hud_contract_passes_on_repo() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let problems = check_accessibility_and_hud_contract(&root);
+        assert!(problems.is_empty(), "a11y/HUD sözleşme sorunları: {problems:?}");
     }
 
     #[test]
