@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 29 — `ballistics.wasm` Yeniden Derleme & Çok Tikli Tahmin/Uzlaştırma] — 2026-12-13
+- `public/wasm/ballistics.wasm` `wasm32-unknown-unknown --release` ile yeniden derlendi (`28.115` bayt).
+- `b106_multi_tick_prediction_reconciliation_converges_without_jitter` ile 150 ms RTT altında çok tikli tahmin/uzlaştırma yakınsaması doğrulandı.
+
 ## [Döngü 28 — `B-010` İkili Protokol RFC Taslağı & `A2` 10k NaN Taraması] — 2026-12-13
 - B-010: `rfc/RFC-2026-009-binary-snapshot-protocol.md` taslağı açıldı ve `docs/ONAY_KAYITLARI.md` içinde `BLOKE-İNSAN` olarak işaretlendi.
 - A2: `a2_spall_cone_and_hesh_10k_nan_scan` ile şarapnel konisi ve HESH fonksiyonlarının 10.000 rastgele/NaN/Sonsuz girdide sonlu kaldığı doğrulandı.

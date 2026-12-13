@@ -129,4 +129,31 @@ mod tests {
         // 60 Hz karede 15 m/s araç ~0.25 m ilerler; paket kaybında bile 1.0 m üstü ışınlanma olmamalı.
         assert!(max_step < 1.0, "uzak tank ışınlanması tespit edildi: max_step={max_step}");
     }
+
+    #[test]
+    fn b106_multi_tick_prediction_reconciliation_converges_without_jitter() {
+        // 150 ms RTT (~5 tiklik onay gecikmesi) altında yerel tahmin ve sunucu uzlaştırması yakınsamalı.
+        let dt = 1.0 / 30.0;
+        let max_speed = 15.0;
+        let mut client_pos = 0.0;
+        let mut server_pos = 0.0;
+        let mut pending: Vec<(u64, f64)> = Vec::new();
+        for seq in 1..=60_u64 {
+            let throttle = if seq <= 40 { 1.0 } else { 0.0 };
+            client_pos = predict_step_axis(client_pos, max_speed * throttle, throttle, max_speed, dt);
+            pending.push((seq, throttle));
+            if seq > 5 {
+                let ack_seq = seq - 5;
+                let ack_throttle = pending.iter().find(|&&(s, _)| s == ack_seq).map_or(0.0, |&(_, t)| t);
+                server_pos = predict_step_axis(server_pos, max_speed * ack_throttle, ack_throttle, max_speed, dt);
+                pending.retain(|&(s, _)| s > ack_seq);
+                let mut reconciled = server_pos;
+                for &(_, t) in &pending {
+                    reconciled = predict_step_axis(reconciled, max_speed * t, t, max_speed, dt);
+                }
+                let err = reconcile_distance_m(client_pos, 0.0, reconciled, 0.0);
+                assert!(err < 1e-9, "uzlaştırma hatası 0 olmalı: {err}");
+            }
+        }
+    }
 }
