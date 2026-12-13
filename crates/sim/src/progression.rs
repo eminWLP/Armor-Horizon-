@@ -183,4 +183,24 @@ mod tests {
         assert!((maxed.repair_speed_multiplier() - 1.25).abs() < 1e-9);
         assert!((maxed.spotting_multiplier() - 1.15).abs() < 1e-9);
     }
+
+    #[test]
+    fn a3_crew_skills_clamp_above_max_level_and_never_exceed_cap() {
+        let maxed = CrewSkills {
+            loader_level: 5,
+            driver_level: 5,
+            repair_level: 5,
+            keen_vision_level: 5,
+        };
+        let overflow = CrewSkills {
+            loader_level: 99,
+            driver_level: 99,
+            repair_level: 99,
+            keen_vision_level: 99,
+        };
+        assert_eq!(overflow.reload_multiplier(), maxed.reload_multiplier());
+        assert_eq!(overflow.mobility_multiplier(), maxed.mobility_multiplier());
+        assert_eq!(overflow.repair_speed_multiplier(), maxed.repair_speed_multiplier());
+        assert_eq!(overflow.spotting_multiplier(), maxed.spotting_multiplier());
+    }
 }

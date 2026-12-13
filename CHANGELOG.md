@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 48 — `A8` RFC 6455 Kontrol Çerçevesi Sınırı & `A3` Mürettebat Beceri Tavanı Testleri] — 2026-12-13
+- `A8`: `a8_fragmented_or_oversized_control_frame_is_rejected` ile parçalı ve >125 bayt kontrol çerçevelerinin reddedildiği doğrulandı.
+- `A3`: `a3_crew_skills_clamp_above_max_level_and_never_exceed_cap` ile beceri seviyelerinin 5. seviyede sabitlendiği doğrulandı.
+
 ## [Döngü 47 — `A1/A2` SPG Kör Sapma & Katalog Çağ/Sınıf Kapsam Testleri] — 2026-12-13
 - `A1/A2`: `a1_spg_without_fo_ping_applies_blind_dispersion` ile FO pingi olmadan dolaylı SPG ateşinin kör sapma uyguladığı doğrulandı.
 - `A1`: `a1_catalog_stats_cover_all_eras_and_classes` ile `data/vehicles/` içinde 3 çağ ve 7+ sınıf kapsamı doğrulandı.

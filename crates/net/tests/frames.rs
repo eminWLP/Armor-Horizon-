@@ -119,3 +119,11 @@ fn rfc6455_handshake_accept_key_matches_spec_vector() {
     assert!(resp.starts_with("HTTP/1.1 101 Switching Protocols\r\n"));
     assert!(resp.contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"));
 }
+
+#[test]
+fn a8_fragmented_or_oversized_control_frame_is_rejected() {
+    let frag_ping = encode_frame(false, 0x9, b"hi", Some(KEY));
+    assert!(decoder().push(&frag_ping).is_err(), "parçalı kontrol çerçevesi reddedilmeli");
+    let big_ping = encode_frame(true, 0x9, &[b'a'; 126], Some(KEY));
+    assert!(decoder().push(&big_ping).is_err(), "125 bayt üstü kontrol çerçevesi reddedilmeli");
+}
