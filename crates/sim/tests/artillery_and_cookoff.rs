@@ -80,3 +80,30 @@ fn fo_ping_clears_spg_blind_indirect_dispersion() {
     let dir = fired.expect("SPG ateş etmeli");
     assert!((dir.y - 0.1_f64.sin()).abs() < 1e-6, "FO pingi varken kör sapma uygulanmamalı");
 }
+
+#[test]
+fn a1_spg_without_fo_ping_applies_blind_dispersion() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita");
+    sim.spawn_vehicle("spg-1", "vehicle-spg-m7-priest", Team::Allies, SpawnOptions::default()).expect("spg");
+    let yaw = sim.vehicle("spg-1").expect("spg").turret_yaw;
+    sim.set_control(
+        "spg-1",
+        Control {
+            aim_yaw: Some(yaw),
+            aim_pitch: Some(0.15),
+            fire: true,
+            ..Default::default()
+        },
+    )
+    .expect("ctrl");
+    let events = sim.step();
+    let dir = events
+        .iter()
+        .find_map(|e| match e {
+            Event::Fire { direction, .. } => Some(*direction),
+            _ => None,
+        })
+        .expect("SPG ateş etmeli");
+    assert!((dir.y - 0.15_f64.sin()).abs() > 1e-4, "FO pingi yokken kör dolaylı sapma uygulanmalı");
+}

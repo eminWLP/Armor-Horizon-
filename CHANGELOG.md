@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 47 — `A1/A2` SPG Kör Sapma & Katalog Çağ/Sınıf Kapsam Testleri] — 2026-12-13
+- `A1/A2`: `a1_spg_without_fo_ping_applies_blind_dispersion` ile FO pingi olmadan dolaylı SPG ateşinin kör sapma uyguladığı doğrulandı.
+- `A1`: `a1_catalog_stats_cover_all_eras_and_classes` ile `data/vehicles/` içinde 3 çağ ve 7+ sınıf kapsamı doğrulandı.
+
 ## [Döngü 46 — `A6/A2` Canlı `ballistics.wasm` Çalıştırma Kapısı & FFI Parite Testi] — 2026-12-13
 - `A6`: `tools/verify_live_rust_server.mjs` içine canlı sunucudan indirilen `ballistics.wasm` ikilisini `WebAssembly.instantiate` ile çalıştıran De Marre + `predict_step_axis` + `reconcile_distance_m` doğrulaması eklendi.
 - `A2`: `a2_ffi_exports_match_rust_core_and_fail_closed_on_nan` ile FFI dışa aktarımlarının çekirdek eşliği ve NaN kapalı-başarısızlığı doğrulandı.

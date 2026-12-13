@@ -646,6 +646,21 @@ mod tests {
     }
 
     #[test]
+    fn a1_catalog_stats_cover_all_eras_and_classes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let catalog = content::Catalog::load_dir(&root.join("data")).expect("data/");
+        let mut eras = std::collections::BTreeSet::new();
+        let mut classes = std::collections::BTreeSet::new();
+        for v in catalog.vehicles.values() {
+            assert!(v.br.is_some(), "{} BR değerine sahip olmalı", v.id);
+            eras.insert(format!("{:?}", v.period));
+            classes.insert(v.class.clone());
+        }
+        assert_eq!(eras.len(), 3, "Tüm 3 çağ (Wwii, ColdWar, Modern) katalogda olmalı");
+        assert!(classes.len() >= 7, "En az 7 araç sınıfı beklenir: {classes:?}");
+    }
+
+    #[test]
     fn i18n_parity_passes_on_repo() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let problems = check_i18n_parity(&root);
