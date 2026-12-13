@@ -80,8 +80,8 @@ fn stats() -> ExitCode {
     for v in catalog.vehicles.values() {
         *eras.entry(format!("{:?}", v.period)).or_insert(0) += 1;
         *classes.entry(v.class.clone()).or_insert(0) += 1;
-        let hull_front = v.armor.get("hull_front").copied().unwrap_or(0.0);
-        let turret_front = v.armor.get("turret_front").copied().unwrap_or(0.0);
+        let hull_front = v.armor.get("hull-front").or_else(|| v.armor.get("hull_front")).copied().unwrap_or(0.0);
+        let turret_front = v.armor.get("turret-front").or_else(|| v.armor.get("turret_front")).copied().unwrap_or(0.0);
         vehicles.push(serde_json::json!({
             "id": v.id,
             "class": v.class,
@@ -543,5 +543,14 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].2, "MIT");
         assert!(rows[1].2.is_empty());
+    }
+
+    #[test]
+    fn stats_reads_real_front_armor_values() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let catalog = content::Catalog::load_dir(&root.join("data")).expect("data/");
+        let m1a2 = catalog.vehicles.get("vehicle-mbt-m1a2-abrams").expect("m1a2");
+        assert_eq!(m1a2.armor.get("hull-front").copied(), Some(430.0));
+        assert_eq!(m1a2.armor.get("turret-front").copied(), Some(600.0));
     }
 }

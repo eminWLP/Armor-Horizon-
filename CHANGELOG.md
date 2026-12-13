@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [0.2.0] — Döngü 22 — 2026-12-13
+- `xtask stats` zırh anahtarları (`hull-front`, `turret-front`) düzeltildi ve `stats_reads_real_front_armor_values` birim testi eklendi.
+- `A15`: `docs/RELEASE_NOTES_v0.2.0.md` sürüm notları hazırlandı.
+
 ## [Döngü 21 — SEVIYE_HEDEFLERI A1/A7] — 2026-12-13
 - A1: `cargo run -p xtask -- stats` her araç için (`id`, `class`, `br`, `maxSpeed`, `reloadSec`, zırh özeti) denge raporu üretecek şekilde genişletildi.
 - A7: `crates/server/src/lib.rs` içine `GET /readyz` hazırlık ucu ve `a7_readyz_and_health_probes_report_consistent_state` E2E testi eklendi.

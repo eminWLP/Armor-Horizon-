@@ -51,12 +51,28 @@
 
 ## Son doğrulama (bu devirde çalıştırılan komutlar)
 - `cargo run -p xtask -- verify` → **VERIFY PASSED** (kaynak kuralları, belgeler, `data/` sıfır ihlal — 0 bilinen açık, `cargo test --workspace --locked`, sıfır derleyici uyarısı).
-- Rust testleri: **125 geçti** (`armor-server` 1, `ballistics` 4 `netcode` + 13 `physics` = 17, `content` 6 birim + 3 `repo_data` = 9, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 16 E2E + 1 `fuzz_http` = 17, `sim` 31 birim + 1 `snapshot` + 6 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 9 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 62, `xtask` 4).
+- Rust testleri: **126 geçti** (`armor-server` 1, `ballistics` 4 `netcode` + 13 `physics` = 17, `content` 6 birim + 3 `repo_data` = 9, `godot-client` 1 headless maç, `net` 13 `frames` + 1 `fuzz_parsers` = 14, `server` 16 E2E + 1 `fuzz_http` = 17, `sim` 31 birim + 1 `snapshot` + 6 `ai` + 2 `artillery_and_cookoff` + 3 `combat_systems` + 3 `determinism` + 2 `environment` + 9 `matchmaker` + 2 `qa_fuzz_16v16` + 3 `tactical_mechanics` = 62, `xtask` 5).
 - Canlı sunucu kapısı: `node tools/verify_live_rust_server.mjs` → **LIVE RUST SERVER GATE PASSED**.
 - Godot 4.7 kapısı (`tests/godot/run_godot_gates.ps1`): **GODOT 4.7 RUST SERVER MATCH PASSED** (`godot_console.exe` v4.7.2.0).
 - `tests/godot/test_server_security.gd`: **DOĞRULANAMADI** — dosya legacy `server.gd` ile birlikte kaldırıldı.
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
+
+## Döngü 22 Raporu (`xtask stats` zırh düzeltmesi + `A15 v0.2.0` sürüm notları)
+- **Tarih:** 2026-12-13 · **Baz commit:** `6cb2e8d`
+- **Tamamlanan ID'ler:** `A1 (stats zırh anahtarı düzeltmesi)`, `A15 (v0.2.0 sürüm notları)`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (126 test, 0 uyarı, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `126 geçti, 0 başarısız`
+  - `cargo run -p xtask -- stats` → gerçek ön zırh değerleri (`m1a2: hullFrontMm=430.0, turretFrontMm=600.0`)
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `xtask/src/main.rs`, `docs/RELEASE_NOTES_v0.2.0.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `126` Rust testi geçer.
+- **Bloke işler:** `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `B-113` CC0 ses varlıkları (eklenince), `B-127` istemci FPS profili, `A9` PBR doku varlık defteri (eklenince).
+- `DÖNGÜ_TAMAM`
 
 ## Döngü 21 Raporu (`SEVIYE_HEDEFLERI A1 / A7`)
 - **Tarih:** 2026-12-13 · **Baz commit:** `c8aeef0`
