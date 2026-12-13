@@ -208,6 +208,18 @@ fn verify() -> ExitCode {
         println!("[FAIL] cargo test --workspace --locked");
         failures += 1;
     }
+    let clippy_ok = Command::new("cargo")
+        .args(["clippy", "--workspace", "--locked", "--exclude", "xtask", "--", "-D", "warnings"])
+        .current_dir(&root)
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if clippy_ok {
+        println!("[OK]   cargo clippy --workspace --locked -- -D warnings");
+    } else {
+        println!("[FAIL] cargo clippy --workspace --locked -- -D warnings");
+        failures += 1;
+    }
     if failures == 0 {
         println!("VERIFY PASSED");
         ExitCode::SUCCESS
@@ -324,7 +336,7 @@ fn known_gaps(text: &str) -> Vec<(String, String)> {
 }
 
 fn is_gap_code(text: &str) -> bool {
-    text.chars().next().map_or(false, |c| c.is_ascii_uppercase())
+    text.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && text
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
@@ -515,7 +527,7 @@ fn collect_binary_assets(dir: &Path, out: &mut Vec<PathBuf>) {
         } else if path
             .extension()
             .and_then(|e| e.to_str())
-            .map_or(false, |e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
+            .is_some_and(|e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
         {
             out.push(path);
         }

@@ -166,7 +166,7 @@ fn main() {
     let port = std::env::var("RUST_PORT").unwrap_or_else(|_| "8081".to_string());
     let addr = format!("127.0.0.1:{}", port);
     let repo_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let listener = TcpListener::bind(&addr).unwrap_or_else(|err| { eprintln!("{}: {err}", "Rust HTTP sunucusu porta bağlanamadı"); std::process::exit(1) });
+    let listener = TcpListener::bind(&addr).unwrap_or_else(|err| { eprintln!("Rust HTTP sunucusu porta bağlanamadı: {err}"); std::process::exit(1) });
     println!("Armor Horizon Rust native server listening on http://{}", addr);
 
     for stream in listener.incoming().flatten() {

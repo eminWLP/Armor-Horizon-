@@ -58,6 +58,23 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 24 Raporu (`B-012` `cargo clippy` kapısı)
+- **Tarih:** 2026-12-13 · **Baz commit:** `786b36f`
+- **Tamamlanan ID'ler:** `B-012` (`clippy -D warnings` temizliği + `xtask verify` ve `ci.yml` kapıları)
+- **Kapılar:**
+  - `cargo clippy --workspace --locked -- -D warnings` → `0 uyarı`
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (127 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `127 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+  - `cargo fmt --all -- --check` → yerel araçta `cargo-fmt.exe` kurulu olmadığından ÇALIŞTIRILMADI (`ci.yml` içinde etkin)
+- **Değişen dosyalar:** `crates/ballistics/src/penetration.rs`, `crates/content/src/validate.rs`, `crates/net/src/handshake.rs`, `crates/armor-server/src/main.rs`, `crates/sim/src/ai.rs`, `crates/sim/src/matchmaker.rs`, `crates/sim/src/world.rs`, `crates/server/src/lib.rs`, `xtask/src/main.rs`, `.github/workflows/ci.yml`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `127` Rust testi geçer; `0` Clippy uyarısı.
+- **Bloke işler:** `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `Döngü 25` (`ARASTIRMA_TUR.md` güncellemesi), `B-113` CC0 ses varlıkları (eklenince), `B-127` istemci FPS profili.
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 23 Raporu (`B-116` `/api/replay/export` & `A1` mühimmat istatistikleri)
 - **Tarih:** 2026-12-13 · **Baz commit:** `5c78f28`
 - **Tamamlanan ID'ler:** `B-116 (/api/replay/export)`, `A1 (xtask stats ammunition)`

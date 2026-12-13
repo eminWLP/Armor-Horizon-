@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [Döngü 24 — B-012 `cargo clippy` ve `fmt` kapısı] — 2026-12-13
+- B-012: Çalışma alanındaki tüm Clippy uyarıları temizlendi (`cargo clippy --workspace --locked -- -D warnings` 0 uyarı), `xtask verify` ve `.github/workflows/ci.yml` içine Clippy + `cargo fmt --check` kapısı eklendi.
+
 ## [Döngü 23 — B-116 `/api/replay/export` & `xtask stats` mühimmat özeti] — 2026-12-13
 - B-116: `GET /api/replay/export` ile v2 metin `ReplayArchive` dışa aktarımı ve E2E doğrulaması eklendi.
 - A1: `xtask stats` çıktısına mühimmat kataloğu özeti (`ammunition`) eklendi.

@@ -1319,7 +1319,7 @@ impl MatchSim {
                 self.respawn(&id, events);
                 continue;
             }
-            if !self.vehicles.get(&id).map_or(false, |v| v.alive) {
+            if !self.vehicles.get(&id).is_some_and(|v| v.alive) {
                 continue;
             }
             if self.tick_vehicle(&id, dt, &allies, events) {
@@ -1420,7 +1420,7 @@ impl MatchSim {
             let needs_replace = ["crew", "driver", "gunner"].iter().any(|role| {
                 v.modules
                     .get(*role)
-                    .map_or(false, |m| m.state == DamageState::Destroyed)
+                    .is_some_and(|m| m.state == DamageState::Destroyed)
             });
             if needs_replace {
                 v.crew_replacement_timer += dt;
@@ -2026,7 +2026,7 @@ impl MatchSim {
                 .modules
                 .get("ammo_rack")
                 .or_else(|| target.modules.get("ammo"))
-                .map_or(false, |m| m.state == DamageState::Destroyed);
+                .is_some_and(|m| m.state == DamageState::Destroyed);
             if ammo_destroyed && target.cook_off_timer <= 0.0 {
                 target.cook_off_timer = 1.2;
                 cook_off_started = true;
@@ -2402,7 +2402,7 @@ fn eye(p: Vec3) -> Vec3 {
 }
 
 fn module_is_destroyed(v: &VehicleState, name: &str) -> bool {
-    v.modules.get(name).map_or(false, |m| m.state == DamageState::Destroyed)
+    v.modules.get(name).is_some_and(|m| m.state == DamageState::Destroyed)
 }
 
 fn module_level(module: Option<&Module>) -> ModuleLevel {
@@ -2624,7 +2624,7 @@ fn apply_penetration_with_cone(
 
 /// Basitleştirilmiş yüksek patlayıcı sıçraması (JS sürümüyle birebir değildir; bkz. KNOWN_GAPS).
 fn apply_he_splash(modules: &mut BTreeMap<String, Module>, explosive_kg: f64, distance: f64, min_armor: f64) -> Vec<ModuleDelta> {
-    if !(explosive_kg > 0.0) {
+    if !explosive_kg.is_finite() || explosive_kg <= 0.0 {
         return Vec::new();
     }
     let falloff = (1.0 - distance / 1.5_f64.max(explosive_kg * 6.0)).max(0.0);

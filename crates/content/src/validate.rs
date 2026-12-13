@@ -153,7 +153,7 @@ fn check_map(m: &MapDef, issues: &mut Vec<Issue>) {
         push(issues, "MAP_RULES_INVALID", s, "maç kuralları geçersiz");
     }
     for cp in &m.capture_points {
-        if !(cp.radius > 0.0) {
+        if !cp.radius.is_finite() || cp.radius <= 0.0 {
             push(issues, "MAP_CAPTURE_INVALID", s, format!("{}: yarıçap geçersiz", cp.id));
         }
     }

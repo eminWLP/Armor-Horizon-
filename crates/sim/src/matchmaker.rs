@@ -194,7 +194,7 @@ impl Matchmaker {
             let mut allies: Vec<usize> = Vec::with_capacity(team_size);
             let mut axis: Vec<usize> = Vec::with_capacity(team_size);
             for (k, &i) in chosen.iter().enumerate() {
-                if ((k + 1) / 2) % 2 == 0 {
+                if k.div_ceil(2) % 2 == 0 {
                     allies.push(i);
                 } else {
                     axis.push(i);
@@ -243,7 +243,7 @@ fn is_spg(entry: &QueueEntry) -> bool {
     entry
         .vehicle_class
         .as_deref()
-        .map_or(false, |c| c.eq_ignore_ascii_case("spg"))
+        .is_some_and(|c| c.eq_ignore_ascii_case("spg"))
 }
 
 fn spg_count(queue: &[QueueEntry], side: &[usize]) -> usize {

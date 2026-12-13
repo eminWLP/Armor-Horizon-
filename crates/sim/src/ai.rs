@@ -335,11 +335,11 @@ pub fn compute_bot_control_with_difficulty(
     let engine_broken = bot
         .modules
         .get("engine")
-        .map_or(false, |m| m.state == DamageState::Destroyed);
+        .is_some_and(|m| m.state == DamageState::Destroyed);
     let turret_broken = bot
         .modules
         .get("turret-front")
-        .map_or(false, |m| m.state == DamageState::Destroyed);
+        .is_some_and(|m| m.state == DamageState::Destroyed);
     let repair = !has_los && (engine_broken || turret_broken);
     let recover = bot.recovery == Recovery::CriticalDisabled;
     let extinguish = bot.fire_ticks > 0 && bot.extinguisher_charges > 0;

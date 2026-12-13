@@ -96,7 +96,7 @@ pub fn is_overmatch(armor_mm: f64, diameter_mm: f64) -> bool {
 
 /// Eşdeğer zırh kalınlığı (mm): eğim ölçeği `min(1/cos α, 20)` ile sınırlıdır.
 pub fn effective_armor(armor_mm: f64, diameter_mm: f64, angle_deg: f64) -> f64 {
-    if !(armor_mm > 0.0) {
+    if !armor_mm.is_finite() || armor_mm <= 0.0 {
         return 0.0;
     }
     if is_overmatch(armor_mm, diameter_mm) {
@@ -114,9 +114,7 @@ pub fn ricochet_probability(angle_deg: f64, diameter_mm: f64, armor_mm: f64) -> 
     if is_overmatch(armor_mm, diameter_mm) || angle_deg <= RICOCHET_START_DEG {
         return 0.0;
     }
-    ((angle_deg - RICOCHET_START_DEG) / RICOCHET_SPAN_DEG)
-        .min(RICOCHET_MAX)
-        .max(0.0)
+    ((angle_deg - RICOCHET_START_DEG) / RICOCHET_SPAN_DEG).clamp(0.0, RICOCHET_MAX)
 }
 
 /// Şarapnel (spall) oranı. Delme yoksa 0 döner.

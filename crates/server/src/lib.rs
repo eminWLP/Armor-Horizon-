@@ -427,10 +427,11 @@ fn era_label(era: Era) -> &'static str {
 }
 
 fn csrf_ok(origin: Option<&str>, x_armor_client: Option<&str>, allowed_origins: &[String]) -> bool {
-    let has_header = x_armor_client.map_or(false, |v| !v.trim().is_empty());
+    let has_header = x_armor_client.is_some_and(|v| !v.trim().is_empty());
     has_header && is_origin_allowed(origin, allowed_origins)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_http_request(
     method: &str,
     full_path: &str,
