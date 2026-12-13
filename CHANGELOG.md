@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 40 — 40-Döngü Tam Denetim & `B-142` Araştırma Güncellemesi] — 2026-12-13
+- 40. döngü tam denetimi çalıştırıldı (`xtask verify`, `xtask bench`, `xtask stats`, canlı sunucu kapısı, Godot 4.7 kapısı).
+- `B-142`: `docs/ARASTIRMA_TUR.md` 40. döngü kanıtlarıyla (`protocolVersion: 3` `state_delta_compact`, `145` test) güncellendi.
+
 ## [Döngü 39 — `A3` Mürettebat Becerileri & `A2/B-109` Canlı Delme-İsabet İşaretleyici Testleri] — 2026-12-13
 - `A3`: `a3_crew_skills_improve_reload_and_mobility_factors` testi eklendi.
 - `A2/B-109`: `a2_leopard2a6_dm53_penetrates_tiger_and_emits_team_hit_marker` ile tam balistik atış, `Event::Impact` (`penetrated: true`) ve takım içi PVS isabet işaretleyici izolasyonu doğrulandı.

@@ -1,6 +1,6 @@
 # ARAŞTIRMA — Kombine silah / tank oyunları: sistemler, akranlar, ücretsiz araçlar
 
-Tarih: 2026-12-13 (Döngü 35 güncellemesi) · Baz: `main` (`efdb5bb`+)
+Tarih: 2026-12-13 (Döngü 40 güncellemesi) · Baz: `main` (`faf0475`+)
 Yöntem: genre araştırması (War Thunder, World of Tanks), netcode kaynakları (Gambetta serisi), açık kaynak akranlar, ücretsiz varlık kaynakları, `SEVIYE_HEDEFLERI.md` (`A1..A17`), `docs/ANAYASA_KAPSAM.md` ve depo taraması.
 
 Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, dosya varlığı, commit mesajı). Kanıtlanmamış iddia yoktur.
@@ -37,7 +37,7 @@ Kural: "Var / Kısmi / Yok" durumu yalnızca kanıtla yazılır (kod araması, d
 | 26 | İstemci tahmini ve uzlaştırma | Gambetta, Bölüm II | Var: `B-106` (`input_seq`, WASM `predict_step_axis` / `reconcile_distance_m`, `ballistics.wasm` `28.115` bayt) | Bakım |
 | 27 | Enterpolasyon | Gambetta, Bölüm III | Var: `B-105` (WASM `100 ms` tampon) | Bakım |
 | 28 | Gecikme telafisi | Gambetta, Bölüm IV | Var: `B-107` (`<= 200 ms` `rewind_vehicle_pose`) | Bakım |
-| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` / `A6` (`SnapshotDelta` v2 + `CompactSnapshotDelta` `-81,4%` bant genişliği) | Bakım |
+| 29 | Delta veya sıkıştırılmış snapshot | Bant genişliği yönetimi | Var: `B-104` / `A6` (`SnapshotDelta` v2 + `CompactSnapshotDelta` WS v3 `state_delta_compact`, `-81,4%` bant genişliği) | Bakım |
 | 30 | Görünürlük ve bilgi sızıntısı | Anayasa §5.2 | Var: `Viewer` filtresi ve sızıntı testleri (`crates/sim`) | Bakım |
 | 31 | Ses | Genre standardı | Kısmi: `B-113` (`SoundCue` 6 olay sözleşmesi tamam; harici CC0 `.ogg` varlıkları bekleniyor) | P1 |
 | 32 | HUD | Genre standardı | Var: `B-137` (renk körü güvenli `#module-diagram` + Okabe-Ito paleti) | Bakım |
