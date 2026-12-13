@@ -58,6 +58,21 @@
 - `tools/verify_rust_parity.mjs`: **DOĞRULANAMADI** — dosya repoda yok.
 - `npm run check` → çıkış 0; `npm test` → `xtask verify` + `verify_live_rust_server.mjs` + `verify_godot_rust_match.mjs` geçti.
 
+## Döngü 25 Raporu (`B-011` `docs/ANAYASA_KAPSAM.md` & `B-142` 25. döngü araştırma güncellemesi)
+- **Tarih:** 2026-12-13 · **Baz commit:** `58677d2`
+- **Tamamlanan ID'ler:** `B-011`, `B-142`
+- **Kapılar:**
+  - `cargo run -p xtask -- verify` → `VERIFY PASSED` (127 test, 0 uyarı, `clippy -D warnings` OK, `ASSETS.md` OK, `WASM ve LOD bütçe kapısı` OK, `doküman-kod tutarlılığı` OK)
+  - `cargo test --workspace --locked` → `127 geçti, 0 başarısız`
+  - `node tools/verify_live_rust_server.mjs` → `LIVE RUST SERVER GATE PASSED`
+  - `powershell -ExecutionPolicy Bypass -File tests/godot/run_godot_gates.ps1` → `GODOT 4.7 RUST SERVER MATCH PASSED`
+- **Değişen dosyalar:** `docs/ANAYASA_KAPSAM.md`, `docs/ARASTIRMA_TUR.md`, `CHANGELOG.md`, `HANDOFF.md`.
+- **Ölçümler:** `127` Rust testi geçer; `0` Clippy uyarısı; tüm Anayasa §2.1–§8.3 maddeleri test/kapı kanıtına bağlı.
+- **Bloke işler:** `B-113` (harici CC0 `.ogg` ses varlıkları), `B-127` (canlı tarayıcı FPS profili).
+- **Varsayılan uygulanan kararlar:** Yok.
+- **Sonraki üç iş:** `B-113` CC0 ses varlıkları (eklenince), `B-127` istemci FPS profili, `A9` PBR doku varlık defteri (eklenince).
+- `DÖNGÜ_TAMAM`
+
 ## Döngü 24 Raporu (`B-012` `cargo clippy` kapısı)
 - **Tarih:** 2026-12-13 · **Baz commit:** `786b36f`
 - **Tamamlanan ID'ler:** `B-012` (`clippy -D warnings` temizliği + `xtask verify` ve `ci.yml` kapıları)

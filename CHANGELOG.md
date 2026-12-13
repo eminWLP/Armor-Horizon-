@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 25 — `B-011` Anayasa Kapsamı & `B-142` Araştırma Güncellemesi] — 2026-12-13
+- B-011: `docs/ANAYASA_KAPSAM.md` ile Anayasa maddelerinin (§2.1..§8.3) test ve kapı eşlemeleri belgelendi.
+- B-142: 25. döngü araştırma taraması (`docs/ARASTIRMA_TUR.md`) güncellendi.
+
 ## [Döngü 24 — B-012 `cargo clippy` ve `fmt` kapısı] — 2026-12-13
 - B-012: Çalışma alanındaki tüm Clippy uyarıları temizlendi (`cargo clippy --workspace --locked -- -D warnings` 0 uyarı), `xtask verify` ve `.github/workflows/ci.yml` içine Clippy + `cargo fmt --check` kapısı eklendi.
 
