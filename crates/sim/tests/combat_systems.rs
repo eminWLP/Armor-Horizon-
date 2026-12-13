@@ -106,3 +106,20 @@ fn m1a2_abrams_has_iron_fist_aps_charges_loaded_from_data() {
     assert!(v.aps_charges > 0, "M1A2 Abrams data/ içinden APS yükü almalı");
     assert!(v.capabilities.iter().any(|c| c == "STAB_2AXIS"));
 }
+
+#[test]
+fn a3_crew_skills_improve_reload_and_mobility_factors() {
+    use sim::progression::CrewSkills;
+
+    let rookie = CrewSkills::default();
+    let ace = CrewSkills {
+        loader_level: 5,
+        driver_level: 5,
+        repair_level: 5,
+        keen_vision_level: 5,
+    };
+    assert!(ace.reload_multiplier() < rookie.reload_multiplier(), "Usta yükleyici daha hızlı doldurmalı");
+    assert!(ace.mobility_multiplier() > rookie.mobility_multiplier(), "Usta sürücü daha çevik olmalı");
+    assert!(ace.repair_speed_multiplier() > rookie.repair_speed_multiplier(), "Usta onarım ekibi daha hızlı onarmalı");
+    assert!(ace.spotting_multiplier() > rookie.spotting_multiplier(), "Keskin görüş daha uzağı seçmeli");
+}

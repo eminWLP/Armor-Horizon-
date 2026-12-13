@@ -3137,6 +3137,33 @@ mod tests {
     }
 
     #[test]
+    fn a2_leopard2a6_dm53_penetrates_tiger_and_emits_team_hit_marker() {
+        let sim_catalog = catalog();
+        let mut sim = new_sim(&sim_catalog, "map-test-range");
+        sim.spawn_vehicle("leo", "vehicle-mbt-leopard2a6", Team::Allies, SpawnOptions::default()).expect("leo");
+        sim.spawn_vehicle("tiger", "vehicle-heavy-tank-tiger", Team::Axis, SpawnOptions::default()).expect("tiger");
+        place(&mut sim, "leo", -25.0, 0.0);
+        place(&mut sim, "tiger", 25.0, 0.0);
+        if let Some(v) = sim.vehicles.get_mut("tiger") {
+            v.spawn_protection = 0.0;
+        }
+        sim.set_control("leo", Control { aim_yaw: Some(0.0), aim_pitch: Some(0.0), fire: true, ..Control::default() }).expect("fire");
+        let mut penetrated = false;
+        for _ in 0..15 {
+            let evs = sim.step();
+            if evs.iter().any(|e| matches!(e, Event::Impact { penetrated: true, .. })) {
+                penetrated = true;
+                break;
+            }
+        }
+        assert!(penetrated, "DM53 atışı Tiger gövdesini delmeli");
+        let allies_snap = sim.snapshot(Viewer::Team(Team::Allies));
+        let axis_snap = sim.snapshot(Viewer::Team(Team::Axis));
+        assert!(!allies_snap.hit_markers.is_empty(), "Müttefik takım isabet işaretçisini görmeli");
+        assert!(axis_snap.hit_markers.is_empty(), "Düşman takıma işaretçi sızmamalı");
+    }
+
+    #[test]
     fn b110_game_mode_presets_apply_distinct_speed_reload_and_hud_flags() {
         assert_eq!(GameModePreset::Arcade.speed_multiplier(), 1.25);
         assert_eq!(GameModePreset::Arcade.reload_multiplier(), 0.85);

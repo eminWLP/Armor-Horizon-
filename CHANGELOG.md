@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 39 — `A3` Mürettebat Becerileri & `A2/B-109` Canlı Delme-İsabet İşaretleyici Testleri] — 2026-12-13
+- `A3`: `a3_crew_skills_improve_reload_and_mobility_factors` testi eklendi.
+- `A2/B-109`: `a2_leopard2a6_dm53_penetrates_tiger_and_emits_team_hit_marker` ile tam balistik atış, `Event::Impact` (`penetrated: true`) ve takım içi PVS isabet işaretleyici izolasyonu doğrulandı.
+
 ## [Döngü 38 — `A1` Çoklu Harita Determinizm & `A7` Canlı Sunucu `/readyz`/`/metrics` Kapısı] — 2026-12-13
 - `A1`: `a1_all_catalog_maps_run_deterministic_bot_matches_and_verify_replay` ile `data/maps/` altındaki tüm 3 haritada botlu maç determinizmi ve replay doğrulaması kanıtlandı.
 - `A7/A6`: `tools/verify_live_rust_server.mjs` içine `/readyz`, `/metrics` (`armor_max_tick_duration_ms`) ve `public/game.js` `state_delta_compact` kontrolleri eklendi.
