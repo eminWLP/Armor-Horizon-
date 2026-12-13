@@ -110,6 +110,16 @@ fn check_vehicle(v: &Vehicle, catalog: &Catalog, issues: &mut Vec<Issue>) {
         Some(br) if !(1.0..=12.0).contains(&br) => push(issues, "BR_OUT_OF_RANGE", s, format!("BR {br} aralık dışı")),
         Some(_) => {}
     }
+        if let Some(era) = &v.era {
+            for (plate, val) in era {
+                if !val.is_finite() || *val < 0.0 {
+                    push(issues, "ERA_VALUE_INVALID", s, format!("{plate}: ERA değeri geçersiz"));
+                }
+                if !v.armor.contains_key(plate) {
+                    push(issues, "ERA_PLATE_UNKNOWN", s, format!("{plate}: ERA plakası zırh haritasında yok"));
+                }
+            }
+        }
     if !(v.mobility.reload_seconds > 0.0 && v.dimensions.hull_length > 0.0 && v.dimensions.hull_width > 0.0) {
         push(issues, "DIMENSION_INVALID", s, "boyut veya yeniden yükleme değeri geçersiz");
     }
@@ -117,6 +127,9 @@ fn check_vehicle(v: &Vehicle, catalog: &Catalog, issues: &mut Vec<Issue>) {
 
 fn check_ammo(a: &Ammunition, issues: &mut Vec<Issue>) {
     let s = a.id.as_str();
+    if (a.kind == "HEAT" || a.kind == "ATGM") && a.explosive_mass_kg <= 0.0 {
+        push(issues, "HEAT_EXPLOSIVE_MISSING", s, "HEAT/ATGM mühimmatı pozitif patlayıcı kütlesi gerektirir");
+    }
     if a.schema_version != SCHEMA_VERSION {
         push(issues, "SCHEMA_VERSION", s, "schemaVersion uyuşmuyor");
     }

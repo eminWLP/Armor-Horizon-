@@ -38,3 +38,17 @@ fn loader_rejects_unknown_fields() {
     let json = r#"{"schemaVersion":"2.0","id":"ammo-x","name":"x","type":"HE","caliber":1,"diameter":1,"muzzleVelocity":1,"normalizedPenetration":1,"normalizationDeg":0,"mass_kg":1,"penetrator_type":"HE","material":"steel","dragCoefficient":0,"explosiveMassKg":0,"splashRadius":0,"tracerColor":"red","bogus":1}"#;
     assert!(serde_json::from_str::<content::Ammunition>(json).is_err());
 }
+
+#[test]
+fn b013_validator_flags_invalid_era_and_heat_consistency() {
+    let mut cat = repo_catalog();
+    if let Some(v) = cat.vehicles.values_mut().next() {
+        v.era.get_or_insert_with(Default::default).insert("nonexistent-plate".to_string(), -5.0);
+    }
+    if let Some(a) = cat.ammunition.values_mut().find(|a| a.kind == "HEAT" || a.kind == "ATGM") {
+        a.explosive_mass_kg = 0.0;
+    }
+    let issues = validate(&cat);
+    assert!(issues.iter().any(|i| i.code == "ERA_VALUE_INVALID"));
+    assert!(issues.iter().any(|i| i.code == "ERA_PLATE_UNKNOWN"));
+}

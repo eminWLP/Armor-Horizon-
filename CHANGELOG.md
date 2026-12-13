@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 26 — `B-013` İçerik Doğrulama & `B-014` 1000-Tik Botlu Replay Regresyonu] — 2026-12-13
+- B-013: `crates/content/src/validate.rs` içine ERA plaka/değer (`ERA_VALUE_INVALID`, `ERA_PLATE_UNKNOWN`) ve HEAT/ATGM patlayıcı kütlesi (`HEAT_EXPLOSIVE_MISSING`) kontrolleri eklendi.
+- B-014: `b014_bot_match_replay_resimulation_matches_state_digest` ile 1000 tiklik botlu maçın v2 arşiv yeniden simülasyonunda `state_digest` ve `replay_head` eşleşmesi doğrulandı.
+
 ## [Döngü 25 — `B-011` Anayasa Kapsamı & `B-142` Araştırma Güncellemesi] — 2026-12-13
 - B-011: `docs/ANAYASA_KAPSAM.md` ile Anayasa maddelerinin (§2.1..§8.3) test ve kapı eşlemeleri belgelendi.
 - B-142: 25. döngü araştırma taraması (`docs/ARASTIRMA_TUR.md`) güncellendi.

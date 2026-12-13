@@ -71,3 +71,30 @@ fn replay_chain_verifies_across_buffer_wrap() {
     let verified = sim.verify_replay().expect("tampon sarmasına rağmen zincir geçerli olmalı");
     assert_eq!(verified, 3600);
 }
+
+#[test]
+fn b014_bot_match_replay_resimulation_matches_state_digest() {
+    let catalog = Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")).expect("veri");
+    let cfg = SimConfig { seed: 777, ..SimConfig::default() };
+    let mut sim1 = MatchSim::new(&catalog, "map-test-range", cfg.clone()).expect("sim1");
+    let mut sim2 = MatchSim::new(&catalog, "map-test-range", cfg).expect("sim2");
+    for (id, tpl, team) in [
+        ("b-a1", "vehicle-medium-tank-m4", Team::Allies),
+        ("b-x1", "vehicle-heavy-tank-tiger", Team::Axis),
+    ] {
+        sim1.spawn_vehicle(id, tpl, team, SpawnOptions { is_bot: true, ..Default::default() }).expect("spawn1");
+        sim2.spawn_vehicle(id, tpl, team, SpawnOptions { is_bot: true, ..Default::default() }).expect("spawn2");
+    }
+    for _ in 0..1000 {
+        sim1.step_bots();
+        sim1.step();
+        sim2.step_bots();
+        sim2.step();
+    }
+    let archive = sim1.export_replay_archive();
+    let encoded = archive.encode_text();
+    let decoded = sim::replay::ReplayArchive::decode_text(&encoded).expect("decode");
+    assert!(sim::replay::ReplayLog::from_archive(&decoded, 3600).is_ok());
+    assert_eq!(sim1.state_digest(), sim2.state_digest());
+    assert_eq!(sim1.replay_head(), sim2.replay_head());
+}
