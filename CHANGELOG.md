@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 37 — `A6` İstemci WS v3 `state_delta_compact` Alıcısı & Kayıpsız Yeniden Kurulum Testi] — 2026-12-13
+- `A6`: `public/game.js` `protocolVersion: 3` ve `state_delta_compact` / `state_delta` alıcısıyla güncellendi (oyun mantığı eklenmeden saf taşıma birleştirmesi).
+- `crates/sim/src/snapshot.rs`: `a6_compact_delta_reconstruction_matches_full_snapshot` ile kompakt deltanın kayıpsız geri kurulumu doğrulandı.
+
 ## [Döngü 36 — `A6` WS v3 `state_delta_compact` & `A1` Oyun Modu Ön Ayarları Doğrulaması] — 2026-12-13
 - `A6`: Sunucu WebSocket el sıkışmasında `protocolVersion: 3` desteği ve `state_delta_compact` yayını eklendi (`v1`/`v2` geri uyumlu); `a6_protocol_v3_client_receives_compact_state_delta` E2E testi eklendi.
 - `A1`: `a1_game_mode_presets_produce_distinct_hud_and_physics_outputs` ile `Arcade`, `Realistic` ve `Simulator` ön ayarlarının ayrışması doğrulandı.

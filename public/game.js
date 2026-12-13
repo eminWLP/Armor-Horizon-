@@ -427,6 +427,12 @@ function connectWebSocket() {
     } else if (msg.type === "state") {
       state.snapshot = msg.snapshot;
       handleServerEvents(msg.snapshot.events ?? []);
+    } else if (msg.type === "state_delta_compact" && state.snapshot && msg.delta) {
+      applySnapshotDelta(state.snapshot, msg.delta);
+      handleServerEvents(state.snapshot.events ?? []);
+    } else if (msg.type === "state_delta" && state.snapshot && msg.delta) {
+      applySnapshotDelta(state.snapshot, msg.delta);
+      handleServerEvents(state.snapshot.events ?? []);
     } else if (msg.type === "radio") {
       const log = document.getElementById("radio-log");
       if (log) {
@@ -448,6 +454,44 @@ function connectWebSocket() {
     document.getElementById("net-status").textContent = "RECONNECTING...";
     setTimeout(connectWebSocket, 1500);
   });
+}
+
+function applySnapshotDelta(snap, delta) {
+  snap.tick = delta.tick;
+  snap.matchTime = delta.matchTime;
+  snap.finished = delta.finished;
+  snap.winner = delta.winner ?? null;
+  if (delta.tickets) snap.tickets = delta.tickets;
+  if (delta.weather) snap.weather = delta.weather;
+  if (delta.smokeClouds) snap.smokeClouds = delta.smokeClouds;
+  if (delta.counterBattery) snap.counterBattery = delta.counterBattery;
+  if (delta.drones) snap.drones = delta.drones;
+  if (delta.hitMarkers) snap.hitMarkers = delta.hitMarkers;
+  if (delta.capturePoints) snap.capturePoints = delta.capturePoints;
+  const removed = new Set(delta.removedVehicleIds || []);
+  const byId = new Map();
+  for (const v of snap.vehicles || []) {
+    if (!removed.has(v.id)) byId.set(v.id, v);
+  }
+  for (const m of delta.movedVehicles || []) {
+    const cur = byId.get(m.id);
+    if (cur) {
+      cur.position = m.position;
+      cur.yaw = m.yaw;
+      cur.turretYaw = m.turretYaw;
+      cur.gunPitch = m.gunPitch;
+      cur.speed = m.speed;
+      cur.reloadTimer = m.reloadTimer;
+      cur.lastInputSeq = m.lastInputSeq;
+    }
+  }
+  for (const u of delta.updatedVehicles || []) {
+    byId.set(u.id, u);
+  }
+  snap.vehicles = Array.from(byId.values());
+  snap.projectiles = delta.projectiles || [];
+  snap.events = delta.events || [];
+  snap.replayHead = delta.replayHead;
 }
 
 function handleServerEvents(events) {
@@ -684,7 +728,8 @@ function deployToBattlefield() {
     playerName: callsign,
     squadId: document.getElementById("input-squad")?.value.trim() || null,
     camoHex: document.getElementById("select-camo")?.value || null,
-    weather: document.getElementById("select-weather")?.value || "clear"
+    weather: document.getElementById("select-weather")?.value || "clear",
+    protocolVersion: 3
   }));
   document.getElementById("hangar").classList.add("hidden");
   document.getElementById("hud").classList.remove("hidden");

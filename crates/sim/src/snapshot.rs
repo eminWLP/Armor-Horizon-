@@ -481,4 +481,45 @@ mod tests {
         assert!(compact.updated_vehicles.is_empty());
         assert_eq!(compact.moved_vehicles[0].position.x, 0.5);
     }
+
+    #[test]
+    fn a6_compact_delta_reconstruction_matches_full_snapshot() {
+        let mut s1 = sample_snapshot(1, vec![sample_vehicle("a1", 0.0), sample_vehicle("a2", 10.0), sample_vehicle("x1", 50.0)]);
+        let mut s2 = s1.clone();
+        s2.tick = 2;
+        s2.match_time = 0.033;
+        s2.vehicles[0].position.x = 2.0;
+        s2.vehicles[0].yaw = 0.25;
+        s2.vehicles[1].kills = 1;
+        s2.vehicles.pop(); // x1 kaldırıldı
+        s2.replay_head = "abc".to_string();
+
+        let delta = s2.compact_delta_from(&s1);
+        assert_eq!(delta.moved_vehicles.len(), 1);
+        assert_eq!(delta.updated_vehicles.len(), 1);
+        assert_eq!(delta.removed_vehicle_ids, vec!["x1".to_string()]);
+
+        // s1 üzerine delta uygulandığında s2 ile birebir eşleşmeli.
+        s1.tick = delta.tick;
+        s1.match_time = delta.match_time;
+        s1.replay_head = delta.replay_head;
+        s1.vehicles.retain(|v| !delta.removed_vehicle_ids.contains(&v.id));
+        for m in &delta.moved_vehicles {
+            if let Some(v) = s1.vehicles.iter_mut().find(|v| v.id == m.id) {
+                v.position = m.position;
+                v.yaw = m.yaw;
+                v.turret_yaw = m.turret_yaw;
+                v.gun_pitch = m.gun_pitch;
+                v.speed = m.speed;
+                v.reload_timer = m.reload_timer;
+                v.last_input_seq = m.last_input_seq;
+            }
+        }
+        for u in &delta.updated_vehicles {
+            if let Some(v) = s1.vehicles.iter_mut().find(|v| v.id == u.id) {
+                *v = u.clone();
+            }
+        }
+        assert_eq!(s1, s2);
+    }
 }
