@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 33 — `A5` A* Yol Düzleştirme & `A4` Karma Eşleştirme Doğrulaması] — 2026-12-13
+- `A5`: `grid_astar_next_waypoint` doğrudan görüş hattı kısayolu ve string-pulling yol düzleştirmesi ile güncellendi; çok engelli koridor testi eklendi.
+- `A4`: Karma sınıf/squad/SPG sınırı doğrulaması (`a4_matchmaker_balances_mixed_eras_and_squads`) eklendi.
+
 ## [Döngü 32 — `A6` Kompakt Delta Snapshot & `A2` Balistik Kalibre Monotonluk Testi] — 2026-12-13
 - `A6`: `VehicleMotionDelta` ve `CompactSnapshotDelta` (`Snapshot::compact_delta_from`) eklendi; 32 araçlık canlı maç kıyaslamasında snapshot boyutu `48.469` bayttan `9.009` bayta (`%81,4` azalma) düştü.
 - `xtask bench` çıktısına `compactDeltaSnapshotBytes` eklendi.

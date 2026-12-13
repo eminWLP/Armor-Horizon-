@@ -159,3 +159,27 @@ fn a5_bot_role_for_vehicle_class_matches_catalog_classes() {
     assert_eq!(BotRole::for_vehicle_class("mbt"), BotRole::Support);
     assert_eq!(BotRole::for_vehicle_class("spg"), BotRole::Support);
 }
+
+#[test]
+fn a5_astar_uses_direct_los_when_clear_and_smooths_around_obstacles() {
+    use ballistics::geometry::{Aabb, Vec3};
+    use sim::ai::grid_astar_next_waypoint;
+
+    let start = Vec3::new(-60.0, 0.0, 0.0);
+    let goal = Vec3::new(60.0, 0.0, 0.0);
+    // Engel yokken doğrudan hedefe gitmeli.
+    let direct = grid_astar_next_waypoint(start, goal, &[], 16.0, 160.0);
+    assert_eq!(direct, goal);
+
+    // İki engelli koridorda A* çarpışmasız ara nokta üretmeli.
+    let obs = [
+        Aabb::from_base_center(Vec3::new(-16.0, 0.0, -8.0), Vec3::new(14.0, 10.0, 28.0)),
+        Aabb::from_base_center(Vec3::new(16.0, 0.0, 12.0), Vec3::new(14.0, 10.0, 28.0)),
+    ];
+    let wp = grid_astar_next_waypoint(start, goal, &obs, 12.0, 160.0);
+    assert!(wp != goal, "Engelli koridorda ara nokta seçilmeli");
+    assert!(
+        !obs.iter().any(|b| wp.x >= b.min.x && wp.x <= b.max.x && wp.z >= b.min.z && wp.z <= b.max.z),
+        "Seçilen ara nokta engel içinde olmamalı: {wp:?}"
+    );
+}

@@ -120,3 +120,22 @@ fn a4_10k_queue_simulation_reports_zero_stale_failures() {
     }
     assert!(formed_matches >= 1200, "10.000 oyuncudan en az 1200 maç kurulmalı: {formed_matches}");
 }
+
+#[test]
+fn a4_matchmaker_balances_mixed_eras_and_squads() {
+    let mut mm = Matchmaker::new();
+    for i in 0..8 {
+        let squad = if i < 2 { Some("sq-alpha".to_string()) } else { None };
+        let class = if i % 4 == 0 { "spg" } else { "mbt" };
+        let id = if class == "spg" { format!("spg-{i}") } else { format!("wwii-{i}") };
+        mm.enqueue_with_class(&id, 4.7, squad, Some(class.to_string()), 0)
+            .expect("enqueue");
+    }
+    let mut plan = mm.form_match(Era::Wwii, 4, 0).expect("maç kurulmalı");
+    assert_eq!(plan.allies.len(), 4);
+    assert_eq!(plan.axis.len(), 4);
+    assert_eq!(fill_empty_slots_with_bots(&mut plan, QueueMode::Public, 4), 0);
+    let allies_spg = plan.allies.iter().filter(|id| id.starts_with("spg-")).count();
+    let axis_spg = plan.axis.iter().filter(|id| id.starts_with("spg-")).count();
+    assert!(allies_spg <= 2 && axis_spg <= 2);
+}

@@ -66,6 +66,19 @@ pub fn grid_astar_next_waypoint(
 ) -> Vec3 {
     let step = cell_m.max(4.0);
     let clearance = 3.0;
+    let inflated: Vec<Aabb> = obstacles
+        .iter()
+        .map(|b| Aabb {
+            min: Vec3::new(b.min.x - clearance, -1.0, b.min.z - clearance),
+            max: Vec3::new(b.max.x + clearance, b.max.y.max(EYE_HEIGHT_M + 2.0), b.max.z + clearance),
+        })
+        .collect();
+    let los_start = Vec3::new(start.x, 1.0, start.z);
+    let los_goal = Vec3::new(goal.x, 1.0, goal.z);
+    if inflated.is_empty() || line_of_sight_clear(los_start, los_goal, &inflated) {
+        return goal;
+    }
+
     let blocked = |wx: f64, wz: f64| -> bool {
         obstacles.iter().any(|b| {
             wx >= b.min.x - clearance
@@ -144,13 +157,26 @@ pub fn grid_astar_next_waypoint(
     let Some(mut cur) = reached else {
         return goal;
     };
-    while let Some(&prev) = came_from.get(&cur) {
-        if prev == (sx, sz) {
-            return Vec3::new(to_world(cur.0), goal.y, to_world(cur.1));
+    let mut path = Vec::new();
+    while cur != (sx, sz) {
+        path.push(cur);
+        match came_from.get(&cur) {
+            Some(&prev) => cur = prev,
+            None => break,
         }
-        cur = prev;
     }
-    goal
+    if path.is_empty() {
+        return goal;
+    }
+    // Yol düzleştirme (string-pulling): doğrudan görüş hattı açık olan en uzak ara noktayı seç.
+    for &(cx, cz) in &path {
+        let wp = Vec3::new(to_world(cx), goal.y, to_world(cz));
+        if line_of_sight_clear(los_start, Vec3::new(wp.x, 1.0, wp.z), &inflated) {
+            return wp;
+        }
+    }
+    let first = path[path.len() - 1];
+    Vec3::new(to_world(first.0), goal.y, to_world(first.1))
 }
 
 /// Bot zorluk seviyesi (SEVIYE_HEDEFLERI A5).
