@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 46 — `A6/A2` Canlı `ballistics.wasm` Çalıştırma Kapısı & FFI Parite Testi] — 2026-12-13
+- `A6`: `tools/verify_live_rust_server.mjs` içine canlı sunucudan indirilen `ballistics.wasm` ikilisini `WebAssembly.instantiate` ile çalıştıran De Marre + `predict_step_axis` + `reconcile_distance_m` doğrulaması eklendi.
+- `A2`: `a2_ffi_exports_match_rust_core_and_fail_closed_on_nan` ile FFI dışa aktarımlarının çekirdek eşliği ve NaN kapalı-başarısızlığı doğrulandı.
+
 ## [Döngü 45 — `B-142` 5-Döngü Araştırma Güncellemesi & `xtask bench` Ölçümü] — 2026-12-13
 - `B-142`: `docs/ARASTIRMA_TUR.md` 45. döngü kanıtlarıyla güncellendi (`A11/A12` sözleşme kapısı, modern 16v16 stres, `Origin`/405 güvenlik testleri, `152` test).
 - `A13`: `xtask bench` doğrulandı (`avgTickMs = 1.068 ms`, `maxTickMs = 2.044 ms`, `compactDeltaSnapshotBytes = 9.009`).

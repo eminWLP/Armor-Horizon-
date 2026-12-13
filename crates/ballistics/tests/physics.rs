@@ -221,3 +221,12 @@ fn a2_spall_cones_and_de_marre_monotonicity_across_calibers() {
     let p88 = de_marre_penetration(88.0, 10.2, 773.0, DE_MARRE_K);
     assert!(p88 > p75 && p75 > 0.0 && p88.is_finite());
 }
+
+#[test]
+fn a2_ffi_exports_match_rust_core_and_fail_closed_on_nan() {
+    let rust_val = de_marre_penetration(88.0, 10.2, 1000.0, DE_MARRE_K);
+    let ffi_val = ballistics::ffi::de_marre_penetration(88.0, 10.2, 1000.0, DE_MARRE_K);
+    assert!((rust_val - ffi_val).abs() < 1e-12);
+    assert_eq!(ballistics::ffi::de_marre_penetration(f64::NAN, 10.2, 1000.0, DE_MARRE_K), 0.0);
+    assert_eq!(ballistics::ffi::resolve_effective_armor(f64::INFINITY, 120.0, 30.0), 0.0);
+}

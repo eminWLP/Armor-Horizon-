@@ -75,6 +75,11 @@ try {
   assert.equal(wasmRes.status, 200);
   assert.ok(String(wasmRes.headers["content-type"]).includes("application/wasm"));
   assert.ok(wasmRes.buffer.byteLength > 1000);
+  const { instance: wasmInst } = await WebAssembly.instantiate(wasmRes.buffer, {});
+  const kwk43 = wasmInst.exports.de_marre_penetration(88, 10.2, 1000, 2000);
+  assert.ok(Math.abs(kwk43 - 223.8) <= 0.2, `WASM KwK43 beklenen ~223.8, gelen=${kwk43}`);
+  assert.equal(wasmInst.exports.predict_step_axis(0, 10, 1.0, 10.0, 0.1), 1.0);
+  assert.equal(wasmInst.exports.reconcile_distance_m(10.0, 0.0, 10.5, 0.0), 0.5);
 
   const clientErrRes = await httpRequest(`${base}/api/client-error`, {
     method: "POST",
