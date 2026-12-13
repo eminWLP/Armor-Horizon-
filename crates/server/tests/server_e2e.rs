@@ -711,3 +711,23 @@ fn a8_moderation_endpoints_reject_foreign_origin() {
     }
     stop.store(true, Ordering::Relaxed);
 }
+
+#[test]
+fn a7_readyz_and_health_probes_report_consistent_state() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = Catalog::load_dir(&repo_root.join("data")).expect("data/");
+    let state = Arc::new(Mutex::new(
+        ServerState::new(catalog, "map-test-range", SimConfig::default()).expect("state"),
+    ));
+    let stop = Arc::new(AtomicBool::new(false));
+    let addr = start_server("127.0.0.1:0", repo_root, Arc::clone(&state), Arc::clone(&stop)).expect("start");
+
+    let (s_health, b_health) = http_get(addr, "/health");
+    let (s_ready, b_ready) = http_get(addr, "/readyz");
+    assert_eq!(s_health, 200);
+    assert_eq!(s_ready, 200);
+    assert!(b_health.contains("\"status\":\"ok\""));
+    assert!(b_ready.contains("\"ready\":true"));
+
+    stop.store(true, Ordering::Relaxed);
+}

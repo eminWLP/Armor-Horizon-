@@ -680,6 +680,16 @@ fn handle_http_request(
         return (500, "application/json", b"{\"status\":\"error\"}".to_vec());
     }
 
+    if path == "/readyz" {
+        if let Ok(guard) = state.lock() {
+            let ready = !guard.catalog.vehicles.is_empty() && guard.sim.vehicle_count() > 0;
+            let status = if ready { 200 } else { 503 };
+            let json = format!("{{\"ready\":{ready},\"vehicles\":{}}}", guard.sim.vehicle_count());
+            return (status, "application/json", json.into_bytes());
+        }
+        return (503, "application/json", b"{\"ready\":false}".to_vec());
+    }
+
     if path == "/api/telemetry" {
         if let Ok(guard) = state.lock() {
             let json = format!(

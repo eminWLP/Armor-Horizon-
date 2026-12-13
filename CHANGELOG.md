@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 21 — SEVIYE_HEDEFLERI A1/A7] — 2026-12-13
+- A1: `cargo run -p xtask -- stats` her araç için (`id`, `class`, `br`, `maxSpeed`, `reloadSec`, zırh özeti) denge raporu üretecek şekilde genişletildi.
+- A7: `crates/server/src/lib.rs` içine `GET /readyz` hazırlık ucu ve `a7_readyz_and_health_probes_report_consistent_state` E2E testi eklendi.
+
 ## [Döngü 20 — Tam Denetim ve Araştırma Güncellemesi (B-142)] — 2026-12-13
 - 20. döngü tam denetimi: `xtask verify`, `cargo test --workspace --locked` (`124` test), `xtask bench` (`avgTickMs: 0.975`, `maxTickMs: 1.766`, `wasmBytes: 27986`), `xtask stats` (`10` araç, `11` mühimmat, `3` harita), `verify_live_rust_server.mjs` ve `run_godot_gates.ps1` doğrulandı.
 - `docs/ARASTIRMA_TUR.md` 20. döngü kanıtlarıyla güncellendi.

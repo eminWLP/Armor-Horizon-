@@ -76,18 +76,31 @@ fn stats() -> ExitCode {
     };
     let mut eras: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut classes: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut vehicles = Vec::with_capacity(catalog.vehicles.len());
     for v in catalog.vehicles.values() {
         *eras.entry(format!("{:?}", v.period)).or_insert(0) += 1;
         *classes.entry(v.class.clone()).or_insert(0) += 1;
+        let hull_front = v.armor.get("hull_front").copied().unwrap_or(0.0);
+        let turret_front = v.armor.get("turret_front").copied().unwrap_or(0.0);
+        vehicles.push(serde_json::json!({
+            "id": v.id,
+            "class": v.class,
+            "br": v.br,
+            "maxSpeed": v.mobility.max_speed,
+            "reloadSec": v.mobility.reload_seconds,
+            "hullFrontMm": hull_front,
+            "turretFrontMm": turret_front,
+        }));
     }
-    println!(
-        "{{\"totalVehicles\":{},\"totalAmmo\":{},\"totalMaps\":{},\"byEra\":{:?},\"byClass\":{:?}}}",
-        catalog.vehicles.len(),
-        catalog.ammunition.len(),
-        catalog.maps.len(),
-        eras,
-        classes
-    );
+    let out = serde_json::json!({
+        "totalVehicles": catalog.vehicles.len(),
+        "totalAmmo": catalog.ammunition.len(),
+        "totalMaps": catalog.maps.len(),
+        "byEra": eras,
+        "byClass": classes,
+        "vehicles": vehicles,
+    });
+    println!("{out}");
     ExitCode::SUCCESS
 }
 
