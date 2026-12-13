@@ -54,3 +54,26 @@ fn weather_preset_restricts_visibility_and_updates_wind() {
         "260m ağır siste uzaktaki düşman gizli kalmalı"
     );
 }
+
+#[test]
+fn a1_weather_presets_preserve_visibility_and_wind_ordering() {
+    let catalog = repo_catalog();
+    let mut sim = MatchSim::new(&catalog, "map-test-range", SimConfig::default()).expect("harita");
+    sim.set_weather(WeatherPreset::Clear);
+    let clear = sim.snapshot(Viewer::Spectator).weather;
+    sim.set_weather(WeatherPreset::WindyGusts);
+    let windy = sim.snapshot(Viewer::Spectator).weather;
+    sim.set_weather(WeatherPreset::HeavyFog);
+    let fog = sim.snapshot(Viewer::Spectator).weather;
+    sim.set_weather(WeatherPreset::Sandstorm);
+    let sand = sim.snapshot(Viewer::Spectator).weather;
+    sim.set_weather(WeatherPreset::NightCombat);
+    let night = sim.snapshot(Viewer::Spectator).weather;
+
+    assert!(clear.visibility_m >= windy.visibility_m);
+    assert!(windy.visibility_m > fog.visibility_m);
+    assert!(windy.wind_speed_mps > clear.wind_speed_mps);
+    assert!(sand.wind_speed_mps > clear.wind_speed_mps);
+    assert!(fog.fog_density > clear.fog_density);
+    assert!(night.visibility_m < clear.visibility_m);
+}

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 43 — `A1` Hava Durumu Monotonluk Testi & Canlı `v3` WS Kapısı] — 2026-12-13
+- `A1`: `a1_weather_presets_preserve_visibility_and_wind_ordering` ile `Clear`, `WindyGusts`, `HeavyFog`, `Sandstorm` ve `NightCombat` görüş/rüzgar/sis sıralaması doğrulandı.
+- `A6`: `tools/verify_live_rust_server.mjs` içine canlı sunucu üzerinde `protocolVersion: 3` (`state_delta_compact`) WS doğrulaması eklendi.
+
 ## [Döngü 42 — `A11/A12` Erişilebilirlik/HUD Sözleşme Kapısı & `A6` Kompakt Delta PVS İzolasyonu] — 2026-12-13
 - `A11/A12`: `xtask verify` içine `check_accessibility_and_hud_contract` kapısı ve birim testi eklendi (`public/index.html`, `public/styles.css`, `public/game.js`).
 - `A6/Anayasa §5.2`: `a6_compact_delta_preserves_pvs_and_hides_enemy_secrets` ile kompakt deltanın İzleyici ve düşman takım gizlilik sınırını koruduğu doğrulandı.

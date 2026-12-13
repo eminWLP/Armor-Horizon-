@@ -158,6 +158,37 @@ try {
   });
 
   ws.close();
+
+  // 3. v3 kompakt delta WebSocket doğrulaması
+  const wsV3 = new WebSocket(`ws://127.0.0.1:${port}/`);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Live Rust WS v3 timeout")), 5000);
+    let sawV3State = false;
+    wsV3.addEventListener("open", () => {
+      wsV3.send(JSON.stringify({
+        type: "join",
+        vehicleId: "vehicle-medium-tank-m4",
+        team: "axis",
+        playerName: "LiveGateV3",
+        protocolVersion: 3
+      }));
+    });
+    wsV3.addEventListener("message", ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "state") {
+        sawV3State = true;
+      } else if (msg.type === "state_delta_compact" && sawV3State) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    wsV3.addEventListener("error", err => {
+      clearTimeout(timer);
+      reject(new Error(`WS v3 error: ${err?.message ?? "unknown"}`));
+    });
+  });
+  wsV3.close();
+
   console.log("LIVE RUST SERVER GATE PASSED: HTTP + public/ + WS full match flow verified.");
 } finally {
   serverProc.kill();
