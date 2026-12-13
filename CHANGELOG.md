@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [Döngü 38 — `A1` Çoklu Harita Determinizm & `A7` Canlı Sunucu `/readyz`/`/metrics` Kapısı] — 2026-12-13
+- `A1`: `a1_all_catalog_maps_run_deterministic_bot_matches_and_verify_replay` ile `data/maps/` altındaki tüm 3 haritada botlu maç determinizmi ve replay doğrulaması kanıtlandı.
+- `A7/A6`: `tools/verify_live_rust_server.mjs` içine `/readyz`, `/metrics` (`armor_max_tick_duration_ms`) ve `public/game.js` `state_delta_compact` kontrolleri eklendi.
+
 ## [Döngü 37 — `A6` İstemci WS v3 `state_delta_compact` Alıcısı & Kayıpsız Yeniden Kurulum Testi] — 2026-12-13
 - `A6`: `public/game.js` `protocolVersion: 3` ve `state_delta_compact` / `state_delta` alıcısıyla güncellendi (oyun mantığı eklenmeden saf taşıma birleştirmesi).
 - `crates/sim/src/snapshot.rs`: `a6_compact_delta_reconstruction_matches_full_snapshot` ile kompakt deltanın kayıpsız geri kurulumu doğrulandı.

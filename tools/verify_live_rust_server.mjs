@@ -64,6 +64,12 @@ try {
 
   const gameJs = (await httpRequest(`${base}/game.js`)).text();
   assert.ok(gameJs.includes("select_respawn"), "public/game.js sunulmalı");
+  assert.ok(gameJs.includes("state_delta_compact"), "public/game.js v3 delta alıcısını içermeli");
+
+  const readyz = (await httpRequest(`${base}/readyz`)).json();
+  assert.equal(readyz.ready, true);
+  const metricsText = (await httpRequest(`${base}/metrics`)).text();
+  assert.ok(metricsText.includes("armor_max_tick_duration_ms"), "/metrics max_tick içermeli");
 
   const wasmRes = await httpRequest(`${base}/wasm/ballistics.wasm`);
   assert.equal(wasmRes.status, 200);

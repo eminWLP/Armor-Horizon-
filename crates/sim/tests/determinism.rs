@@ -129,3 +129,23 @@ fn a1_game_mode_presets_produce_distinct_hud_and_physics_outputs() {
     assert_eq!((name_arc.as_str(), name_real.as_str(), name_sim.as_str()), ("arcade", "realistic", "simulator"));
     assert_ne!(dig_arc, dig_real, "Arcade ve Realistic farklı simülasyon çıktısı üretmeli");
 }
+
+#[test]
+fn a1_all_catalog_maps_run_deterministic_bot_matches_and_verify_replay() {
+    let catalog = Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")).expect("veri");
+    assert!(catalog.maps.len() >= 3, "En az 3 harita beklenir");
+    for map_id in catalog.maps.keys() {
+        let run = |seed: u32| -> [u8; 32] {
+            let mut s = MatchSim::new(&catalog, map_id, SimConfig { seed, ..SimConfig::default() }).expect("harita");
+            s.spawn_vehicle("a1", "vehicle-mbt-m1a2-abrams", Team::Allies, SpawnOptions { is_bot: true, ..Default::default() }).expect("a1");
+            s.spawn_vehicle("x1", "vehicle-mbt-leopard2a6", Team::Axis, SpawnOptions { is_bot: true, ..Default::default() }).expect("x1");
+            for _ in 0..120 {
+                s.step_bots();
+                s.step();
+            }
+            assert!(s.verify_replay().is_ok(), "{map_id} replay zinciri geçerli olmalı");
+            s.state_digest()
+        };
+        assert_eq!(run(555), run(555), "{map_id} haritasında determinizm korunmalı");
+    }
+}
